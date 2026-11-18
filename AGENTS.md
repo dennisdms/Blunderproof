@@ -4,4 +4,4 @@ Blunderproof is a self-hosted chess trainer: repertoire decks drilled with space
 
 - Work is tracked in GitHub issues; use `/issue` (repo rules in `.claude/issue.md`).
 - Keep documentation light: README and this file only, a few lines each. No spec or design docs — plans and decisions live in issues.
-- The framework isn't chosen yet (#1); don't scaffold before that's settled.
+- Stack: SvelteKit (adapter-node), chessground + chessops, Stockfish WASM, ts-fsrs, SQLite + Drizzle, pnpm.

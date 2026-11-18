@@ -1,15 +1,7 @@
 # AGENTS.md
 
-## Purpose
-Blunderproof is a self-hosted chess trainer: game import (Lichess, Chess.com, PGN), Stockfish
-review, personal mistake puzzles, and an SRS opening repertoire. The full spec lives in
-`docs/SPEC.md`.
+Blunderproof is a self-hosted chess trainer: repertoire decks drilled with spaced repetition, plus review of your own games. GPL-3.0.
 
-## Work tracking
-- Work is tracked in GitHub issues on `dennisdms/Blunderproof`; use the `/issue` skill.
-- Repo-specific issue rules are in `.claude/issue.md`.
-- Roadmap phases map to GitHub milestones `M1`–`M5`.
-
-## Notes for agents
-- The app framework (SvelteKit vs Next.js) is not decided yet; don't scaffold until that issue is resolved.
-- Keep everything GPL-3.0 compatible (chessground and Stockfish require it).
+- Work is tracked in GitHub issues; use `/issue` (repo rules in `.claude/issue.md`).
+- Keep documentation light: README and this file only, a few lines each. No spec or design docs — plans and decisions live in issues.
+- The framework isn't chosen yet (#1); don't scaffold before that's settled.

@@ -10,7 +10,7 @@
 
 ## Rules
 
-- Every issue belongs to one roadmap milestone (`M1`–`M5`).
+- Every issue belongs to one roadmap milestone (`M1`–`M4`).
 - Dependencies go in the body as `Depends on #N`. For **Next**, treat an issue as blocked while any
   of those is open, even without the `blocked` label.
 - Commits: short imperative subject; end with `Closes #N` when finishing an issue.

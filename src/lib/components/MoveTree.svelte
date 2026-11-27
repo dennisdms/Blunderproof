@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Color } from 'chessops/types';
 	import type { MoveNode, Path, Tree } from '#lib/tree.js';
+	import San from './San.svelte';
 
 	interface Props {
 		tree: Tree;
@@ -15,19 +16,28 @@
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 </script>
 
+<!--
+	Set like a chess book: the main line in bold, variations in regular weight and indented,
+	comments in italic. Your own non-main moves are dimmed because they aren't drilled.
+-->
+
 {#snippet move(node: MoveNode, path: Path, ply: number, number: boolean, main: boolean)}
-	{#if ply % 2 === 0}<span class="num">{ply / 2 + 1}.</span>
-	{:else if number}<span class="num">{(ply + 1) / 2}...</span>{/if}
-	<button
-		type="button"
-		class="move"
-		class:current={path.join(',') === currentKey}
-		class:variation={!main && turnAt(ply) === color}
-		title={!main && turnAt(ply) === color ? 'Variation: kept, but not drilled' : undefined}
-		onclick={() => onselect(path)}
-	>
-		{node.san}
-	</button>
+	<span class="ply">
+		{#if ply % 2 === 0}<span class="num">{ply / 2 + 1}.</span>
+		{:else if number}<span class="num">{(ply + 1) / 2}…</span>{/if}<button
+			type="button"
+			class="move"
+			class:current={path.join(',') === currentKey}
+			class:undrilled={!main && turnAt(ply) === color}
+			data-san={node.san}
+			aria-label={node.san}
+			aria-current={path.join(',') === currentKey ? 'step' : undefined}
+			title={!main && turnAt(ply) === color ? 'Alternative: kept, but not drilled' : undefined}
+			onclick={() => onselect(path)}
+		>
+			<San san={node.san} />
+		</button>
+	</span>
 	{#if node.comment}<span class="comment">{node.comment}</span>{/if}
 {/snippet}
 
@@ -36,7 +46,7 @@
 		{@const [main, ...variations] = node.children}
 		{@render move(main, [...path, 0], ply, number, true)}
 		{#each variations as v, j (v.san)}
-			<div class="branch">
+			<div class="variation">
 				{@render move(v, [...path, j + 1], ply, true, false)}
 				{@render line(v, [...path, j + 1], ply + 1, Boolean(v.comment))}
 			</div>
@@ -45,54 +55,65 @@
 	{/if}
 {/snippet}
 
-<div class="tree">
+<div class="moves">
 	{#if tree.children.length === 0}
-		<p class="empty">No moves yet. Play a move on the board to start.</p>
+		<p class="empty">No moves yet. Play the first move on the board.</p>
 	{:else}
-		{@render line(tree, [], 0, false)}
+		<div class="mainline">{@render line(tree, [], 0, false)}</div>
 	{/if}
 </div>
 
 <style>
-	.tree {
-		line-height: 1.9;
+	.moves {
+		font-size: var(--text-m);
+		line-height: 2;
+		max-width: var(--measure);
 	}
-	.branch {
-		margin-left: 1rem;
-		padding-left: 0.5rem;
-		border-left: 2px solid var(--line);
+	.mainline {
+		font-weight: 650;
+	}
+	.variation {
+		font-weight: 400;
+		font-size: 0.94em;
+		margin: var(--space-1) 0 var(--space-1) var(--space-6);
+		line-height: 1.85;
+	}
+	.ply {
+		white-space: nowrap;
 	}
 	.num {
-		color: var(--muted);
-		margin-left: 0.25rem;
+		color: var(--pencil);
+		font-weight: 400;
 		font-variant-numeric: tabular-nums;
+		margin-left: 0.35em;
+		margin-right: 0.15em;
 	}
 	.move {
 		font: inherit;
-		background: none;
 		border: none;
-		padding: 0 0.25rem;
-		border-radius: 4px;
-		cursor: pointer;
+		padding: 0 0.2em;
+		border-radius: var(--radius);
 		color: inherit;
 	}
 	.move:hover {
-		background: var(--hover);
+		background: var(--binding-wash);
 	}
 	.move.current {
-		background: var(--accent);
-		color: var(--on-accent);
+		background: var(--binding);
+		color: var(--on-binding);
 	}
-	.move.variation:not(.current) {
-		color: var(--muted);
-		font-style: italic;
+	.move.undrilled:not(.current) {
+		color: var(--pencil);
 	}
 	.comment {
-		color: var(--muted);
-		font-size: 0.9em;
-		margin: 0 0.25rem;
+		font-style: italic;
+		font-weight: 400;
+		color: var(--pencil);
+		margin: 0 0.3em;
 	}
 	.empty {
-		color: var(--muted);
+		color: var(--pencil);
+		font-style: italic;
+		margin: 0;
 	}
 </style>

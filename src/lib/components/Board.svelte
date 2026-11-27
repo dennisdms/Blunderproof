@@ -9,7 +9,6 @@
 	import type { Color, Move } from 'chessops/types';
 	import { makeSquare, parseSquare } from 'chessops/util';
 	import 'chessground/assets/chessground.base.css';
-	import 'chessground/assets/chessground.brown.css';
 	import 'chessground/assets/chessground.cburnett.css';
 
 	interface Props {
@@ -70,5 +69,65 @@
 	.board {
 		width: 100%;
 		aspect-ratio: 1;
+	}
+
+	/* Board drawn in the app palette: a checker of two sages, a1 dark. */
+	.board :global(cg-board) {
+		background-color: var(--square-light);
+		background-image: conic-gradient(
+			var(--square-dark) 0 25%,
+			transparent 0 50%,
+			var(--square-dark) 0 75%,
+			transparent 0
+		);
+		background-size: 25% 25%;
+		border-radius: var(--radius);
+	}
+	.board :global(cg-board square.last-move) {
+		background-color: rgb(212 188 92 / 0.45);
+	}
+	.board :global(cg-board square.selected) {
+		background-color: rgb(47 94 90 / 0.45);
+	}
+	.board :global(cg-board square.move-dest) {
+		background: radial-gradient(rgb(35 39 44 / 0.35) 20%, transparent 22%);
+	}
+	.board :global(cg-board square.oc.move-dest) {
+		background: radial-gradient(transparent 0 78%, rgb(35 39 44 / 0.3) 80%);
+	}
+	.board :global(cg-board square.move-dest:hover) {
+		background: rgb(47 94 90 / 0.3);
+	}
+	.board :global(cg-board square.check) {
+		background: radial-gradient(ellipse at center, rgb(162 59 45 / 0.9) 0%, transparent 75%);
+	}
+	/* Coordinates sit inside the edge squares, in the opposite square's color. */
+	.board :global(coords) {
+		font-family: var(--serif);
+		font-size: 0.7rem;
+		font-weight: 600;
+		opacity: 1;
+	}
+	.board :global(coords.files) {
+		left: 0;
+		bottom: 1px;
+		height: auto;
+		text-transform: none;
+	}
+	.board :global(coords.files coord) {
+		text-align: right;
+		padding-right: 0.3em;
+	}
+	.board :global(coords coord:nth-child(odd)) {
+		color: var(--square-light);
+	}
+	.board :global(coords coord:nth-child(even)) {
+		color: var(--square-dark);
+	}
+	.board :global(.orientation-black coords coord:nth-child(odd)) {
+		color: var(--square-dark);
+	}
+	.board :global(.orientation-black coords coord:nth-child(even)) {
+		color: var(--square-light);
 	}
 </style>

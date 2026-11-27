@@ -20,10 +20,18 @@ async function play(
 ) {
 	await click(page, uci.slice(0, 2), orientation);
 	await click(page, uci.slice(2, 4), orientation);
-	await expect(page.locator('.tree .move.current')).toHaveText(san);
+	await expect(page.locator('.moves .move.current')).toHaveAttribute('data-san', san);
 }
 
-const moves = (page: Page) => page.locator('.tree .move');
+const moves = (page: Page) => page.locator('.moves .move');
+const move = (page: Page, san: string) => page.locator(`.moves .move[data-san="${san}"]`);
+
+/** Asserts the move text, in order, as SAN. */
+async function expectMoves(page: Page, sans: string[]) {
+	await expect
+		.poll(() => moves(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-san'))))
+		.toEqual(sans);
+}
 
 async function createDeck(page: Page, name: string, color: 'White' | 'Black' = 'White') {
 	await page.goto('/decks');
@@ -39,16 +47,16 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	await play(page, 'e2e4', 'e4');
 	await play(page, 'e7e5', 'e5');
 	await play(page, 'g1f3', 'Nf3');
-	await expect(moves(page)).toHaveText(['e4', 'e5', 'Nf3']);
+	await expectMoves(page, ['e4', 'e5', 'Nf3']);
 	await expect(page.getByText('Saved')).toBeVisible();
 
-	await page.getByPlaceholder('Comment on Nf3').fill('Develop and hit e5');
-	await page.getByPlaceholder('Comment on Nf3').blur();
+	await page.getByLabel('Comment on Nf3').fill('Develop and hit e5');
+	await page.getByLabel('Comment on Nf3').blur();
 	await expect(page.getByText('Saved')).toBeVisible();
 
 	await page.reload();
-	await expect(moves(page)).toHaveText(['e4', 'e5', 'Nf3']);
-	await expect(page.locator('.tree .comment')).toHaveText('Develop and hit e5');
+	await expectMoves(page, ['e4', 'e5', 'Nf3']);
+	await expect(page.locator('.moves .comment')).toHaveText('Develop and hit e5');
 
 	await page.goto('/decks');
 	const row = page.getByRole('row', { name: /Italian/ });
@@ -60,25 +68,25 @@ test('variations: answer is the main line; promote and delete', async ({ page })
 	await createDeck(page, 'Black vs 1.e4', 'Black');
 	await play(page, 'e2e4', 'e4', 'black');
 	await play(page, 'c7c5', 'c5', 'black');
-	await expect(page.getByText('Opponent to move')).toBeVisible();
+	await expect(page.locator('figcaption')).toHaveText('White to play. Add the replies you expect.');
 
-	await moves(page).filter({ hasText: 'e4' }).click();
-	await expect(page.getByText('Your move here: c5')).toBeVisible();
+	await move(page, 'e4').click();
+	await expect(page.locator('figcaption')).toHaveText('Black to play. Book move: c5.');
 	await play(page, 'e7e5', 'e5', 'black');
-	await expect(moves(page)).toHaveText(['e4', 'c5', 'e5']);
-	await expect(moves(page).nth(2)).toHaveClass(/variation/);
+	await expectMoves(page, ['e4', 'c5', 'e5']);
+	await expect(moves(page).nth(2)).toHaveClass(/undrilled/);
 
 	await page.getByRole('button', { name: 'Make main line' }).click();
-	await expect(moves(page)).toHaveText(['e4', 'e5', 'c5']);
-	await moves(page).filter({ hasText: 'e4' }).click();
-	await expect(page.getByText('Your move here: e5')).toBeVisible();
+	await expectMoves(page, ['e4', 'e5', 'c5']);
+	await move(page, 'e4').click();
+	await expect(page.locator('figcaption')).toHaveText('Black to play. Book move: e5.');
 
-	await moves(page).filter({ hasText: 'c5' }).click();
+	await move(page, 'c5').click();
 	await page.getByRole('button', { name: 'Delete from here' }).click();
-	await expect(moves(page)).toHaveText(['e4', 'e5']);
+	await expectMoves(page, ['e4', 'e5']);
 
 	await page.reload();
-	await expect(moves(page)).toHaveText(['e4', 'e5']);
+	await expectMoves(page, ['e4', 'e5']);
 });
 
 test('create a deck from PGN, import more, rename and delete', async ({ page }) => {
@@ -86,24 +94,26 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 	await page.getByLabel('Deck name').fill('London');
 	await page.getByText('Start from PGN').click();
 	await page
-		.getByPlaceholder('Paste PGN with variations')
+		.getByLabel('PGN', { exact: true })
 		.fill('1. d4 { London } d5 (1... Nf6 2. Bf4) 2. Bf4 *\n\n1. e4 Ke7 2. Qh5 Kf9 *');
 	await page.getByRole('button', { name: 'Create deck' }).click();
 	await expect(page.locator('p', { hasText: 'Created London from 1 game' })).toBeVisible();
 	await expect(page.getByText(/Game 2: illegal move/)).toBeVisible();
 
 	await page.getByRole('link', { name: 'London' }).last().click();
-	await expect(moves(page)).toHaveText(['d4', 'd5', 'Nf6', 'Bf4', 'Bf4']);
-	await expect(page.locator('.tree .comment')).toHaveText('London');
+	await expectMoves(page, ['d4', 'd5', 'Nf6', 'Bf4', 'Bf4']);
+	await expect(page.locator('.moves .comment')).toHaveText('London');
 
 	await page.getByText('Import PGN into this deck').click();
-	await page.getByPlaceholder('Paste PGN', { exact: true }).fill('1. d4 d5 2. Bf4 c5 3. e3 *');
+	await page.getByLabel('PGN to import').fill('1. d4 d5 2. Bf4 c5 3. e3 *');
 	await page.getByRole('button', { name: 'Import' }).click();
 	await expect(page.getByText('Imported 1 game')).toBeVisible();
-	await expect(moves(page)).toHaveText(['d4', 'd5', 'Nf6', 'Bf4', 'Bf4', 'c5', 'e3']);
+	await expectMoves(page, ['d4', 'd5', 'Nf6', 'Bf4', 'Bf4', 'c5', 'e3']);
 
-	await page.getByLabel('Deck name').fill('London System');
 	await page.getByRole('button', { name: 'Rename' }).click();
+	await page.getByLabel('Deck name').fill('London System');
+	await page.getByRole('button', { name: 'Save name' }).click();
+	await expect(page.getByRole('heading', { name: 'London System' })).toBeVisible();
 	await page.goto('/decks');
 	await expect(page.getByRole('link', { name: 'London System' })).toBeVisible();
 

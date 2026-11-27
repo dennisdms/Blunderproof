@@ -1,56 +1,122 @@
+/*
+ * Blunderproof visual style (#16): a quiet opening book.
+ * Cool folio paper, graphite ink, bookcloth teal for actions, red pencil for errors.
+ * Literata for all text; the move text is the one typographic showpiece.
+ */
+
 :root {
-	--bg: #f7f6f3;
-	--fg: #1f1f1d;
-	--muted: #6b6a66;
-	--line: #dedcd6;
-	--hover: #ebe9e3;
-	--surface: #ffffff;
-	--accent: #3d6b4f;
-	--on-accent: #ffffff;
-	--danger: #a23b2a;
+	--paper: #edefea;
+	--paper-raised: #f6f7f3;
+	--ink: #23272c;
+	--pencil: #5d636a;
+	--rule: #d3d7cf;
+	--binding: #2f5e5a;
+	--binding-wash: #dbe5e1;
+	--on-binding: #f6f7f3;
+	--red-pencil: #a23b2d;
+	--square-light: #e3e6dc;
+	--square-dark: #9aa898;
+
+	--serif: 'Literata Variable', Literata, Georgia, serif;
+	--figurine: 'Noto Sans Symbols 2', var(--serif);
+
+	/* Type scale, ratio 1.25 from a 17px body */
+	--text-s: 0.8125rem;
+	--text-m: 1.0625rem;
+	--text-l: 1.3125rem;
+	--text-xl: 1.625rem;
+	--text-2xl: 2.0625rem;
+
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--space-12: 3rem;
+
+	--radius: 3px;
+	--measure: 62ch;
+
 	color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #1a1a19;
-		--fg: #e8e6e1;
-		--muted: #9a978f;
-		--line: #3a3936;
-		--hover: #2b2a28;
-		--surface: #232321;
-		--accent: #6fa383;
-		--on-accent: #101010;
-		--danger: #e0705c;
+		--paper: #1b1e1d;
+		--paper-raised: #222625;
+		--ink: #e4e6e0;
+		--pencil: #a0a59f;
+		--rule: #363b39;
+		--binding: #86b8b0;
+		--binding-wash: #24332f;
+		--on-binding: #142220;
+		--red-pencil: #e8907f;
+		--square-light: #b4bbaf;
+		--square-dark: #6c7a6b;
 	}
 }
 
-* {
+*,
+*::before,
+*::after {
 	box-sizing: border-box;
+}
+
+html {
+	font-size: 106.25%; /* 17px */
+	-webkit-text-size-adjust: 100%;
 }
 
 body {
 	margin: 0;
-	background: var(--bg);
-	color: var(--fg);
-	font:
-		16px/1.5 system-ui,
-		sans-serif;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--serif);
+	font-size: 1rem;
+	line-height: 1.6;
+	font-optical-sizing: auto;
+	font-variant-numeric: lining-nums;
 }
 
-a {
-	color: var(--accent);
+h1,
+h2,
+h3 {
+	font-weight: 600;
+	line-height: 1.2;
+	text-wrap: balance;
 }
 
 h1 {
-	font-size: 1.5rem;
-	margin: 0 0 1rem;
+	font-size: var(--text-2xl);
+	margin: 0 0 var(--space-6);
 }
 
 h2 {
-	font-size: 1.1rem;
-	margin: 1.5rem 0 0.5rem;
+	font-size: var(--text-l);
+	margin: var(--space-12) 0 var(--space-4);
 }
+
+p {
+	max-width: var(--measure);
+}
+
+a {
+	color: var(--binding);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+	outline: 2px solid var(--binding);
+	outline-offset: 2px;
+}
+
+/* Controls */
 
 input,
 select,
@@ -60,55 +126,108 @@ button {
 	color: inherit;
 }
 
-input,
-select,
+input:not([type='radio']):not([type='checkbox']):not([type='file']),
 textarea {
-	background: var(--surface);
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	padding: 0.35rem 0.5rem;
+	background: var(--paper-raised);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius);
+	padding: var(--space-2) var(--space-3);
+	line-height: 1.4;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+	outline-offset: 0;
+	border-color: var(--binding);
+}
+
+input[type='radio'],
+input[type='checkbox'] {
+	accent-color: var(--binding);
 }
 
 textarea {
 	width: 100%;
+	resize: vertical;
 }
 
 textarea[name='pgn'] {
-	font-family: ui-monospace, monospace;
-	font-size: 0.9rem;
+	font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+	font-size: var(--text-s);
+}
+
+::placeholder {
+	color: var(--pencil);
+	opacity: 0.8;
 }
 
 button {
-	background: var(--surface);
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	padding: 0.35rem 0.75rem;
+	background: transparent;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius);
+	padding: var(--space-1) var(--space-3);
 	cursor: pointer;
+	line-height: 1.5;
 }
 
 button:hover:not(:disabled) {
-	background: var(--hover);
+	border-color: var(--pencil);
 }
 
 button:disabled {
-	opacity: 0.5;
+	color: var(--pencil);
+	opacity: 0.55;
 	cursor: default;
 }
 
 button.primary {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--on-accent);
+	background: var(--binding);
+	border-color: var(--binding);
+	color: var(--on-binding);
+	font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+	border-color: var(--ink);
 }
 
 button.danger {
-	color: var(--danger);
+	color: var(--red-pencil);
 }
 
+button.danger:hover:not(:disabled) {
+	border-color: var(--red-pencil);
+}
+
+details > summary {
+	cursor: pointer;
+	color: var(--binding);
+}
+
+/* Messages */
+
 .error {
-	color: var(--danger);
+	color: var(--red-pencil);
 }
 
 .muted {
-	color: var(--muted);
+	color: var(--pencil);
+}
+
+/* Chess figurines, as printed in chess books */
+
+.fig {
+	font-family: var(--figurine);
+	font-weight: 400;
+	font-size: 1.12em;
+	line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
 }

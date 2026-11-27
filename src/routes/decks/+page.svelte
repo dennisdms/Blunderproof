@@ -9,103 +9,170 @@
 <h1>Decks</h1>
 
 {#if data.decks.length === 0}
-	<p class="muted">No decks yet. Create one below.</p>
+	<p class="intro">
+		A deck is one repertoire for one color, like “Black against 1.e4”. Create your first one below,
+		then play its moves on the board.
+	</p>
 {:else}
 	<table>
 		<thead>
-			<tr><th>Name</th><th>Color</th><th>Positions</th><th>Due</th><th>Unseen</th></tr>
+			<tr>
+				<th scope="col">Deck</th>
+				<th scope="col">Plays</th>
+				<th scope="col" class="n">Positions</th>
+				<th scope="col" class="n">Due</th>
+				<th scope="col" class="n">Unseen</th>
+			</tr>
 		</thead>
 		<tbody>
 			{#each data.decks as deck (deck.id)}
 				<tr>
 					<td><a href={resolve('/decks/[id]', { id: deck.id })}>{deck.name}</a></td>
-					<td class="cap">{deck.color}</td>
-					<td>{deck.positions}</td>
-					<td>{deck.due}</td>
-					<td>{deck.unseen}</td>
+					<td class="color">{deck.color}</td>
+					<td class="n">{deck.positions}</td>
+					<td class="n">{deck.due}</td>
+					<td class="n">{deck.unseen}</td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
 {/if}
 
-<h2>New deck</h2>
-<form method="POST" action="?/create" enctype="multipart/form-data" use:enhance>
-	<div class="row">
-		<input name="name" placeholder="Name, e.g. Black vs 1.e4" required aria-label="Deck name" />
-		<label><input type="radio" name="color" value="white" checked /> White</label>
-		<label><input type="radio" name="color" value="black" /> Black</label>
-	</div>
-	<details>
-		<summary>Start from PGN (optional)</summary>
-		<textarea name="pgn" rows="6" placeholder="Paste PGN with variations and comments"></textarea>
-		<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
-	</details>
-	<button class="primary">Create deck</button>
-</form>
+<section aria-labelledby="new-deck">
+	<h2 id="new-deck">New deck</h2>
+	<form method="POST" action="?/create" enctype="multipart/form-data" use:enhance>
+		<div class="row">
+			<input name="name" placeholder="e.g. Black against 1.e4" required aria-label="Deck name" />
+			<fieldset>
+				<legend>You play</legend>
+				<label><input type="radio" name="color" value="white" checked /> White</label>
+				<label><input type="radio" name="color" value="black" /> Black</label>
+			</fieldset>
+		</div>
+		<details>
+			<summary>Start from PGN</summary>
+			<p class="muted hint">
+				Paste games or a study export. Variations and comments are kept; games that can’t be read
+				are listed and skipped.
+			</p>
+			<textarea
+				name="pgn"
+				rows="6"
+				aria-label="PGN"
+				placeholder="1. e4 c5 (1... e5 2. Nf3) 2. Nf3 d6 *"></textarea>
+			<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
+		</details>
+		<div><button class="primary">Create deck</button></div>
+	</form>
 
-{#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.created}
-	<p>
-		Created <a href={resolve('/decks/[id]', { id: form.created.id })}>{form.created.name}</a> from {form
-			.created.games}
-		game{form.created.games === 1 ? '' : 's'}.
-	</p>
-{/if}
-{#if form?.errors?.length}
-	<p class="error">Skipped:</p>
-	<ul class="error">
-		{#each form.errors as e (e)}<li>{e}</li>{/each}
-	</ul>
-{/if}
+	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+	{#if form?.created}
+		<p role="status">
+			Created <a href={resolve('/decks/[id]', { id: form.created.id })}>{form.created.name}</a> from
+			{form.created.games}
+			game{form.created.games === 1 ? '' : 's'}.
+		</p>
+	{/if}
+	{#if form?.errors?.length}
+		<div class="error" role="alert">
+			<p>Skipped:</p>
+			<ul>
+				{#each form.errors as e (e)}<li>{e}</li>{/each}
+			</ul>
+		</div>
+	{/if}
+</section>
 
 <style>
+	.intro {
+		color: var(--pencil);
+		font-style: italic;
+	}
 	table {
 		border-collapse: collapse;
 		width: 100%;
-	}
-	th,
-	td {
-		text-align: left;
-		padding: 0.5rem 0.75rem;
-		border-bottom: 1px solid var(--line);
+		max-width: 52rem;
 	}
 	th {
-		color: var(--muted);
-		font-weight: 500;
-		font-size: 0.9rem;
+		text-align: left;
+		font-weight: 400;
+		font-size: var(--text-s);
+		color: var(--pencil);
+		padding: 0 var(--space-3) var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
 	}
-	td:nth-child(n + 3),
-	th:nth-child(n + 3) {
+	td {
+		padding: var(--space-3) var(--space-3) var(--space-3) 0;
+		border-bottom: 1px solid var(--rule);
+		vertical-align: baseline;
+	}
+	td:first-child {
+		font-size: var(--text-l);
+		font-weight: 600;
+	}
+	td:first-child a {
+		color: var(--ink);
+		text-decoration-color: var(--rule);
+	}
+	td:first-child a:hover {
+		text-decoration-color: var(--binding);
+	}
+	.color {
+		text-transform: capitalize;
+		color: var(--pencil);
+	}
+	.n {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 	}
-	.cap {
-		text-transform: capitalize;
+	section {
+		max-width: 40rem;
 	}
 	form {
 		display: grid;
-		gap: 0.75rem;
-		max-width: 40rem;
+		gap: var(--space-4);
 	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 1rem;
+		gap: var(--space-4) var(--space-6);
 		align-items: center;
 	}
-	.row input[name='name'] {
+	.row > input {
 		flex: 1 1 16rem;
+	}
+	fieldset {
+		border: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		gap: var(--space-4);
+		align-items: baseline;
+	}
+	legend {
+		float: left;
+		color: var(--pencil);
+		margin-right: var(--space-1);
 	}
 	details {
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-2);
 	}
-	summary {
-		cursor: pointer;
-		margin-bottom: 0.5rem;
+	.hint {
+		font-size: var(--text-s);
+		margin: var(--space-2) 0;
 	}
-	form > button {
-		justify-self: start;
+	ul {
+		margin: 0;
+		padding-left: var(--space-6);
+	}
+	@media (max-width: 560px) {
+		th:nth-child(2),
+		td:nth-child(2) {
+			display: none;
+		}
+		td:first-child {
+			font-size: var(--text-m);
+		}
 	}
 </style>

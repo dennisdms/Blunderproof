@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Board from '#lib/components/Board.svelte';
 	import MoveTree from '#lib/components/MoveTree.svelte';
+	import San from '#lib/components/San.svelte';
 	import {
 		addMove,
 		deleteNode,
@@ -23,6 +24,7 @@
 	let path = $state<Path>([]);
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
 	let confirmDelete = $state(false);
+	let renaming = $state(false);
 
 	const valid = $derived.by(() => {
 		try {
@@ -37,6 +39,7 @@
 	const selected = $derived(valid.length > 0 ? (node as MoveNode) : undefined);
 	const yourTurn = $derived(position.pos.turn === data.deck.color);
 	const answer = $derived(yourTurn ? node.children[0]?.san : undefined);
+	const toPlay = $derived(position.pos.turn === 'white' ? 'White' : 'Black');
 
 	async function save(next: Tree) {
 		tree = next;
@@ -68,87 +71,119 @@
 <svelte:window {onkeydown} />
 
 <div class="head">
-	<form method="POST" action="?/rename" use:enhance class="rename">
-		<input name="name" value={data.deck.name} aria-label="Deck name" required />
-		<button>Rename</button>
-	</form>
-	<span class="muted cap">{data.deck.color}</span>
-	<span class="muted status" class:error={status === 'error'}>
-		{status === 'saving' ? 'Saving…' : status === 'error' ? 'Couldn’t save' : 'Saved'}
-	</span>
-	<form method="POST" action="?/delete" class="delete">
-		{#if confirmDelete}
-			<button class="danger">Delete deck permanently</button>
-			<button type="button" onclick={() => (confirmDelete = false)}>Cancel</button>
-		{:else}
-			<button type="button" class="danger" onclick={() => (confirmDelete = true)}>Delete</button>
-		{/if}
-	</form>
+	{#if renaming}
+		<form
+			method="POST"
+			action="?/rename"
+			class="rename"
+			use:enhance={() =>
+				({ update }) => {
+					renaming = false;
+					return update({ reset: false });
+				}}
+		>
+			<!-- svelte-ignore a11y_autofocus -->
+			<input name="name" value={data.deck.name} aria-label="Deck name" required autofocus />
+			<button class="primary">Save name</button>
+			<button type="button" onclick={() => (renaming = false)}>Cancel</button>
+		</form>
+	{:else}
+		<h1>{data.deck.name}</h1>
+	{/if}
+	<p class="meta">
+		<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
+		<span class="status" class:error={status === 'error'} role="status">
+			{status === 'saving'
+				? 'Saving…'
+				: status === 'error'
+					? 'Not saved. Check the connection and try again.'
+					: 'Saved'}
+		</span>
+	</p>
+	<div class="tools">
+		{#if !renaming}<button onclick={() => (renaming = true)}>Rename</button>{/if}
+		<form method="POST" action="?/delete" class="delete">
+			{#if confirmDelete}
+				<button class="danger">Delete deck permanently</button>
+				<button type="button" onclick={() => (confirmDelete = false)}>Keep it</button>
+			{:else}
+				<button type="button" class="danger" onclick={() => (confirmDelete = true)}>Delete</button>
+			{/if}
+		</form>
+	</div>
 </div>
-{#if form?.renameError}<p class="error">{form.renameError}</p>{/if}
+{#if form?.renameError}<p class="error" role="alert">{form.renameError}</p>{/if}
 
-<div class="layout">
-	<div class="board">
+<div class="page">
+	<figure class="diagram">
 		<Board
 			pos={position.pos}
 			orientation={data.deck.color}
 			lastMove={position.lastMove}
 			onmove={play}
 		/>
-		<p class="hint">
-			{#if yourTurn}
-				{#if answer}Your move here: <strong>{answer}</strong>{:else}Your move here: none yet — play
-					one{/if}
-			{:else}Opponent to move — add the replies you expect{/if}
-		</p>
-	</div>
+		<figcaption>
+			{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
+			{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
+			{:else}{toPlay} to play. Add the replies you expect.{/if}
+		</figcaption>
+	</figure>
 
-	<div class="side">
+	<div class="text">
 		<MoveTree {tree} current={valid} color={data.deck.color} onselect={(p: Path) => (path = p)} />
 
 		{#if selected}
-			<div class="actions">
-				<strong>{selected.san}</strong>
-				<button
-					disabled={valid[valid.length - 1] === 0}
-					onclick={() => {
-						const result = promote(tree, valid);
-						path = result.path;
-						void save(result.tree);
-					}}
-				>
-					Make main line
-				</button>
-				<button
-					class="danger"
-					onclick={() => {
-						const parent = valid.slice(0, -1);
-						void save(deleteNode(tree, valid));
-						path = parent;
-					}}
-				>
-					Delete from here
-				</button>
+			<div class="annotate">
+				<div class="actions">
+					<span class="selected"><San san={selected.san} /></span>
+					<button
+						disabled={valid[valid.length - 1] === 0}
+						onclick={() => {
+							const result = promote(tree, valid);
+							path = result.path;
+							void save(result.tree);
+						}}
+					>
+						Make main line
+					</button>
+					<button
+						class="danger"
+						onclick={() => {
+							const parent = valid.slice(0, -1);
+							void save(deleteNode(tree, valid));
+							path = parent;
+						}}
+					>
+						Delete from here
+					</button>
+				</div>
+				{#key valid.join(',')}
+					<textarea
+						rows="2"
+						aria-label="Comment on {selected.san}"
+						placeholder="Comment on this move"
+						value={selected.comment ?? ''}
+						onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
+				{/key}
 			</div>
-			{#key valid.join(',')}
-				<textarea
-					rows="2"
-					placeholder="Comment on {selected.san}"
-					value={selected.comment ?? ''}
-					onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
-			{/key}
 		{/if}
 
 		<details>
 			<summary>Import PGN into this deck</summary>
 			<form method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
-				<textarea name="pgn" rows="5" placeholder="Paste PGN"></textarea>
+				<p class="muted hint">
+					New moves are added as variations; existing moves and comments stay.
+				</p>
+				<textarea name="pgn" rows="5" aria-label="PGN to import" placeholder="1. e4 c5 2. Nf3 *"
+				></textarea>
 				<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
-				<button>Import</button>
+				<div><button>Import</button></div>
 			</form>
-			{#if form?.imported}<p>Imported {form.imported} game{form.imported === 1 ? '' : 's'}.</p>{/if}
+			{#if form?.imported}<p role="status">
+					Imported {form.imported} game{form.imported === 1 ? '' : 's'}.
+				</p>{/if}
 			{#if form?.importErrors?.length}
-				<ul class="error">
+				<ul class="error" role="alert">
 					{#each form.importErrors as e (e)}<li>{e}</li>{/each}
 				</ul>
 			{/if}
@@ -158,68 +193,117 @@
 
 <style>
 	.head {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 1rem;
-		align-items: center;
-		margin-bottom: 1rem;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0 var(--space-6);
+		align-items: baseline;
+		margin-bottom: var(--space-8);
+	}
+	h1 {
+		margin: 0;
 	}
 	.rename {
 		display: flex;
-		gap: 0.5rem;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.rename input {
-		font-size: 1.25rem;
+		font-size: var(--text-xl);
 		font-weight: 600;
+		flex: 1 1 14rem;
 	}
-	.cap {
-		text-transform: capitalize;
+	.meta {
+		grid-column: 1;
+		margin: var(--space-1) 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4);
+		color: var(--pencil);
 	}
 	.status {
-		font-size: 0.9rem;
+		font-size: var(--text-s);
+		align-self: center;
+	}
+	.tools {
+		grid-column: 2;
+		grid-row: 1;
+		display: flex;
+		gap: var(--space-2);
 	}
 	.delete {
-		margin-left: auto;
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-2);
 	}
-	.layout {
+	.page {
 		display: grid;
-		grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
-		gap: 1.5rem;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-12);
 		align-items: start;
 	}
-	@media (max-width: 800px) {
-		.layout {
-			grid-template-columns: 1fr;
-		}
+	/* The whole board stays in view on short laptop screens. */
+	.diagram {
+		margin: 0;
+		width: clamp(18rem, 100svh - 18rem, 32rem);
 	}
-	.hint {
-		margin: 0.5rem 0 0;
+	figcaption {
+		margin-top: var(--space-3);
+		font-style: italic;
+		color: var(--pencil);
 	}
-	.side {
+	figcaption :global(.san) {
+		font-style: normal;
+		font-weight: 650;
+		color: var(--ink);
+	}
+	.text {
 		display: grid;
-		gap: 1rem;
-		background: var(--surface);
-		border: 1px solid var(--line);
-		border-radius: 8px;
-		padding: 1rem;
+		gap: var(--space-8);
+		align-content: start;
+	}
+	.annotate {
+		display: grid;
+		gap: var(--space-2);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--rule);
+		max-width: var(--measure);
 	}
 	.actions {
 		display: flex;
-		gap: 0.5rem;
-		align-items: center;
 		flex-wrap: wrap;
+		gap: var(--space-2);
+		align-items: center;
+	}
+	.selected {
+		font-weight: 650;
+		margin-right: var(--space-2);
 	}
 	details form {
 		display: grid;
-		gap: 0.5rem;
-		margin-top: 0.5rem;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+		max-width: var(--measure);
 	}
-	details form button {
-		justify-self: start;
+	.hint {
+		font-size: var(--text-s);
+		margin: 0;
 	}
-	summary {
-		cursor: pointer;
+	@media (max-width: 860px) {
+		.page {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-8);
+		}
+		.diagram {
+			width: min(100%, 32rem);
+		}
+	}
+	@media (max-width: 560px) {
+		.head {
+			grid-template-columns: 1fr;
+		}
+		.tools {
+			grid-column: 1;
+			grid-row: auto;
+			margin-top: var(--space-3);
+		}
 	}
 </style>

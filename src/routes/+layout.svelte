@@ -1,6 +1,10 @@
 <script lang="ts">
+	import '@fontsource-variable/literata/opsz.css';
+	import '@fontsource-variable/literata/opsz-italic.css';
+	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
@@ -13,8 +17,15 @@
 </svelte:head>
 
 <header>
-	<a class="brand" href={resolve('/')}>Blunderproof</a>
-	<nav><a href={resolve('/decks')}>Decks</a></nav>
+	<a class="wordmark" href={resolve('/')}>Blunderproof</a>
+	<nav aria-label="Main">
+		<a
+			href={resolve('/decks')}
+			aria-current={page.url.pathname.startsWith('/decks') ? 'page' : undefined}
+		>
+			Decks
+		</a>
+	</nav>
 </header>
 
 <main>
@@ -24,19 +35,35 @@
 <style>
 	header {
 		display: flex;
-		align-items: center;
-		gap: 1.5rem;
-		padding: 0.75rem 1rem;
-		border-bottom: 1px solid var(--line);
+		align-items: baseline;
+		gap: var(--space-8);
+		max-width: 72rem;
+		margin: 0 auto;
+		padding: var(--space-6) var(--space-4) var(--space-4);
+		border-bottom: 1px solid var(--rule);
 	}
-	.brand {
+	.wordmark {
+		font-size: var(--text-l);
 		font-weight: 700;
-		color: inherit;
+		font-style: italic;
+		letter-spacing: -0.01em;
+		color: var(--ink);
 		text-decoration: none;
 	}
+	nav a {
+		color: var(--pencil);
+		text-decoration: none;
+	}
+	nav a:hover,
+	nav a[aria-current='page'] {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-color: var(--binding);
+		text-decoration-thickness: 2px;
+	}
 	main {
-		max-width: 1100px;
+		max-width: 72rem;
 		margin: 0 auto;
-		padding: 1.5rem 1rem;
+		padding: var(--space-8) var(--space-4) var(--space-12);
 	}
 </style>

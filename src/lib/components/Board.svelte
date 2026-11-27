@@ -71,23 +71,19 @@
 		aspect-ratio: 1;
 	}
 
-	/* Board drawn in the app palette: a checker of two sages, a1 dark. */
+	/* Wooden board: maple and walnut with crossed grain (static/board/wood.svg). */
 	.board :global(cg-board) {
 		background-color: var(--square-light);
-		background-image: conic-gradient(
-			var(--square-dark) 0 25%,
-			transparent 0 50%,
-			var(--square-dark) 0 75%,
-			transparent 0
-		);
-		background-size: 25% 25%;
+		background-image: url('/board/wood.svg');
+		background-size: cover;
 		border-radius: var(--radius);
+		box-shadow: 0 0 0 1px rgb(60 36 18 / 0.35);
 	}
 	.board :global(cg-board square.last-move) {
-		background-color: rgb(212 188 92 / 0.45);
+		background-color: rgb(155 199 0 / 0.38);
 	}
 	.board :global(cg-board square.selected) {
-		background-color: rgb(47 94 90 / 0.45);
+		background-color: rgb(20 85 30 / 0.45);
 	}
 	.board :global(cg-board square.move-dest) {
 		background: radial-gradient(rgb(35 39 44 / 0.35) 20%, transparent 22%);

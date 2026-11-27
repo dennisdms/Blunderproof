@@ -14,8 +14,8 @@
 	--binding-wash: #dbe5e1;
 	--on-binding: #f6f7f3;
 	--red-pencil: #a23b2d;
-	--square-light: #e3e6dc;
-	--square-dark: #9aa898;
+	--square-light: #eccf9f;
+	--square-dark: #a16a40;
 
 	--serif: 'Literata Variable', Literata, Georgia, serif;
 	--figurine: 'Noto Sans Symbols 2', var(--serif);
@@ -52,8 +52,8 @@
 		--binding-wash: #24332f;
 		--on-binding: #142220;
 		--red-pencil: #e8907f;
-		--square-light: #b4bbaf;
-		--square-dark: #6c7a6b;
+		--square-light: #eccf9f;
+		--square-dark: #a16a40;
 	}
 }
 

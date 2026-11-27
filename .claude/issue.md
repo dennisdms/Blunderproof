@@ -4,8 +4,8 @@
 
 ## Extra labels
 
-| Label | Kind | Meaning |
-|---|---|---|
+| Label   | Kind | Meaning                                                            |
+| ------- | ---- | ------------------------------------------------------------------ |
 | `chore` | type | Tooling, packaging, docs, or a decision — no user-visible behavior |
 
 ## Rules

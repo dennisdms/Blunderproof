@@ -1,13 +1,30 @@
-node_modules/
-.svelte-kit/
-.next/
-build/
-dist/
+node_modules
+
+# Output
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+
+# Env
 .env
 .env.*
 !.env.example
+
+# Vite
+vite.config.ts.timestamp-*
+
+# Playwright
+test-results
+playwright-report
+
+# SQLite
 *.db
 *.db-journal
-*.sqlite
-.DS_Store
+*.db-wal
+*.db-shm
+/data
+
+# Claude
 .claude/settings.local.json

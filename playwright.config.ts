@@ -3,9 +3,9 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
 	webServer: {
 		command: 'pnpm build && node build',
-		port: 3000,
-		env: { DATABASE_URL: ':memory:' }
+		port: 4173,
+		env: { DATABASE_URL: ':memory:', PORT: '4173', ORIGIN: 'http://localhost:4173' }
 	},
-	use: { baseURL: 'http://localhost:3000' },
+	use: { baseURL: 'http://localhost:4173' },
 	testMatch: '**/*.e2e.{ts,js}'
 });

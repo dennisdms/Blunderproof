@@ -1,0 +1,114 @@
+:root {
+	--bg: #f7f6f3;
+	--fg: #1f1f1d;
+	--muted: #6b6a66;
+	--line: #dedcd6;
+	--hover: #ebe9e3;
+	--surface: #ffffff;
+	--accent: #3d6b4f;
+	--on-accent: #ffffff;
+	--danger: #a23b2a;
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #1a1a19;
+		--fg: #e8e6e1;
+		--muted: #9a978f;
+		--line: #3a3936;
+		--hover: #2b2a28;
+		--surface: #232321;
+		--accent: #6fa383;
+		--on-accent: #101010;
+		--danger: #e0705c;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font:
+		16px/1.5 system-ui,
+		sans-serif;
+}
+
+a {
+	color: var(--accent);
+}
+
+h1 {
+	font-size: 1.5rem;
+	margin: 0 0 1rem;
+}
+
+h2 {
+	font-size: 1.1rem;
+	margin: 1.5rem 0 0.5rem;
+}
+
+input,
+select,
+textarea,
+button {
+	font: inherit;
+	color: inherit;
+}
+
+input,
+select,
+textarea {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 0.35rem 0.5rem;
+}
+
+textarea {
+	width: 100%;
+}
+
+textarea[name='pgn'] {
+	font-family: ui-monospace, monospace;
+	font-size: 0.9rem;
+}
+
+button {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 0.35rem 0.75rem;
+	cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+	background: var(--hover);
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
+}
+
+button.danger {
+	color: var(--danger);
+}
+
+.error {
+	color: var(--danger);
+}
+
+.muted {
+	color: var(--muted);
+}

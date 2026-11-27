@@ -1,0 +1,1 @@
+ALTER TABLE `deck` ADD `tree` text DEFAULT '{"children":[]}' NOT NULL;

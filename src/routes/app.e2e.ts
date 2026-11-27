@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('home page shows a playable board', async ({ page }) => {
+test('home redirects to decks', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('cg-board')).toBeVisible();
-	await expect(page.locator('cg-board piece')).toHaveCount(32);
+	await expect(page).toHaveURL('/decks');
+	await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
 });
 
 test('healthz responds once the app is ready', async ({ request }) => {

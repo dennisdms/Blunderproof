@@ -59,15 +59,3 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await expect(cells.nth(4)).toHaveText('2'); // learned
 	await expect(cells.nth(5)).toHaveText(/^In \d+ d$/);
 });
-
-test('run through every position regardless of due dates', async ({ page }) => {
-	await createDeck(page, 'Run-through Ruy', '1. e4 e5 2. Nf3 *');
-	await page.getByRole('link', { name: /Run through all 2 positions/ }).click();
-	await expect(page.getByText('2 left')).toBeVisible();
-	await answer(page, true);
-	await expect(page.getByRole('button', { name: /Good/ })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Next card' }).click();
-	await answer(page, false);
-	await next(page);
-	await expect(page.getByText('Run-through finished: 1 of 2 answered correctly.')).toBeVisible();
-});

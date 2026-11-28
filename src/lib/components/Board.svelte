@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
+	import type { DrawBrushes } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { untrack } from 'svelte';
 	import type { Chess } from 'chessops/chess';
@@ -15,12 +16,19 @@
 		pos: Chess;
 		orientation?: Color;
 		lastMove?: Move;
+		/** A move to point out with an arrow, e.g. the book move after a miss. */
+		hint?: Move;
 		onmove?: (move: Move) => void;
 	}
 
-	let { pos, orientation = 'white', lastMove, onmove }: Props = $props();
+	let { pos, orientation = 'white', lastMove, hint, onmove }: Props = $props();
 
 	let cg: Api | undefined;
+
+	// Merged into chessground's default brushes; the arrow is amber like the highlights.
+	const brushes = {
+		book: { key: 'book', color: '#d98c1e', opacity: 0.9, lineWidth: 10 }
+	} as Partial<DrawBrushes> as DrawBrushes;
 
 	function config() {
 		return {
@@ -33,7 +41,14 @@
 				lastMove && 'from' in lastMove
 					? [makeSquare(lastMove.from), makeSquare(lastMove.to)]
 					: undefined,
-			movable: { free: false, color: onmove ? pos.turn : undefined, dests: chessgroundDests(pos) }
+			movable: { free: false, color: onmove ? pos.turn : undefined, dests: chessgroundDests(pos) },
+			drawable: {
+				brushes,
+				autoShapes:
+					hint && 'from' in hint
+						? [{ orig: makeSquare(hint.from), dest: makeSquare(hint.to), brush: 'book' }]
+						: []
+			}
 		};
 	}
 

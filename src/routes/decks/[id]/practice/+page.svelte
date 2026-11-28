@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Board from '#lib/components/Board.svelte';
+	import Line from '#lib/components/Line.svelte';
 	import San from '#lib/components/San.svelte';
 	import { formatInterval, grades, previewIntervals, Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, sansAt } from '#lib/tree.js';
@@ -30,7 +31,6 @@
 	const after = $derived(item && positionAt(tree, [...item.path, 0]));
 	const line = $derived(item ? sansAt(tree, item.path) : []);
 	const intervals = $derived(item && phase === 'right' ? previewIntervals(item.card) : undefined);
-	const grading = $derived(data.mode === 'due');
 	const nextDue = $derived(data.stats.nextDue);
 
 	async function submit(rating: Grade): Promise<boolean> {
@@ -67,7 +67,7 @@
 		}
 		played = san;
 		phase = 'wrong';
-		if (grading) await submit(Rating.Again);
+		await submit(Rating.Again);
 	}
 
 	function next() {
@@ -83,9 +83,9 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (saving || phase === 'ask' || e.metaKey || e.ctrlKey || e.altKey) return;
-		if (phase === 'right' && grading && ['1', '2', '3', '4'].includes(e.key)) {
+		if (phase === 'right' && ['1', '2', '3', '4'].includes(e.key)) {
 			void grade(Number(e.key) as Grade);
-		} else if ((e.key === 'Enter' || e.key === ' ') && (phase === 'wrong' || !grading)) {
+		} else if ((e.key === 'Enter' || e.key === ' ') && phase === 'wrong') {
 			if (saveError) void submit(Rating.Again).then((ok) => ok && next());
 			else next();
 		} else return;
@@ -97,18 +97,10 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet moves(sans: string[], last?: string)}
-	{#each last ? [...sans, last] : sans as san, ply (ply)}
-		<span class="ply" class:last={last && ply === sans.length}>
-			{#if ply % 2 === 0}<span class="num">{ply / 2 + 1}.</span>{/if}<San {san} />
-		</span>
-	{/each}
-{/snippet}
-
 <div class="head">
 	<h1>{data.deck.name}</h1>
 	<p class="meta">
-		{data.mode === 'all' ? 'Run-through: every position once' : 'Practice'}
+		Practice
 		{#if item}<span class="count">{queue.length - index} left</span>{/if}
 	</p>
 </div>
@@ -131,14 +123,14 @@
 		<div class="text" aria-live="polite">
 			{#if phase === 'ask'}
 				<p class="prompt">Play the book move on the board.</p>
-				{#if line.length}<p class="line">{@render moves(line)}</p>{/if}
+				{#if line.length}<Line sans={line} muted={line.length} />{/if}
 			{:else}
 				<p class="verdict" class:wrong={phase === 'wrong'} role="status">
 					{#if phase === 'right'}Correct: <San san={answer.san} />.
 					{:else}You played <San san={played!} />. The book move is <San san={answer.san} />.{/if}
 				</p>
 				{#if answer.comment}<p class="comment">{answer.comment}</p>{/if}
-				<p class="line">{@render moves(line, answer.san)}</p>
+				<Line sans={[...line, answer.san]} muted={line.length} strong={line.length} />
 
 				{#if saveError}
 					<p class="error" role="alert">
@@ -146,7 +138,7 @@
 					</p>
 				{/if}
 
-				{#if phase === 'right' && grading && intervals}
+				{#if phase === 'right' && intervals}
 					<div class="grades" role="group" aria-label="How well did you know it?">
 						{#each grades as g (g.rating)}
 							<button
@@ -188,17 +180,12 @@
 			</p>
 		{:else}
 			<p>
-				{data.mode === 'all' ? 'Run-through finished' : 'Practice finished'}:
-				{correct} of {answered} answered correctly.
+				Practice finished: {correct} of {answered} answered correctly.
 			</p>
 		{/if}
 		<p class="links">
 			<a href={resolve('/decks/[id]', { id: data.deck.id })}>Back to the deck</a>
-			{#if data.mode === 'due'}
-				<a href="{resolve('/decks/[id]/practice', { id: data.deck.id })}?mode=all">
-					Run through every position
-				</a>
-			{/if}
+			<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
 		</p>
 	</div>
 {/if}
@@ -260,22 +247,6 @@
 	}
 	.comment {
 		font-style: italic;
-	}
-	.line {
-		color: var(--pencil);
-		line-height: 1.9;
-	}
-	.ply {
-		white-space: nowrap;
-		margin-right: 0.35em;
-	}
-	.ply.last {
-		color: var(--ink);
-		font-weight: 650;
-	}
-	.num {
-		font-variant-numeric: tabular-nums;
-		margin-right: 0.15em;
 	}
 	.grades {
 		display: grid;

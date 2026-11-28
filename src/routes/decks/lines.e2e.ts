@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+import { click } from '../board.helpers';
+
+async function createDeck(page: Page, name: string, pgn: string) {
+	await page.goto('/decks');
+	await page.getByLabel('Deck name').fill(name);
+	await page.getByText('Start from PGN').click();
+	await page.getByLabel('PGN', { exact: true }).fill(pgn);
+	await page.getByRole('button', { name: 'Create deck' }).click();
+	await expect(page.locator('cg-board')).toBeVisible();
+}
+
+/** Plays `uci` once it's your move. */
+async function play(page: Page, uci: string) {
+	await expect(page.getByText('Your move.')).toBeVisible();
+	await click(page, uci.slice(0, 2));
+	await click(page, uci.slice(2, 4));
+}
+
+const line = (page: Page) => page.locator('.text .line');
+
+test('play through lines, returning to the branch, and go over misses', async ({ page }) => {
+	await createDeck(
+		page,
+		'Lines Trompowsky',
+		'1. d4 Nf6 (1... d5 2. Bf4) 2. Bg5 { Trompowsky } Ne4 3. Bf4 *'
+	);
+	await page.getByRole('link', { name: 'Play through lines' }).click();
+	await expect(page.getByText('Line 1 of 2')).toBeVisible();
+
+	await play(page, 'd2d4');
+	await expect(line(page)).toContainText(/f6/); // the opponent replies by itself
+	await play(page, 'c1g5');
+	await expect(page.locator('.comment')).toContainText('Trompowsky');
+	await expect(line(page)).toContainText(/e4/);
+
+	// Miss: the book move is shown and must be played to continue.
+	await play(page, 'g5h4');
+	await expect(page.getByText(/You played ♗h4\. The book move is ♗f4/)).toBeVisible();
+	await click(page, 'g5');
+	await click(page, 'f4');
+	await expect(page.getByText('End of the line.')).toBeVisible();
+	await page.keyboard.press('Enter');
+
+	// The next line starts where it branches (after 1.d4), not from the start.
+	await expect(page.getByText('Line 2 of 2')).toBeVisible();
+	await expect(page.getByText('Back to where the lines branch.')).toBeVisible();
+	await expect(line(page)).toContainText(/d5/);
+	await play(page, 'c1f4');
+	await expect(page.getByText('End of the line.')).toBeVisible();
+	await page.getByRole('button', { name: 'Next line' }).click();
+
+	// The missed line comes back from the branch before the miss.
+	await expect(page.getByText('Going over a miss again')).toBeVisible();
+	await expect(line(page)).toContainText(/f6/);
+	await play(page, 'c1g5');
+	await expect(line(page)).toContainText(/e4/);
+	await play(page, 'g5f4');
+	await page.getByRole('button', { name: 'Finish' }).click();
+	await expect(page.getByText('Played 2 lines with 1 miss:')).toBeVisible();
+	await expect(page.locator('.misses')).toContainText('You played');
+
+	await page.goto('/decks');
+	const cells = page.getByRole('row', { name: /Lines Trompowsky/ }).getByRole('cell');
+	await expect(cells.nth(3)).toHaveText('0'); // every card was reviewed
+});
+
+test('practice only the lines below a position', async ({ page }) => {
+	await createDeck(page, 'Lines from here', '1. d4 Nf6 (1... d5 2. Bf4 e6 3. e3) 2. Bg5 *');
+	await page.locator('.moves .move[data-san="d5"]').click();
+	await page.getByRole('link', { name: 'Practice from here' }).click();
+	await expect(page.getByText('Line 1 of 1')).toBeVisible();
+	await play(page, 'c1f4');
+	await expect(line(page)).toContainText(/e6/);
+	await play(page, 'e2e3');
+	await page.getByRole('button', { name: 'Finish' }).click();
+	await expect(page.getByText('Played 1 line with no misses.')).toBeVisible();
+});

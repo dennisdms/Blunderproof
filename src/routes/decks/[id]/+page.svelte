@@ -133,9 +133,7 @@
 		<span class="muted">Practice opens once the deck has a move for you to play.</span>
 	{/if}
 	{#if stats.due + stats.unseen + stats.learned > 0}
-		<a href="{resolve('/decks/[id]/practice', { id: data.deck.id })}?mode=all">
-			Run through all {stats.due + stats.unseen + stats.learned} positions
-		</a>
+		<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
 	{/if}
 </div>
 
@@ -181,6 +179,11 @@
 					>
 						Delete from here
 					</button>
+					{#if node.children.length > 0}
+						<a href="{resolve('/decks/[id]/lines', { id: data.deck.id })}?from={valid.join(',')}">
+							Practice from here
+						</a>
+					{/if}
 				</div>
 				{#key valid.join(',')}
 					<textarea

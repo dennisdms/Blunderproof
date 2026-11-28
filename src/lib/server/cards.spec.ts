@@ -2,7 +2,7 @@ import { parseUci } from 'chessops/util';
 import { describe, expect, it } from 'vitest';
 import { Rating, State } from '../srs';
 import { addMove, emptyTree, type Tree } from '../tree';
-import { deckStats, practiceQueue, reviewCard } from './cards';
+import { deckCards, deckStats, practiceQueue, reviewCard } from './cards';
 import { openDb } from './db/open';
 import { createDeck, deleteDeck, getDeck, saveTree, setNewPerDay } from './decks';
 
@@ -27,11 +27,11 @@ describe('cards', () => {
 
 	it('keeps progress for surviving positions when the tree changes', () => {
 		const { db, d } = setup();
-		const e4 = practiceQueue(db, d, 'all').find((i) => i.path.length === 0)!;
+		const e4 = deckCards(db, d).find((i) => i.path.length === 0)!;
 		reviewCard(db, d.id, e4.key, Rating.Good);
 		saveTree(db, d.id, line('e2e4', 'c7c5', 'g1f3'));
 		const deck = getDeck(db, d.id)!;
-		const queue = practiceQueue(db, deck, 'all');
+		const queue = deckCards(db, deck);
 		expect(queue).toHaveLength(2);
 		expect(queue.find((i) => i.key === e4.key)!.card.reps).toBe(1);
 	});
@@ -40,7 +40,7 @@ describe('cards', () => {
 		const { db, d } = setup();
 		setNewPerDay(db, d.id, 2);
 		const deck = getDeck(db, d.id)!;
-		const queue = practiceQueue(db, deck, 'due');
+		const queue = practiceQueue(db, deck);
 		expect(queue).toHaveLength(2);
 		const next = reviewCard(db, d.id, queue[0].key, Rating.Again)!;
 		expect(next.state).toBe(State.Learning);
@@ -52,7 +52,7 @@ describe('cards', () => {
 
 	it('removes cards and reviews with the deck', () => {
 		const { db, d } = setup();
-		reviewCard(db, d.id, practiceQueue(db, d, 'all')[0].key, Rating.Good);
+		reviewCard(db, d.id, deckCards(db, d)[0].key, Rating.Good);
 		deleteDeck(db, d.id);
 		expect(db.$client.prepare('select count(*) n from card').get()).toEqual({ n: 0 });
 		expect(db.$client.prepare('select count(*) n from review_log').get()).toEqual({ n: 0 });

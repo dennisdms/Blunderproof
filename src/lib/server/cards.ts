@@ -114,11 +114,8 @@ export interface QueueItem {
 	card: Card;
 }
 
-/**
- * Cards to practice, shuffled. `due`: seen cards that are due plus today's allowance of new
- * cards, taken in tree order. `all`: every card once, ignoring due dates.
- */
-export function practiceQueue(db: Db, d: Deck, mode: 'due' | 'all', now = new Date()): QueueItem[] {
+/** Every card in the deck, in tree order, with the path to its position. */
+export function deckCards(db: Db, d: Deck): QueueItem[] {
 	const rows = new Map(
 		db
 			.select()
@@ -127,11 +124,23 @@ export function practiceQueue(db: Db, d: Deck, mode: 'due' | 'all', now = new Da
 			.all()
 			.map((r) => [r.key, r])
 	);
-	const items = deckPositions(d.tree, d.color).flatMap((p) => {
+	return deckPositions(d.tree, d.color).flatMap((p) => {
 		const row = rows.get(p.key);
 		return row ? [{ key: p.key, path: p.path, card: toCard(row) }] : [];
 	});
-	if (mode === 'all') return shuffle(items);
+}
+
+/**
+ * Cards to practice, shuffled: seen cards that are due plus today's allowance of new cards,
+ * taken in tree order. With `keys`, only those positions are considered.
+ */
+export function practiceQueue(
+	db: Db,
+	d: Deck,
+	now = new Date(),
+	keys?: ReadonlySet<string>
+): QueueItem[] {
+	const items = deckCards(db, d).filter((i) => !keys || keys.has(i.key));
 	const due = items.filter((i) => i.card.state !== State.New && i.card.due <= now);
 	const fresh = items
 		.filter((i) => i.card.state === State.New)

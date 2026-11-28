@@ -1,11 +1,13 @@
 import { error, json } from '@sveltejs/kit';
+import { deckStats } from '#lib/server/cards.js';
 import { db } from '#lib/server/db/index.js';
 import { getDeck, saveTree } from '#lib/server/decks.js';
 import { validateTree } from '#lib/tree.js';
 import type { RequestHandler } from './$types';
 
 export const PUT: RequestHandler = async ({ params, request }) => {
-	if (!getDeck(db(), params.id)) error(404, 'Deck not found');
+	const deck = getDeck(db(), params.id);
+	if (!deck) error(404, 'Deck not found');
 	let tree;
 	try {
 		tree = validateTree(await request.json());
@@ -13,5 +15,5 @@ export const PUT: RequestHandler = async ({ params, request }) => {
 		error(400, (e as Error).message);
 	}
 	saveTree(db(), params.id, tree);
-	return json({ ok: true });
+	return json({ stats: deckStats(db(), deck) });
 };

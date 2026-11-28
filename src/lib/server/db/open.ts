@@ -10,6 +10,7 @@ export function openDb(url: string, migrationsFolder = 'drizzle') {
 	if (url !== ':memory:') mkdirSync(dirname(url), { recursive: true });
 	const client = new Database(url);
 	client.pragma('journal_mode = WAL');
+	client.pragma('foreign_keys = ON');
 	const db = drizzle(client, { schema });
 	migrate(db, { migrationsFolder });
 	return db;

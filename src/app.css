@@ -161,7 +161,10 @@ textarea[name='pgn'] {
 	opacity: 0.8;
 }
 
-button {
+button,
+a.button {
+	display: inline-block;
+	text-decoration: none;
 	background: transparent;
 	border: 1px solid var(--rule);
 	border-radius: var(--radius);
@@ -180,14 +183,16 @@ button:disabled {
 	cursor: default;
 }
 
-button.primary {
+button.primary,
+a.button.primary {
 	background: var(--binding);
 	border-color: var(--binding);
 	color: var(--on-binding);
 	font-weight: 600;
 }
 
-button.primary:hover:not(:disabled) {
+button.primary:hover:not(:disabled),
+a.button.primary:hover {
 	border-color: var(--ink);
 }
 

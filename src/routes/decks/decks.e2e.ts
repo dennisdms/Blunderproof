@@ -1,15 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-/** Clicks a square on a board shown from `orientation`'s side. */
-async function click(page: Page, square: string, orientation: 'white' | 'black' = 'white') {
-	const box = (await page.locator('cg-board').boundingBox())!;
-	const file = square.charCodeAt(0) - 97;
-	const rank = Number(square[1]) - 1;
-	const col = orientation === 'white' ? file : 7 - file;
-	const row = orientation === 'white' ? 7 - rank : rank;
-	const size = box.width / 8;
-	await page.mouse.click(box.x + (col + 0.5) * size, box.y + (row + 0.5) * size);
-}
+import { click } from '../board.helpers';
 
 /** Plays `uci` on the board and waits until it's the selected move (`san`) in the tree. */
 async function play(
@@ -61,7 +51,7 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	await page.goto('/decks');
 	const row = page.getByRole('row', { name: /Italian/ });
 	await expect(row.getByRole('cell').nth(1)).toHaveText('white');
-	await expect(row.getByRole('cell').nth(2)).toHaveText('2');
+	await expect(row.getByRole('cell').nth(3)).toHaveText('2'); // unseen cards
 });
 
 test('variations: answer is the main line; promote and delete', async ({ page }) => {

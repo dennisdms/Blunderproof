@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
-import { deleteDeck, getDeck, renameDeck, saveTree } from '#lib/server/decks.js';
+import { deckStats } from '#lib/server/cards.js';
+import { deleteDeck, getDeck, renameDeck, saveTree, setNewPerDay } from '#lib/server/decks.js';
 import { formText, pgnFromForm } from '#lib/server/form.js';
 import { merge, treeFromPgn } from '#lib/tree.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -8,7 +9,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ params }) => {
 	const deck = getDeck(db(), params.id);
 	if (!deck) error(404, 'Deck not found');
-	return { deck };
+	return { deck, stats: deckStats(db(), deck) };
 };
 
 export const actions: Actions = {
@@ -16,6 +17,15 @@ export const actions: Actions = {
 		const name = formText(await request.formData(), 'name');
 		if (!name) return fail(400, { renameError: 'Name can’t be empty.' });
 		renameDeck(db(), params.id, name);
+	},
+	settings: async ({ params, request }) => {
+		const newPerDay = Number(formText(await request.formData(), 'newPerDay'));
+		if (!Number.isInteger(newPerDay) || newPerDay < 0 || newPerDay > 999) {
+			return fail(400, {
+				settingsError: 'New cards per day must be a whole number from 0 to 999.'
+			});
+		}
+		setNewPerDay(db(), params.id, newPerDay);
 	},
 	delete: ({ params }) => {
 		deleteDeck(db(), params.id);

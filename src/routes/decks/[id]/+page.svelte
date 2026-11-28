@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Board from '#lib/components/Board.svelte';
 	import MoveTree from '#lib/components/MoveTree.svelte';
 	import San from '#lib/components/San.svelte';
@@ -21,6 +22,7 @@
 
 	// Local edits win until the server sends a new tree (e.g. after an import).
 	let tree = $derived<Tree>(data.deck.tree);
+	let stats = $derived(data.stats);
 	let path = $state<Path>([]);
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
 	let confirmDelete = $state(false);
@@ -50,6 +52,7 @@
 			body: JSON.stringify(next)
 		});
 		status = res.ok ? 'saved' : 'error';
+		if (res.ok) ({ stats } = (await res.json()) as { stats: typeof data.stats });
 	}
 
 	function play(move: Move) {
@@ -114,6 +117,28 @@
 </div>
 {#if form?.renameError}<p class="error" role="alert">{form.renameError}</p>{/if}
 
+<div class="practice">
+	{#if stats.due + stats.newToday > 0}
+		<a class="button primary" href={resolve('/decks/[id]/practice', { id: data.deck.id })}>
+			Practice
+		</a>
+		<span>
+			{stats.due} due{#if stats.newToday > 0}, {stats.newToday} new{/if}
+		</span>
+	{:else if stats.due + stats.unseen + stats.learned > 0}
+		<span class="muted">
+			Nothing due{#if stats.unseen > 0}; today’s new cards are done{/if}.
+		</span>
+	{:else}
+		<span class="muted">Practice opens once the deck has a move for you to play.</span>
+	{/if}
+	{#if stats.due + stats.unseen + stats.learned > 0}
+		<a href="{resolve('/decks/[id]/practice', { id: data.deck.id })}?mode=all">
+			Run through all {stats.due + stats.unseen + stats.learned} positions
+		</a>
+	{/if}
+</div>
+
 <div class="page">
 	<figure class="diagram">
 		<Board
@@ -167,6 +192,32 @@
 				{/key}
 			</div>
 		{/if}
+
+		<details>
+			<summary>Practice settings</summary>
+			<form
+				method="POST"
+				action="?/settings"
+				class="settings"
+				use:enhance={() =>
+					({ update }) =>
+						update({ reset: false })}
+			>
+				<label>
+					New cards per day
+					<input
+						type="number"
+						name="newPerDay"
+						min="0"
+						max="999"
+						required
+						value={data.deck.newPerDay}
+					/>
+				</label>
+				<button>Save</button>
+			</form>
+			{#if form?.settingsError}<p class="error" role="alert">{form.settingsError}</p>{/if}
+		</details>
 
 		<details>
 			<summary>Import PGN into this deck</summary>
@@ -234,6 +285,26 @@
 		display: flex;
 		gap: var(--space-2);
 	}
+	.practice {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-6);
+		align-items: baseline;
+		/* Holds its height so the board doesn't jump when the first card appears. */
+		min-height: 2.25rem;
+		margin: calc(-1 * var(--space-4)) 0 var(--space-8);
+	}
+	.settings {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		align-items: center;
+		margin-top: var(--space-2);
+	}
+	.settings input {
+		width: 5rem;
+		margin-left: var(--space-2);
+	}
 	.page {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
@@ -243,7 +314,7 @@
 	/* The whole board stays in view on short laptop screens. */
 	.diagram {
 		margin: 0;
-		width: clamp(18rem, 100svh - 18rem, 32rem);
+		width: clamp(18rem, 100svh - 21rem, 32rem);
 	}
 	figcaption {
 		margin-top: var(--space-3);

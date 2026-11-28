@@ -1,9 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { formatInterval } from '#lib/srs.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const nextDue = (deck: (typeof data.decks)[number]) =>
+		deck.due > 0
+			? 'Now'
+			: deck.nextDue
+				? `In ${formatInterval(deck.nextDue.getTime() - Date.now())}`
+				: '—';
 </script>
 
 <h1>Decks</h1>
@@ -19,9 +27,10 @@
 			<tr>
 				<th scope="col">Deck</th>
 				<th scope="col">Plays</th>
-				<th scope="col" class="n">Positions</th>
 				<th scope="col" class="n">Due</th>
 				<th scope="col" class="n">Unseen</th>
+				<th scope="col" class="n">Learned</th>
+				<th scope="col" class="n">Next due</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -29,9 +38,10 @@
 				<tr>
 					<td><a href={resolve('/decks/[id]', { id: deck.id })}>{deck.name}</a></td>
 					<td class="color">{deck.color}</td>
-					<td class="n">{deck.positions}</td>
 					<td class="n">{deck.due}</td>
 					<td class="n">{deck.unseen}</td>
+					<td class="n">{deck.learned}</td>
+					<td class="n">{nextDue(deck)}</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -168,7 +178,9 @@
 	}
 	@media (max-width: 560px) {
 		th:nth-child(2),
-		td:nth-child(2) {
+		td:nth-child(2),
+		th:nth-child(5),
+		td:nth-child(5) {
 			display: none;
 		}
 		td:first-child {

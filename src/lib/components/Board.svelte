@@ -80,19 +80,19 @@
 		box-shadow: 0 0 0 1px rgb(60 36 18 / 0.35);
 	}
 	.board :global(cg-board square.last-move) {
-		background-color: rgb(155 199 0 / 0.38);
+		background-color: rgb(232 168 40 / 0.42);
 	}
 	.board :global(cg-board square.selected) {
-		background-color: rgb(20 85 30 / 0.45);
+		background-color: rgb(150 80 20 / 0.5);
 	}
 	.board :global(cg-board square.move-dest) {
-		background: radial-gradient(rgb(35 39 44 / 0.35) 20%, transparent 22%);
+		background: radial-gradient(rgb(43 36 30 / 0.35) 20%, transparent 22%);
 	}
 	.board :global(cg-board square.oc.move-dest) {
-		background: radial-gradient(transparent 0 78%, rgb(35 39 44 / 0.3) 80%);
+		background: radial-gradient(transparent 0 78%, rgb(43 36 30 / 0.3) 80%);
 	}
 	.board :global(cg-board square.move-dest:hover) {
-		background: rgb(47 94 90 / 0.3);
+		background: rgb(122 69 36 / 0.35);
 	}
 	.board :global(cg-board square.check) {
 		background: radial-gradient(ellipse at center, rgb(162 59 45 / 0.9) 0%, transparent 75%);

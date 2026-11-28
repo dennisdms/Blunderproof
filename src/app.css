@@ -1,18 +1,18 @@
 /*
  * Blunderproof visual style (#16): a quiet opening book.
- * Cool folio paper, graphite ink, bookcloth teal for actions, red pencil for errors.
+ * Warm ivory paper, sepia ink, leather brown for actions, red pencil for errors.
  * Literata for all text; the move text is the one typographic showpiece.
  */
 
 :root {
-	--paper: #edefea;
-	--paper-raised: #f6f7f3;
-	--ink: #23272c;
-	--pencil: #5d636a;
-	--rule: #d3d7cf;
-	--binding: #2f5e5a;
-	--binding-wash: #dbe5e1;
-	--on-binding: #f6f7f3;
+	--paper: #f2ece1;
+	--paper-raised: #f9f5ee;
+	--ink: #2b241e;
+	--pencil: #6e6357;
+	--rule: #ddd2c1;
+	--binding: #7a4524;
+	--binding-wash: #ecdcc8;
+	--on-binding: #f9f5ee;
 	--red-pencil: #a23b2d;
 	--square-light: #eccf9f;
 	--square-dark: #a16a40;
@@ -43,14 +43,14 @@
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--paper: #1b1e1d;
-		--paper-raised: #222625;
-		--ink: #e4e6e0;
-		--pencil: #a0a59f;
-		--rule: #363b39;
-		--binding: #86b8b0;
-		--binding-wash: #24332f;
-		--on-binding: #142220;
+		--paper: #1f1b17;
+		--paper-raised: #28231e;
+		--ink: #ece3d4;
+		--pencil: #a89b89;
+		--rule: #3d352d;
+		--binding: #d9a06a;
+		--binding-wash: #3a2c20;
+		--on-binding: #1f1b17;
 		--red-pencil: #e8907f;
 		--square-light: #eccf9f;
 		--square-dark: #a16a40;

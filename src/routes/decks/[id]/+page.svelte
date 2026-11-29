@@ -4,6 +4,7 @@
 	import Board from '#lib/components/Board.svelte';
 	import MoveTree from '#lib/components/MoveTree.svelte';
 	import San from '#lib/components/San.svelte';
+	import type { Shape } from '#lib/shapes.js';
 	import {
 		addMove,
 		deleteNode,
@@ -11,6 +12,7 @@
 		positionAt,
 		promote,
 		setComment,
+		setShapes,
 		type MoveNode,
 		type Path,
 		type Tree
@@ -143,6 +145,10 @@
 			pos={position.pos}
 			orientation={data.deck.color}
 			lastMove={position.lastMove}
+			shapes={selected?.shapes}
+			onshapes={selected
+				? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes))
+				: undefined}
 			onmove={play}
 		/>
 		<figcaption>
@@ -193,6 +199,15 @@
 						value={selected.comment ?? ''}
 						onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
 				{/key}
+				<p class="muted hint">
+					Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
+					other colors.
+					{#if selected.shapes?.length}
+						<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
+							Clear shapes
+						</button>
+					{/if}
+				</p>
 			</div>
 		{/if}
 

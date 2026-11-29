@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
-	import type { DrawBrushes } from 'chessground/draw';
+	import type { DrawBrushes, DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { untrack } from 'svelte';
 	import type { Chess } from 'chessops/chess';
@@ -9,6 +9,7 @@
 	import { makeFen } from 'chessops/fen';
 	import type { Color, Move } from 'chessops/types';
 	import { makeSquare, parseSquare } from 'chessops/util';
+	import { makeShape, parseShape, type Shape, type ShapeColor } from '#lib/shapes.js';
 	import 'chessground/assets/chessground.base.css';
 	import 'chessground/assets/chessground.cburnett.css';
 
@@ -18,17 +19,43 @@
 		lastMove?: Move;
 		/** A move to point out with an arrow, e.g. the book move after a miss. */
 		hint?: Move;
+		/** Arrows and highlighted squares to show. */
+		shapes?: Shape[];
+		/** Makes `shapes` editable: right-click to draw, with Shift/Alt for other colors. */
+		onshapes?: (shapes: Shape[]) => void;
 		onmove?: (move: Move) => void;
 	}
 
-	let { pos, orientation = 'white', lastMove, hint, onmove }: Props = $props();
+	let {
+		pos,
+		orientation = 'white',
+		lastMove,
+		hint,
+		shapes = [],
+		onshapes,
+		onmove
+	}: Props = $props();
 
 	let cg: Api | undefined;
 
-	// Merged into chessground's default brushes; the arrow is amber like the highlights.
+	// Annotation colors in tones that sit on the wood; `book` is the amber hint arrow.
+	const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, lineWidth: 10 });
 	const brushes = {
-		book: { key: 'book', color: '#d98c1e', opacity: 0.9, lineWidth: 10 }
+		green: brush('green', '#4f7f2a'),
+		red: brush('red', '#b23a2c'),
+		blue: brush('blue', '#2f5f8f'),
+		yellow: brush('yellow', '#e0a12a'),
+		book: { ...brush('book', '#d98c1e'), opacity: 0.9 }
 	} as Partial<DrawBrushes> as DrawBrushes;
+
+	const colors: string[] = ['green', 'red', 'yellow', 'blue'] satisfies ShapeColor[];
+
+	const toDraw = (shape: Shape): DrawShape => {
+		const { color, orig, dest } = parseShape(shape);
+		return { orig: orig as Key, dest: dest as Key | undefined, brush: color };
+	};
+	const fromDraw = (shape: DrawShape): Shape =>
+		makeShape({ color: shape.brush as ShapeColor, orig: shape.orig, dest: shape.dest });
 
 	function config() {
 		return {
@@ -44,10 +71,19 @@
 			movable: { free: false, color: onmove ? pos.turn : undefined, dests: chessgroundDests(pos) },
 			drawable: {
 				brushes,
-				autoShapes:
-					hint && 'from' in hint
+				// While editing, the shapes are the user's drawing and survive clicks to move pieces.
+				eraseOnClick: !onshapes,
+				shapes: onshapes ? shapes.map(toDraw) : [],
+				onChange: onshapes
+					? (drawn: DrawShape[]) =>
+							onshapes(drawn.filter((d) => colors.includes(d.brush ?? '')).map(fromDraw))
+					: undefined,
+				autoShapes: [
+					...(onshapes ? [] : shapes.map(toDraw)),
+					...(hint && 'from' in hint
 						? [{ orig: makeSquare(hint.from), dest: makeSquare(hint.to), brush: 'book' }]
-						: []
+						: [])
+				]
 			}
 		};
 	}
@@ -93,6 +129,10 @@
 		background-size: cover;
 		border-radius: var(--radius);
 		box-shadow: 0 0 0 1px rgb(60 36 18 / 0.35);
+	}
+	/* chessground fades drawings to 60%; the brushes set their own opacity instead. */
+	.board :global(svg.cg-shapes) {
+		opacity: 1;
 	}
 	.board :global(cg-board square.last-move) {
 		background-color: rgb(232 168 40 / 0.42);

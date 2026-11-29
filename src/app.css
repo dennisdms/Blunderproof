@@ -204,6 +204,16 @@ button.danger:hover:not(:disabled) {
 	border-color: var(--red-pencil);
 }
 
+/* A button that reads as a link, for small inline actions. */
+button.link {
+	border: none;
+	padding: 0;
+	color: var(--binding);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
 details > summary {
 	cursor: pointer;
 	color: var(--binding);

@@ -10,6 +10,7 @@ import {
 	promote,
 	sansAt,
 	setComment,
+	setShapes,
 	treeFromPgn,
 	validateTree,
 	type Tree
@@ -113,6 +114,12 @@ describe('treeFromPgn', () => {
 		expect(tree.children[0].children[1].comment).toBe('Sicilian');
 	});
 
+	it('keeps arrows and highlighted squares from comments', () => {
+		const { tree } = treeFromPgn('1. e4 { [%cal Gg1f3,Rd8h4] [%csl Yf7] Aim at f7 } *');
+		expect(tree.children[0].comment).toBe('Aim at f7');
+		expect(tree.children[0].shapes).toEqual(['Gg1f3', 'Rd8h4', 'Yf7']);
+	});
+
 	it('merges multiple games and reports the failing one', () => {
 		const { tree, games, errors } = treeFromPgn(
 			'[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. e4 Ke7 2. Qh5 Kf9 *\n\n[Event "C"]\n\n1. d4 *'
@@ -130,6 +137,14 @@ describe('treeFromPgn', () => {
 });
 
 describe('validateTree', () => {
+	it('keeps valid shapes and drops the rest', () => {
+		const tree = validateTree({
+			children: [{ san: 'e4', shapes: ['Ge2e4', 'Xz9', 3], children: [] }]
+		});
+		expect(tree.children[0].shapes).toEqual(['Ge2e4']);
+		expect(setShapes(tree, [0], []).children[0].shapes).toBeUndefined();
+	});
+
 	it('normalizes valid trees and rejects illegal moves', () => {
 		const tree = validateTree({ children: [{ san: 'e4', extra: 1, children: [] }] });
 		expect(tree).toEqual({ children: [{ san: 'e4', children: [] }] });

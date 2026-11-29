@@ -9,11 +9,14 @@ import {
 } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
 import type { Color, Move } from 'chessops/types';
+import { fromComment, isShape, type Shape } from './shapes';
 
 /** A move in a deck's tree. `children[0]` is the main line; the rest are variations. */
 export interface MoveNode {
 	san: string;
 	comment?: string;
+	/** Arrows and highlighted squares shown with the comment, on the position after the move. */
+	shapes?: Shape[];
 	children: MoveNode[];
 }
 
@@ -108,6 +111,15 @@ export function setComment(tree: Tree, path: Path, comment: string): Tree {
 	return next;
 }
 
+export function setShapes(tree: Tree, path: Path, shapes: Shape[]): Tree {
+	if (path.length === 0) return tree;
+	const next = clone(tree);
+	const node = nodeAt(next, path) as MoveNode;
+	if (shapes.length) node.shapes = [...shapes];
+	else delete node.shapes;
+	return next;
+}
+
 /** Merges `other` into `tree`: new moves are appended as variations, existing comments are kept. */
 export function merge(tree: Tree, other: Tree): Tree {
 	const next = clone(tree);
@@ -117,6 +129,7 @@ export function merge(tree: Tree, other: Tree): Tree {
 			if (!existing) into.push(structuredClone(node));
 			else {
 				existing.comment ??= node.comment;
+				existing.shapes ??= node.shapes;
 				mergeChildren(existing.children, node.children);
 			}
 		}
@@ -155,6 +168,8 @@ export function validateTree(value: unknown): Tree {
 		after.play(move);
 		const node: MoveNode = { san, children: toChildren(r.children, after) };
 		if (typeof r.comment === 'string' && r.comment.trim()) node.comment = r.comment.trim();
+		const shapes = Array.isArray(r.shapes) ? r.shapes.filter(isShape) : [];
+		if (shapes.length) node.shapes = shapes;
 		return node;
 	};
 	const toChildren = (raw: unknown, pos: Chess): MoveNode[] =>
@@ -201,11 +216,14 @@ function convert(node: PgnNode<PgnNodeData>, pos: Chess): MoveNode[] {
 		const after = pos.clone();
 		after.play(move);
 		const out: MoveNode = { san, children: convert(child, after) };
-		const comment = child.data.comments
-			?.map((c) => parseComment(c).text)
+		const parsed = child.data.comments?.map((c) => parseComment(c)) ?? [];
+		const comment = parsed
+			.map((c) => c.text)
 			.join(' ')
 			.trim();
 		if (comment) out.comment = comment;
+		const shapes = parsed.flatMap((c) => fromComment(c.shapes));
+		if (shapes.length) out.shapes = shapes;
 		return out;
 	});
 }

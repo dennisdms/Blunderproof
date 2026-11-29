@@ -149,6 +149,7 @@
 				orientation={color}
 				lastMove={position.lastMove}
 				{hint}
+				shapes={played ? [] : last?.shapes}
 				onmove={mine && !atEnd ? onmove : undefined}
 			/>
 			<figcaption>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { click } from '../board.helpers';
+import { click, draw } from '../board.helpers';
 
 /** Plays `uci` on the board and waits until it's the selected move (`san`) in the tree. */
 async function play(
@@ -112,4 +112,51 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 	await page.getByRole('button', { name: 'Delete deck permanently' }).click();
 	await expect(page).toHaveURL('/decks');
 	await expect(page.getByRole('link', { name: 'London System' })).toHaveCount(0);
+});
+
+const shapes = (page: Page, color: string) => page.locator(`svg.cg-shapes [stroke="${color}"]`);
+const GREEN = '#4f7f2a';
+const RED = '#b23a2c';
+
+test('draw arrows and highlight squares on a move; they persist', async ({ page }) => {
+	await createDeck(page, 'Shapes');
+	await play(page, 'e2e4', 'e4');
+	await draw(page, 'g1', 'f3');
+	await draw(page, 'f7', 'f7', 'Shift');
+	await expect(shapes(page, GREEN)).toHaveCount(1);
+	await expect(shapes(page, RED)).toHaveCount(1);
+	await expect(page.getByText('Saved')).toBeVisible();
+
+	// A left click to play the next move keeps them on e4; the new move starts empty.
+	await play(page, 'e7e5', 'e5');
+	await expect(shapes(page, GREEN)).toHaveCount(0);
+
+	await page.reload();
+	await move(page, 'e4').click();
+	await expect(shapes(page, GREEN)).toHaveCount(1);
+	await expect(shapes(page, RED)).toHaveCount(1);
+
+	// Drawing the same arrow again removes it; Clear shapes removes the rest.
+	await draw(page, 'g1', 'f3');
+	await expect(shapes(page, GREEN)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Clear shapes' }).click();
+	await expect(shapes(page, RED)).toHaveCount(0);
+});
+
+test('shapes imported from PGN show after answering a card', async ({ page }) => {
+	await page.goto('/decks');
+	await page.getByLabel('Deck name').fill('Imported shapes');
+	await page.getByText('Start from PGN').click();
+	await page
+		.getByLabel('PGN', { exact: true })
+		.fill('1. e4 { [%cal Gg1f3] [%csl Rf7] Aim at f7 } *');
+	await page.getByRole('button', { name: 'Create deck' }).click();
+	await page.getByRole('link', { name: 'Practice', exact: true }).click();
+	await expect(page.getByText('Play the book move on the board.')).toBeVisible();
+	await expect(shapes(page, GREEN)).toHaveCount(0);
+	await click(page, 'e2');
+	await click(page, 'e4');
+	await expect(page.getByText(/^Correct/)).toBeVisible();
+	await expect(shapes(page, GREEN)).toHaveCount(1);
+	await expect(shapes(page, RED)).toHaveCount(1);
 });

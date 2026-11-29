@@ -112,6 +112,7 @@
 				pos={phase === 'ask' ? asked.pos : after.pos}
 				orientation={data.deck.color}
 				lastMove={phase === 'ask' ? asked.lastMove : after.lastMove}
+				shapes={phase === 'ask' ? [] : answer.shapes}
 				onmove={phase === 'ask' ? onmove : undefined}
 			/>
 			<figcaption>

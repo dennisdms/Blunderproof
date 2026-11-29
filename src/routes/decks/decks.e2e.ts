@@ -157,6 +157,8 @@ test('shapes imported from PGN show after answering a card', async ({ page }) =>
 	await click(page, 'e2');
 	await click(page, 'e4');
 	await expect(page.getByText(/^Correct/)).toBeVisible();
+	await expect(shapes(page, GREEN)).toHaveCount(0); // notes and their shapes start hidden
+	await page.getByRole('button', { name: 'Show notes' }).click();
 	await expect(shapes(page, GREEN)).toHaveCount(1);
 	await expect(shapes(page, RED)).toHaveCount(1);
 });

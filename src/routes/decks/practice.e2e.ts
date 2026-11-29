@@ -17,7 +17,7 @@ async function answer(page: Page, right: boolean) {
 	const uci = right ? (atStart ? 'e2e4' : 'g1f3') : 'd2d4';
 	await click(page, uci.slice(0, 2));
 	await click(page, uci.slice(2, 4));
-	await expect(page.getByText(right ? /^Correct/ : /^You played/)).toBeVisible();
+	await expect(page.getByText(right ? /^Correct/ : /isn’t the book move/)).toBeVisible();
 	return atStart;
 }
 
@@ -33,11 +33,16 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
 	await expect(page.getByText('2 left')).toBeVisible();
 
-	// First card: miss it. The answer is revealed and it comes back later.
+	// First card: miss it. The answer stays hidden until asked for, and the card comes back later.
 	const missedStart = await answer(page, false);
-	await expect(page.getByText(/You played d4\. The book move is/)).toBeVisible();
-	if (missedStart) await expect(page.locator('.comment')).toHaveText('King pawn');
-	else await expect(page.locator('.line')).toContainText(/1\.\s*e4\s*e5\s*2\./);
+	await expect(page.getByText(/The book move is/)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Show the book move' }).click();
+	await expect(page.getByText(/The book move is/)).toBeVisible();
+	if (missedStart) {
+		await expect(page.locator('.comment')).toHaveCount(0);
+		await page.getByRole('button', { name: 'Show notes' }).click();
+		await expect(page.locator('.comment')).toHaveText('King pawn');
+	} else await expect(page.locator('.line')).toContainText(/1\.\s*e4\s*e5\s*2\./);
 	await next(page);
 
 	// Keep answering correctly with Good until every card has graduated.

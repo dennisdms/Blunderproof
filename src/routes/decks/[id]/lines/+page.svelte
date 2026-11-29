@@ -36,7 +36,13 @@
 	let legs = $state<Leg[]>(lines.map((_, i) => ({ line: i, start: starts[i], retry: false })));
 	let leg = $state(0);
 	let cur = $state<Path>(starts[0] ?? from);
+	/** Your latest wrong move in this position, while you try again. */
 	let played = $state<string>();
+	/** Whether you asked to see the book move after a miss. */
+	let revealed = $state(false);
+	let showNotes = $state(false);
+	/** How many moves of the line are on the board while stepping back; null follows play. */
+	let view = $state<number | null>(null);
 	let misses = $state<Miss[]>([]);
 	let redraw = $state(0);
 	let saveError = $state(false);
@@ -53,17 +59,23 @@
 	const atEnd = $derived(cur.length >= end.length);
 	const mine = $derived(yourTurn(cur, color));
 	const expected = $derived(atEnd ? undefined : nodeAt(tree, cur).children[end[cur.length]]);
-	const last = $derived(cur.length > 0 ? (nodeAt(tree, cur) as MoveNode) : undefined);
 	const atBranch = $derived(leg > 0 && current && cur.join() === current.start.join());
 	const hint = $derived(
-		played && expected ? parseSan(position.pos, expected.san) : (undefined as Move | undefined)
+		revealed && expected ? parseSan(position.pos, expected.san) : (undefined as Move | undefined)
 	);
+	const live = $derived(view === null);
+	const shownPath = $derived(view === null ? cur : cur.slice(0, view));
+	const shown = $derived(view === null ? position : positionAt(tree, shownPath));
+	const shownMove = $derived(
+		shownPath.length > 0 ? (nodeAt(tree, shownPath) as MoveNode) : undefined
+	);
+	const hasNotes = (node?: MoveNode) => Boolean(node?.comment || node?.shapes?.length);
 	const side = (white: boolean) => (white ? 'White' : 'Black');
 	const opponent = side(color === 'black');
 
 	// The opponent replies on their own after a short pause.
 	$effect(() => {
-		if (!current || atEnd || mine) return;
+		if (!current || atEnd || mine || !live) return;
 		const next = [...cur, end[cur.length]];
 		const timer = setTimeout(() => (cur = next), OPPONENT_DELAY_MS);
 		return () => clearTimeout(timer);
@@ -90,6 +102,7 @@
 		if (san === expected.san) {
 			if (!played) review(key, Rating.Good);
 			played = undefined;
+			revealed = false;
 			cur = [...cur, end[cur.length]];
 			return;
 		}
@@ -113,13 +126,26 @@
 		}
 		if (leg < legs.length) cur = legs[leg].start;
 		played = undefined;
+		revealed = false;
+		view = null;
+	}
+
+	function back() {
+		view = Math.max(0, (view ?? cur.length) - 1);
+	}
+
+	function forward() {
+		if (view === null) return;
+		view = view + 1 >= cur.length ? null : view + 1;
 	}
 
 	function onkeydown(e: KeyboardEvent) {
-		if (current && atEnd && e.key === 'Enter') {
-			e.preventDefault();
-			nextLine();
-		}
+		if (!current || e.metaKey || e.ctrlKey || e.altKey) return;
+		if (e.key === 'ArrowLeft') back();
+		else if (e.key === 'ArrowRight') forward();
+		else if (e.key === 'Enter' && atEnd && live) nextLine();
+		else return;
+		e.preventDefault();
 	}
 </script>
 
@@ -143,30 +169,47 @@
 
 {#if current}
 	<div class="page">
-		<figure class="diagram">
-			<Board
-				pos={position.pos}
-				orientation={color}
-				lastMove={position.lastMove}
-				{hint}
-				shapes={played ? [] : last?.shapes}
-				onmove={mine && !atEnd ? onmove : undefined}
-			/>
-			<figcaption>
-				{side(cur.length % 2 === 0)} to play.
-			</figcaption>
-		</figure>
+		<div class="diagram">
+			<figure>
+				<Board
+					pos={shown.pos}
+					orientation={color}
+					lastMove={shown.lastMove}
+					hint={live ? hint : undefined}
+					shapes={showNotes ? shownMove?.shapes : []}
+					onmove={live && mine && !atEnd ? onmove : undefined}
+				/>
+				<figcaption>
+					{side(shownPath.length % 2 === 0)} to play.
+				</figcaption>
+			</figure>
+			<div class="steps">
+				<button onclick={back} disabled={shownPath.length === 0}> ← Back </button>
+				<button onclick={forward} disabled={live}>Forward →</button>
+				{#if !live}<button class="link" onclick={() => (view = null)}>Resume</button>{/if}
+			</div>
+		</div>
 
 		<div class="text" aria-live="polite">
 			{#if atBranch && !atEnd}
 				<p class="note">Back to where the lines branch.</p>
 			{/if}
 
-			{#if played && expected}
-				<p class="verdict wrong" role="status">
-					You played <San san={played} />. The book move is <San san={expected.san} />; play it to
-					continue.
+			{#if !live}
+				<p class="prompt muted">
+					{#if shownMove}Looking back at <San san={shownMove.san} />.
+					{:else}Looking back at the starting position.{/if}
+					Press → or Resume to carry on.
 				</p>
+			{:else if played && expected}
+				<p class="verdict wrong" role="status">
+					<San san={played} /> isn’t the book move. Try again.
+				</p>
+				{#if revealed}
+					<p>The book move is <strong><San san={expected.san} /></strong>.</p>
+				{:else}
+					<div><button onclick={() => (revealed = true)}>Show the book move</button></div>
+				{/if}
 			{:else if atEnd}
 				<p class="verdict" role="status">End of the line.</p>
 			{:else if mine}
@@ -175,12 +218,29 @@
 				<p class="prompt muted">{opponent} is replying…</p>
 			{/if}
 
-			{#if last?.comment}<p class="comment"><San san={last.san} />: {last.comment}</p>{/if}
-			{#if played && expected?.comment}<p class="comment">{expected.comment}</p>{/if}
-
 			{#if cur.length > 0}
-				<Line sans={sansAt(tree, cur)} muted={current.start.length} />
+				<Line
+					sans={sansAt(tree, cur)}
+					muted={current.start.length}
+					strong={live ? undefined : shownPath.length - 1}
+				/>
 			{/if}
+
+			<div class="notes">
+				<button class="link" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
+					{showNotes ? 'Hide notes' : 'Show notes'}
+				</button>
+				{#if showNotes}
+					{#if shownMove?.comment}
+						<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
+					{:else if !hasNotes(shownMove)}
+						<p class="muted">No note on this move.</p>
+					{/if}
+					{#if live && revealed && expected?.comment}
+						<p class="comment"><San san={expected.san} />: {expected.comment}</p>
+					{/if}
+				{/if}
+			</div>
 
 			{#if saveError}
 				<p class="error" role="alert">Some reviews weren’t saved. Check the connection.</p>
@@ -250,8 +310,10 @@
 		gap: var(--space-12);
 		align-items: start;
 	}
-	.diagram {
+	figure {
 		margin: 0;
+	}
+	.diagram {
 		width: clamp(18rem, 100svh - 18rem, 32rem);
 	}
 	figcaption {
@@ -292,6 +354,17 @@
 	.hint {
 		font-size: var(--text-s);
 		margin-left: var(--space-2);
+	}
+	.steps {
+		display: flex;
+		gap: var(--space-2);
+		align-items: baseline;
+		margin-top: var(--space-3);
+	}
+	.notes {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
 	}
 	.done {
 		max-width: var(--measure);

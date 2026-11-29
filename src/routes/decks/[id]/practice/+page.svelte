@@ -17,8 +17,14 @@
 	// svelte-ignore state_referenced_locally
 	let queue = $state(data.queue);
 	let index = $state(0);
-	let phase = $state<'ask' | 'right' | 'wrong'>('ask');
+	// ask → right (grade it) or missed (try again) → answered (shown after a miss).
+	let phase = $state<'ask' | 'missed' | 'right' | 'answered'>('ask');
+	/** Your latest wrong move on this card. */
 	let played = $state<string>();
+	/** Whether you found the book move yourself after a miss. */
+	let recovered = $state(false);
+	let showNotes = $state(false);
+	let redraw = $state(0);
 	let saving = $state(false);
 	let saveError = $state(false);
 	let correct = $state(0);
@@ -26,7 +32,11 @@
 
 	const item = $derived(queue[index]);
 	const tree = $derived(data.deck.tree);
-	const asked = $derived(item && positionAt(tree, item.path));
+	const asking = $derived(phase === 'ask' || phase === 'missed');
+	const asked = $derived.by(() => {
+		void redraw; // a fresh position puts back a wrong move the board already shows
+		return item && positionAt(tree, item.path);
+	});
 	const answer = $derived(item && nodeAt(tree, item.path).children[0]);
 	const after = $derived(item && positionAt(tree, [...item.path, 0]));
 	const line = $derived(item ? sansAt(tree, item.path) : []);
@@ -59,21 +69,26 @@
 
 	async function onmove(move: Move) {
 		const san = makeSan(asked.pos, move);
-		answered++;
+		if (phase === 'ask') answered++;
 		if (san === answer.san) {
-			correct++;
-			phase = 'right';
+			if (phase === 'ask') correct++;
+			recovered = phase === 'missed';
+			phase = recovered ? 'answered' : 'right';
 			return;
 		}
 		played = san;
-		phase = 'wrong';
-		await submit(Rating.Again);
+		redraw++;
+		if (phase === 'ask') {
+			phase = 'missed';
+			await submit(Rating.Again);
+		}
 	}
 
 	function next() {
 		index++;
 		phase = 'ask';
 		played = undefined;
+		recovered = false;
 		saveError = false;
 	}
 
@@ -82,10 +97,10 @@
 	}
 
 	function onkeydown(e: KeyboardEvent) {
-		if (saving || phase === 'ask' || e.metaKey || e.ctrlKey || e.altKey) return;
+		if (saving || asking || e.metaKey || e.ctrlKey || e.altKey) return;
 		if (phase === 'right' && ['1', '2', '3', '4'].includes(e.key)) {
 			void grade(Number(e.key) as Grade);
-		} else if ((e.key === 'Enter' || e.key === ' ') && phase === 'wrong') {
+		} else if ((e.key === 'Enter' || e.key === ' ') && phase === 'answered') {
 			if (saveError) void submit(Rating.Again).then((ok) => ok && next());
 			else next();
 		} else return;
@@ -109,14 +124,14 @@
 	<div class="page">
 		<figure class="diagram">
 			<Board
-				pos={phase === 'ask' ? asked.pos : after.pos}
+				pos={asking ? asked.pos : after.pos}
 				orientation={data.deck.color}
-				lastMove={phase === 'ask' ? asked.lastMove : after.lastMove}
-				shapes={phase === 'ask' ? [] : answer.shapes}
-				onmove={phase === 'ask' ? onmove : undefined}
+				lastMove={asking ? asked.lastMove : after.lastMove}
+				shapes={showNotes && !asking ? answer.shapes : []}
+				onmove={asking && !saving ? onmove : undefined}
 			/>
 			<figcaption>
-				{#if phase === 'ask'}{toPlay(item.path.length)} to play. What’s your move?
+				{#if asking}{toPlay(item.path.length)} to play. What’s your move?
 				{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
 			</figcaption>
 		</figure>
@@ -125,13 +140,34 @@
 			{#if phase === 'ask'}
 				<p class="prompt">Play the book move on the board.</p>
 				{#if line.length}<Line sans={line} muted={line.length} />{/if}
-			{:else}
-				<p class="verdict" class:wrong={phase === 'wrong'} role="status">
-					{#if phase === 'right'}Correct: <San san={answer.san} />.
-					{:else}You played <San san={played!} />. The book move is <San san={answer.san} />.{/if}
+			{:else if phase === 'missed'}
+				<p class="verdict wrong" role="status">
+					<San san={played!} /> isn’t the book move. Try again.
 				</p>
-				{#if answer.comment}<p class="comment">{answer.comment}</p>{/if}
+				{#if line.length}<Line sans={line} muted={line.length} />{/if}
+				<div>
+					<button disabled={saving} onclick={() => (phase = 'answered')}>Show the book move</button>
+				</div>
+				{#if saveError}
+					<p class="error" role="alert">The review wasn’t saved. Check the connection.</p>
+				{/if}
+			{:else}
+				<p class="verdict" role="status">
+					{#if phase === 'right'}Correct: <San san={answer.san} />.
+					{:else if recovered}Correct on a second try: <San san={answer.san} />.
+					{:else}The book move is <San san={answer.san} />.{/if}
+				</p>
 				<Line sans={[...line, answer.san]} muted={line.length} strong={line.length} />
+
+				<div class="notes">
+					<button class="link" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
+						{showNotes ? 'Hide notes' : 'Show notes'}
+					</button>
+					{#if showNotes}
+						{#if answer.comment}<p class="comment">{answer.comment}</p>
+						{:else if !answer.shapes?.length}<p class="muted">No note on this move.</p>{/if}
+					{/if}
+				</div>
 
 				{#if saveError}
 					<p class="error" role="alert">
@@ -248,6 +284,11 @@
 	}
 	.comment {
 		font-style: italic;
+	}
+	.notes {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
 	}
 	.grades {
 		display: grid;

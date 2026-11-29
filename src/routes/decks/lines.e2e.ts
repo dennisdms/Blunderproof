@@ -31,12 +31,23 @@ test('play through lines, returning to the branch, and go over misses', async ({
 	await play(page, 'd2d4');
 	await expect(line(page)).toContainText(/f6/); // the opponent replies by itself
 	await play(page, 'c1g5');
-	await expect(page.locator('.comment')).toContainText('Trompowsky');
 	await expect(line(page)).toContainText(/e4/);
+	await expect(page.locator('.comment')).toHaveCount(0); // notes start hidden
 
-	// Miss: the book move is shown and must be played to continue.
+	// Step back to 2.Bg5 to read its note, then return to play.
+	await page.getByRole('button', { name: '← Back' }).click();
+	await expect(page.getByText(/Looking back at ♗g5/)).toBeVisible();
+	await page.getByRole('button', { name: 'Show notes' }).click();
+	await expect(page.locator('.comment')).toContainText('Trompowsky');
+	await page.getByRole('button', { name: 'Forward →' }).click();
+	await expect(page.getByText('Your move.')).toBeVisible();
+
+	// Miss: the book move stays hidden until asked for, and must be played to continue.
 	await play(page, 'g5h4');
-	await expect(page.getByText(/You played ♗h4\. The book move is ♗f4/)).toBeVisible();
+	await expect(page.getByText(/♗h4 isn’t the book move/)).toBeVisible();
+	await expect(page.getByText(/The book move is/)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Show the book move' }).click();
+	await expect(page.getByText(/The book move is ♗f4/)).toBeVisible();
 	await click(page, 'g5');
 	await click(page, 'f4');
 	await expect(page.getByText('End of the line.')).toBeVisible();

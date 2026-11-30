@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Board from '#lib/components/Board.svelte';
 	import Line from '#lib/components/Line.svelte';
 	import San from '#lib/components/San.svelte';
+	import Study from '#lib/components/Study.svelte';
 	import { branchBefore, lineStarts, planLines, yourTurn } from '#lib/lines.js';
 	import { Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, positionKey, sansAt, type MoveNode, type Path } from '#lib/tree.js';
 	import { makeSan, parseSan } from 'chessops/san';
 	import type { Move } from 'chessops/types';
 	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -36,15 +37,16 @@
 	let legs = $state<Leg[]>(lines.map((_, i) => ({ line: i, start: starts[i], retry: false })));
 	let leg = $state(0);
 	let cur = $state<Path>(starts[0] ?? from);
+	/** Every position reached this session, as path keys: the move list shows only these. */
+	const seen = new SvelteSet<string>();
 	/** Your latest wrong move in this position, while you try again. */
 	let played = $state<string>();
 	/** Whether you asked to see the book move after a miss. */
 	let revealed = $state(false);
 	let showNotes = $state(false);
-	/** How many moves of the line are on the board while stepping back; null follows play. */
-	let view = $state<number | null>(null);
+	/** The position on the board while looking back; null follows play. */
+	let view = $state<Path | null>(null);
 	let misses = $state<Miss[]>([]);
-	let redraw = $state(0);
 	let saveError = $state(false);
 	let retriesQueued = $state(false);
 	// Each card is reviewed at most once per session, e.g. when lines transpose.
@@ -52,10 +54,7 @@
 
 	const current = $derived<Leg | undefined>(legs[leg]);
 	const end = $derived(current ? lines[current.line] : []);
-	const position = $derived.by(() => {
-		void redraw; // a fresh position puts back a wrong move the board already shows
-		return positionAt(tree, cur);
-	});
+	const position = $derived(positionAt(tree, cur));
 	const atEnd = $derived(cur.length >= end.length);
 	const mine = $derived(yourTurn(cur, color));
 	const expected = $derived(atEnd ? undefined : nodeAt(tree, cur).children[end[cur.length]]);
@@ -64,8 +63,7 @@
 		revealed && expected ? parseSan(position.pos, expected.san) : (undefined as Move | undefined)
 	);
 	const live = $derived(view === null);
-	const shownPath = $derived(view === null ? cur : cur.slice(0, view));
-	const shown = $derived(view === null ? position : positionAt(tree, shownPath));
+	const shownPath = $derived(view ?? cur);
 	const shownMove = $derived(
 		shownPath.length > 0 ? (nodeAt(tree, shownPath) as MoveNode) : undefined
 	);
@@ -73,11 +71,21 @@
 	const side = (white: boolean) => (white ? 'White' : 'Black');
 	const opponent = side(color === 'black');
 
-	// The opponent replies on their own after a short pause.
+	/** Moves play on to `path`, adding it to the move list. */
+	function go(path: Path) {
+		for (let n = 0; n <= path.length; n++) seen.add(path.slice(0, n).join(','));
+		cur = path;
+	}
+	go(starts[0] ?? from);
+
+	const visible = (path: Path) => seen.has(path.join(','));
+	const select = (path: Path) => (view = path.join(',') === cur.join(',') ? null : path);
+
+	// The opponent replies on their own after a short pause, unless you're looking back.
 	$effect(() => {
 		if (!current || atEnd || mine || !live) return;
 		const next = [...cur, end[cur.length]];
-		const timer = setTimeout(() => (cur = next), OPPONENT_DELAY_MS);
+		const timer = setTimeout(() => go(next), OPPONENT_DELAY_MS);
 		return () => clearTimeout(timer);
 	});
 
@@ -103,7 +111,7 @@
 			if (!played) review(key, Rating.Good);
 			played = undefined;
 			revealed = false;
-			cur = [...cur, end[cur.length]];
+			go([...cur, end[cur.length]]);
 			return;
 		}
 		if (!played) {
@@ -111,7 +119,6 @@
 			if (!current.retry) misses.push({ line: current.line, path: cur, played: san });
 		}
 		played = san;
-		redraw++;
 	}
 
 	function nextLine() {
@@ -124,28 +131,17 @@
 				legs.push({ line: m.line, start: branchBefore(tree, color, m.path, from), retry: true });
 			}
 		}
-		if (leg < legs.length) cur = legs[leg].start;
+		if (leg < legs.length) go(legs[leg].start);
 		played = undefined;
 		revealed = false;
 		view = null;
 	}
 
-	function back() {
-		view = Math.max(0, (view ?? cur.length) - 1);
-	}
-
-	function forward() {
-		if (view === null) return;
-		view = view + 1 >= cur.length ? null : view + 1;
-	}
-
 	function onkeydown(e: KeyboardEvent) {
-		if (!current || e.metaKey || e.ctrlKey || e.altKey) return;
-		if (e.key === 'ArrowLeft') back();
-		else if (e.key === 'ArrowRight') forward();
-		else if (e.key === 'Enter' && atEnd && live) nextLine();
-		else return;
-		e.preventDefault();
+		if (current && e.key === 'Enter' && atEnd && live) {
+			e.preventDefault();
+			nextLine();
+		}
 	}
 </script>
 
@@ -169,26 +165,21 @@
 
 {#if current}
 	<div class="page">
-		<div class="diagram">
-			<figure>
-				<Board
-					pos={shown.pos}
-					orientation={color}
-					lastMove={shown.lastMove}
-					hint={live ? hint : undefined}
-					shapes={showNotes ? shownMove?.shapes : []}
-					onmove={live && mine && !atEnd ? onmove : undefined}
-				/>
-				<figcaption>
-					{side(shownPath.length % 2 === 0)} to play.
-				</figcaption>
-			</figure>
-			<div class="steps">
-				<button onclick={back} disabled={shownPath.length === 0}> ← Back </button>
-				<button onclick={forward} disabled={live}>Forward →</button>
-				{#if !live}<button class="link" onclick={() => (view = null)}>Resume</button>{/if}
-			</div>
-		</div>
+		<Study
+			{tree}
+			path={shownPath}
+			onselect={select}
+			{color}
+			{visible}
+			follow={cur}
+			comments={false}
+			empty=""
+			hint={live ? hint : undefined}
+			shapes={showNotes ? shownMove?.shapes : []}
+			onmove={live && mine && !atEnd ? onmove : undefined}
+		>
+			{#snippet caption()}{side(shownPath.length % 2 === 0)} to play.{/snippet}
+		</Study>
 
 		<div class="text" aria-live="polite">
 			{#if atBranch && !atEnd}
@@ -199,7 +190,8 @@
 				<p class="prompt muted">
 					{#if shownMove}Looking back at <San san={shownMove.san} />.
 					{:else}Looking back at the starting position.{/if}
-					Press → or Resume to carry on.
+					Press → or
+					<button class="link" onclick={() => (view = null)}>return to the game</button>.
 				</p>
 			{:else if played && expected}
 				<p class="verdict wrong" role="status">
@@ -216,14 +208,6 @@
 				<p class="prompt">Your move.</p>
 			{:else}
 				<p class="prompt muted">{opponent} is replying…</p>
-			{/if}
-
-			{#if cur.length > 0}
-				<Line
-					sans={sansAt(tree, cur)}
-					muted={current.start.length}
-					strong={live ? undefined : shownPath.length - 1}
-				/>
 			{/if}
 
 			<div class="notes">
@@ -304,22 +288,12 @@
 	.count {
 		font-variant-numeric: tabular-nums;
 	}
+	/* Board and moves on the left, what's happening and the notes on the right. */
 	.page {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-12);
+		gap: var(--space-8);
 		align-items: start;
-	}
-	figure {
-		margin: 0;
-	}
-	.diagram {
-		width: clamp(18rem, 100svh - 18rem, 32rem);
-	}
-	figcaption {
-		margin-top: var(--space-3);
-		font-style: italic;
-		color: var(--pencil);
 	}
 	.text {
 		display: grid;
@@ -355,12 +329,6 @@
 		font-size: var(--text-s);
 		margin-left: var(--space-2);
 	}
-	.steps {
-		display: flex;
-		gap: var(--space-2);
-		align-items: baseline;
-		margin-top: var(--space-3);
-	}
 	.notes {
 		display: grid;
 		gap: var(--space-2);
@@ -379,13 +347,9 @@
 		flex-wrap: wrap;
 		gap: var(--space-6);
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 1100px) {
 		.page {
 			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-6);
-		}
-		.diagram {
-			width: min(100%, 32rem);
 		}
 	}
 </style>

@@ -3,7 +3,7 @@
 	import type { Api } from 'chessground/api';
 	import type { DrawBrushes, DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { Chess } from 'chessops/chess';
 	import { chessgroundDests } from 'chessops/compat';
 	import { makeFen } from 'chessops/fen';
@@ -101,6 +101,8 @@
 							const to = parseSquare(dest)!;
 							const promotes = pos.board.get(from)?.role === 'pawn' && (to < 8 || to > 55);
 							onmove?.({ from, to, promotion: promotes ? 'queen' : undefined });
+							// If the move wasn't accepted, `pos` is unchanged: put the piece back.
+							void tick().then(() => cg?.set(config()));
 						}
 					}
 				}

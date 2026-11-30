@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Board from '#lib/components/Board.svelte';
-	import Line from '#lib/components/Line.svelte';
 	import San from '#lib/components/San.svelte';
+	import Study from '#lib/components/Study.svelte';
 	import { formatInterval, grades, previewIntervals, Rating, type Grade } from '#lib/srs.js';
-	import { nodeAt, positionAt, sansAt } from '#lib/tree.js';
+	import { nodeAt, positionAt, type Path } from '#lib/tree.js';
 	import { makeSan } from 'chessops/san';
 	import type { Move } from 'chessops/types';
 	import type { PageProps } from './$types';
@@ -24,7 +23,8 @@
 	/** Whether you found the book move yourself after a miss. */
 	let recovered = $state(false);
 	let showNotes = $state(false);
-	let redraw = $state(0);
+	/** The position on the board while looking back; null follows the card. */
+	let view = $state<Path | null>(null);
 	let saving = $state(false);
 	let saveError = $state(false);
 	let correct = $state(0);
@@ -33,13 +33,14 @@
 	const item = $derived(queue[index]);
 	const tree = $derived(data.deck.tree);
 	const asking = $derived(phase === 'ask' || phase === 'missed');
-	const asked = $derived.by(() => {
-		void redraw; // a fresh position puts back a wrong move the board already shows
-		return item && positionAt(tree, item.path);
-	});
+	const asked = $derived(item && positionAt(tree, item.path));
 	const answer = $derived(item && nodeAt(tree, item.path).children[0]);
-	const after = $derived(item && positionAt(tree, [...item.path, 0]));
-	const line = $derived(item ? sansAt(tree, item.path) : []);
+	/** The card's position while asking, the answer's after. */
+	const live = $derived(item && (asking ? item.path : [...item.path, 0]));
+	const shownPath = $derived(view ?? live);
+	// Only the moves leading to the card, plus the answer once it's out.
+	const visible = (path: Path) => path.every((v, i) => v === live[i]) && path.length <= live.length;
+	const select = (path: Path) => (view = path.join(',') === live.join(',') ? null : path);
 	const intervals = $derived(item && phase === 'right' ? previewIntervals(item.card) : undefined);
 	const nextDue = $derived(data.stats.nextDue);
 
@@ -77,7 +78,6 @@
 			return;
 		}
 		played = san;
-		redraw++;
 		if (phase === 'ask') {
 			phase = 'missed';
 			await submit(Rating.Again);
@@ -90,6 +90,7 @@
 		played = undefined;
 		recovered = false;
 		saveError = false;
+		view = null;
 	}
 
 	async function grade(rating: Grade) {
@@ -122,29 +123,32 @@
 
 {#if item}
 	<div class="page">
-		<figure class="diagram">
-			<Board
-				pos={asking ? asked.pos : after.pos}
-				orientation={data.deck.color}
-				lastMove={asking ? asked.lastMove : after.lastMove}
-				shapes={showNotes && !asking ? answer.shapes : []}
-				onmove={asking && !saving ? onmove : undefined}
-			/>
-			<figcaption>
-				{#if asking}{toPlay(item.path.length)} to play. What’s your move?
+		<Study
+			{tree}
+			path={shownPath}
+			onselect={select}
+			color={data.deck.color}
+			{visible}
+			follow={live}
+			comments={false}
+			empty=""
+			shapes={showNotes && !asking && !view ? answer.shapes : []}
+			onmove={asking && !view && !saving ? onmove : undefined}
+		>
+			{#snippet caption()}
+				{#if view}Looking back. Press → to return to the card.
+				{:else if asking}{toPlay(item.path.length)} to play. What’s your move?
 				{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
-			</figcaption>
-		</figure>
+			{/snippet}
+		</Study>
 
 		<div class="text" aria-live="polite">
 			{#if phase === 'ask'}
 				<p class="prompt">Play the book move on the board.</p>
-				{#if line.length}<Line sans={line} muted={line.length} />{/if}
 			{:else if phase === 'missed'}
 				<p class="verdict wrong" role="status">
 					<San san={played!} /> isn’t the book move. Try again.
 				</p>
-				{#if line.length}<Line sans={line} muted={line.length} />{/if}
 				<div>
 					<button disabled={saving} onclick={() => (phase = 'answered')}>Show the book move</button>
 				</div>
@@ -157,7 +161,6 @@
 					{:else if recovered}Correct on a second try: <San san={answer.san} />.
 					{:else}The book move is <San san={answer.san} />.{/if}
 				</p>
-				<Line sans={[...line, answer.san]} muted={line.length} strong={line.length} />
 
 				<div class="notes">
 					<button class="link" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
@@ -243,25 +246,12 @@
 	.count {
 		font-variant-numeric: tabular-nums;
 	}
+	/* Board and moves on the left, the verdict, grades and notes on the right. */
 	.page {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-12);
+		gap: var(--space-8);
 		align-items: start;
-	}
-	.diagram {
-		margin: 0;
-		width: clamp(18rem, 100svh - 18rem, 32rem);
-	}
-	figcaption {
-		margin-top: var(--space-3);
-		font-style: italic;
-		color: var(--pencil);
-	}
-	figcaption :global(.san) {
-		font-style: normal;
-		font-weight: 650;
-		color: var(--ink);
 	}
 	.text {
 		display: grid;
@@ -321,13 +311,9 @@
 		flex-wrap: wrap;
 		gap: var(--space-6);
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 1100px) {
 		.page {
 			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-6);
-		}
-		.diagram {
-			width: min(100%, 32rem);
 		}
 	}
 </style>

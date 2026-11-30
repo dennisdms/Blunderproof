@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import Board from '#lib/components/Board.svelte';
-	import MoveTree from '#lib/components/MoveTree.svelte';
+	import Study from '#lib/components/Study.svelte';
 	import San from '#lib/components/San.svelte';
 	import type { Shape } from '#lib/shapes.js';
 	import {
@@ -62,18 +61,7 @@
 		path = result.path;
 		if (result.tree !== tree) void save(result.tree);
 	}
-
-	function onkeydown(e: KeyboardEvent) {
-		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-		if (e.key === 'ArrowLeft' && valid.length > 0) path = valid.slice(0, -1);
-		else if (e.key === 'ArrowRight' && node.children.length > 0) path = [...valid, 0];
-		else if (e.key === 'Home') path = [];
-		else return;
-		e.preventDefault();
-	}
 </script>
-
-<svelte:window {onkeydown} />
 
 <div class="head">
 	{#if renaming}
@@ -140,27 +128,24 @@
 </div>
 
 <div class="page">
-	<figure class="diagram">
-		<Board
-			pos={position.pos}
-			orientation={data.deck.color}
-			lastMove={position.lastMove}
-			shapes={selected?.shapes}
-			onshapes={selected
-				? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes))
-				: undefined}
-			onmove={play}
-		/>
-		<figcaption>
+	<Study
+		{tree}
+		path={valid}
+		onselect={(p: Path) => (path = p)}
+		color={data.deck.color}
+		comments={false}
+		shapes={selected?.shapes}
+		onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
+		onmove={play}
+	>
+		{#snippet caption()}
 			{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
 			{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
 			{:else}{toPlay} to play. Add the replies you expect.{/if}
-		</figcaption>
-	</figure>
+		{/snippet}
+	</Study>
 
 	<div class="text">
-		<MoveTree {tree} current={valid} color={data.deck.color} onselect={(p: Path) => (path = p)} />
-
 		{#if selected}
 			<div class="annotate">
 				<div class="actions">
@@ -323,26 +308,12 @@
 		width: 5rem;
 		margin-left: var(--space-2);
 	}
+	/* Board and moves on the left, notes and tools on the right. */
 	.page {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-12);
+		gap: var(--space-8);
 		align-items: start;
-	}
-	/* The whole board stays in view on short laptop screens. */
-	.diagram {
-		margin: 0;
-		width: clamp(18rem, 100svh - 21rem, 32rem);
-	}
-	figcaption {
-		margin-top: var(--space-3);
-		font-style: italic;
-		color: var(--pencil);
-	}
-	figcaption :global(.san) {
-		font-style: normal;
-		font-weight: 650;
-		color: var(--ink);
 	}
 	.text {
 		display: grid;
@@ -352,8 +323,6 @@
 	.annotate {
 		display: grid;
 		gap: var(--space-2);
-		padding-top: var(--space-4);
-		border-top: 1px solid var(--rule);
 		max-width: var(--measure);
 	}
 	.actions {
@@ -376,13 +345,9 @@
 		font-size: var(--text-s);
 		margin: 0;
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 1100px) {
 		.page {
 			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-8);
-		}
-		.diagram {
-			width: min(100%, 32rem);
 		}
 	}
 	@media (max-width: 560px) {

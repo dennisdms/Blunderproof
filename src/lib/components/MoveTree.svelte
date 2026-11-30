@@ -8,9 +8,27 @@
 		current: Path;
 		color: Color;
 		onselect: (path: Path) => void;
+		/** Limits the moves shown, e.g. to those already played while practicing. */
+		visible?: (path: Path) => boolean;
+		/** Shows comments inline after their moves. */
+		comments?: boolean;
+		/** Shown while there are no moves. */
+		empty?: string;
 	}
 
-	let { tree, current, color, onselect }: Props = $props();
+	let {
+		tree,
+		current,
+		color,
+		onselect,
+		visible = () => true,
+		comments = true,
+		empty = 'No moves yet. Play the first move on the board.'
+	}: Props = $props();
+
+	/** Children that are shown, with their index in the tree; the first one is drawn as the main line. */
+	const shownChildren = (node: Tree | MoveNode, path: Path) =>
+		node.children.flatMap((child, i) => (visible([...path, i]) ? [{ child, i }] : []));
 
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
@@ -29,6 +47,7 @@
 			class="move"
 			class:current={path.join(',') === currentKey}
 			class:undrilled={!main && turnAt(ply) === color}
+			class:noted={!comments && Boolean(node.comment || node.shapes?.length)}
 			data-san={node.san}
 			aria-label={node.san}
 			aria-current={path.join(',') === currentKey ? 'step' : undefined}
@@ -38,26 +57,33 @@
 			<San san={node.san} />
 		</button>
 	</span>
-	{#if node.comment}<span class="comment">{node.comment}</span>{/if}
+	{#if comments && node.comment}<span class="comment">{node.comment}</span>{/if}
 {/snippet}
 
 {#snippet line(node: Tree | MoveNode, path: Path, ply: number, number: boolean)}
-	{#if node.children.length > 0}
-		{@const [main, ...variations] = node.children}
-		{@render move(main, [...path, 0], ply, number, true)}
-		{#each variations as v, j (v.san)}
+	{@const shown = shownChildren(node, path)}
+	{#if shown.length > 0}
+		{@const [main, ...variations] = shown}
+		{@const hasComment = (n: MoveNode) => comments && Boolean(n.comment)}
+		{@render move(main.child, [...path, main.i], ply, number, main.i === 0)}
+		{#each variations as v (v.i)}
 			<div class="variation">
-				{@render move(v, [...path, j + 1], ply, true, false)}
-				{@render line(v, [...path, j + 1], ply + 1, Boolean(v.comment))}
+				{@render move(v.child, [...path, v.i], ply, true, v.i === 0)}
+				{@render line(v.child, [...path, v.i], ply + 1, hasComment(v.child))}
 			</div>
 		{/each}
-		{@render line(main, [...path, 0], ply + 1, variations.length > 0 || Boolean(main.comment))}
+		{@render line(
+			main.child,
+			[...path, main.i],
+			ply + 1,
+			variations.length > 0 || hasComment(main.child)
+		)}
 	{/if}
 {/snippet}
 
 <div class="moves">
-	{#if tree.children.length === 0}
-		<p class="empty">No moves yet. Play the first move on the board.</p>
+	{#if shownChildren(tree, []).length === 0}
+		{#if empty}<p class="empty">{empty}</p>{/if}
 	{:else}
 		<div class="mainline">{@render line(tree, [], 0, false)}</div>
 	{/if}
@@ -101,6 +127,18 @@
 	.move.current {
 		background: var(--binding);
 		color: var(--on-binding);
+	}
+	/* A small dot marks moves with a note when notes aren't shown inline. */
+	.move.noted::after {
+		content: '';
+		display: inline-block;
+		width: 0.3em;
+		height: 0.3em;
+		margin-left: 0.15em;
+		border-radius: 50%;
+		background: currentColor;
+		opacity: 0.55;
+		vertical-align: super;
 	}
 	.move.undrilled:not(.current) {
 		color: var(--pencil);

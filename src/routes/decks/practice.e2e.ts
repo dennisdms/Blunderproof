@@ -13,7 +13,7 @@ async function createDeck(page: Page, name: string, pgn: string) {
 /** The two cards in "1. e4 e5 2. Nf3": the start (answer e4) and after 1...e5 (answer Nf3). */
 async function answer(page: Page, right: boolean) {
 	await expect(page.getByText('Play the book move on the board.')).toBeVisible();
-	const atStart = (await page.locator('.line').count()) === 0;
+	const atStart = (await page.locator('.notation .move').count()) === 0;
 	const uci = right ? (atStart ? 'e2e4' : 'g1f3') : 'd2d4';
 	await click(page, uci.slice(0, 2));
 	await click(page, uci.slice(2, 4));
@@ -28,7 +28,9 @@ async function next(page: Page) {
 }
 
 test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
-	await createDeck(page, 'Practice Italian', '1. e4 { King pawn } e5 2. Nf3 *');
+	// Repeated runs share one database, so each gets its own deck.
+	const name = `Practice Italian ${test.info().repeatEachIndex}`;
+	await createDeck(page, name, '1. e4 { King pawn } e5 2. Nf3 *');
 	await expect(page.getByText('0 due, 2 new')).toBeVisible();
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
 	await expect(page.getByText('2 left')).toBeVisible();
@@ -42,7 +44,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 		await expect(page.locator('.comment')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Show notes' }).click();
 		await expect(page.locator('.comment')).toHaveText('King pawn');
-	} else await expect(page.locator('.line')).toContainText(/1\.\s*e4\s*e5\s*2\./);
+	} else await expect(page.locator('.notation .moves')).toContainText(/1\.\s*e4\s*e5\s*2\./);
 	await next(page);
 
 	// Keep answering correctly with Good until every card has graduated.
@@ -58,7 +60,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await expect(page.getByText('Practice finished')).toBeVisible();
 
 	await page.goto('/decks');
-	const cells = page.getByRole('row', { name: /Practice Italian/ }).getByRole('cell');
+	const cells = page.getByRole('row', { name }).getByRole('cell');
 	await expect(cells.nth(2)).toHaveText('0'); // due
 	await expect(cells.nth(3)).toHaveText('0'); // unseen
 	await expect(cells.nth(4)).toHaveText('2'); // learned

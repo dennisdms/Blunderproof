@@ -46,7 +46,9 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 
 	await page.reload();
 	await expectMoves(page, ['e4', 'e5', 'Nf3']);
-	await expect(page.locator('.moves .comment')).toHaveText('Develop and hit e5');
+	await expect(move(page, 'Nf3')).toHaveClass(/noted/);
+	await move(page, 'Nf3').click();
+	await expect(page.getByLabel('Comment on Nf3')).toHaveValue('Develop and hit e5');
 
 	await page.goto('/decks');
 	const row = page.getByRole('row', { name: /Italian/ });
@@ -92,7 +94,8 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 
 	await page.getByRole('link', { name: 'London' }).last().click();
 	await expectMoves(page, ['d4', 'd5', 'Nf6', 'Bf4', 'Bf4']);
-	await expect(page.locator('.moves .comment')).toHaveText('London');
+	await move(page, 'd4').click();
+	await expect(page.getByLabel('Comment on d4')).toHaveValue('London');
 
 	await page.getByText('Import PGN into this deck').click();
 	await page.getByLabel('PGN to import').fill('1. d4 d5 2. Bf4 c5 3. e3 *');

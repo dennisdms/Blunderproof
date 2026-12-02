@@ -7,9 +7,9 @@
 	import MoveTree from './MoveTree.svelte';
 
 	/*
-	 * The board with a panel beside it: tabs for the moves and the notes, the page's actions, and
-	 * Back/Forward. Together they fill the window below whatever sits above them; the panel is as
-	 * tall as the board and its tabs scroll on their own, keeping the selected move in view.
+	 * Laid out like a chess site's game view: the board as tall as the window allows, a bar above
+	 * and below it, and a panel the full height beside it with tabs for the moves and the notes, the
+	 * page's actions, and buttons to step through the moves.
 	 */
 
 	type Tab = 'moves' | 'notes';
@@ -33,8 +33,12 @@
 		hint?: Move;
 		shapes?: Shape[];
 		onshapes?: (shapes: Shape[]) => void;
-		/** A line under the board. */
+		/** The bar above the board: what's being studied. */
+		top?: Snippet;
+		/** The bar below the board: whose move it is and the like. */
 		caption?: Snippet;
+		/** The right end of the bar below the board. */
+		corner?: Snippet;
 		/** The Notes tab. */
 		notes: Snippet;
 		/** What the page asks or offers, under the tabs. */
@@ -54,24 +58,27 @@
 		hint,
 		shapes,
 		onshapes,
+		top: topBar,
 		caption,
+		corner,
 		notes,
 		actions
 	}: Props = $props();
 
 	const GUTTER = 16;
-	const GAP = 16;
-	/** Room under the board for the caption, and below the page. */
-	const BELOW = 56;
-	const PANEL_MIN = 320;
-	const PANEL_MAX = 560;
+	const GAP = 24;
+	/** The bars above and below the board, and the room left below the page. */
+	const BAR = 48;
+	const BELOW = 8;
+	const PANEL_MIN = 300;
+	const PANEL_MAX = 440;
 	const STACKED = 760;
 
 	let study: HTMLElement | undefined = $state();
 	let list: HTMLElement | undefined = $state();
 	let vw = $state(0);
 	let vh = $state(0);
-	/** Where the study starts on the page, to fit it below the heading and out to the window's edge. */
+	/** Where the study starts on the page, to fit it in the window below what's above it. */
 	let top = $state(0);
 	let left = $state(0);
 
@@ -81,7 +88,8 @@
 		const measure = () => {
 			const rect = el.getBoundingClientRect();
 			top = rect.top + window.scrollY;
-			left = rect.left + window.scrollX;
+			// Without the shift that centers it, which depends on this.
+			left = rect.left + window.scrollX - (parseFloat(el.style.marginLeft) || 0);
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
@@ -90,33 +98,46 @@
 	});
 
 	const stacked = $derived(vw > 0 && vw < STACKED);
-	const room = $derived(vw - left - GUTTER);
-	// Whole pixels in multiples of 8 keep the squares crisp.
-	const board = $derived(
-		Math.floor(
-			Math.max(256, stacked ? room : Math.min(vh - top - BELOW, room - GAP - PANEL_MIN)) / 8
-		) * 8
+	const room = $derived(vw - 2 * GUTTER);
+	const crisp = (px: number) => Math.floor(px / 8) * 8;
+	const board = $derived.by(() => {
+		if (stacked) return crisp(Math.min(room, vw - left - GUTTER));
+		const tall = vh - top - 2 * BAR - BELOW;
+		const wide = room - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
+		return crisp(Math.max(256, Math.min(tall, wide)));
+	});
+	const panel = $derived(
+		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - GAP - board))
 	);
-	const panel = $derived(Math.min(room - GAP - board, PANEL_MAX));
+	const width = $derived(board + GAP + panel);
+	// Centered in the window, like the board on a chess site, but never left of the page's gutter.
+	const shift = $derived(Math.max(GUTTER - left, (vw - width) / 2 - left));
 	const size = $derived(
 		vw === 0
 			? undefined
 			: stacked
 				? `--board-size: ${board}px`
-				: `--board-size: ${board}px; --panel: ${panel}px; --width: ${board + GAP + panel}px`
+				: `--board-size: ${board}px; --panel: ${panel}px; width: ${width}px; margin-left: ${shift}px`
 	);
 
 	const position = $derived(positionAt(tree, path));
 	const isPrefix = (a: Path, b: Path) => a.length < b.length && a.every((v, i) => v === b[i]);
 
-	const next = $derived.by((): Path | undefined => {
-		if (follow && isPrefix(path, follow)) return follow.slice(0, path.length + 1);
-		const i = nodeAt(tree, path).children.findIndex((_, i) => visible([...path, i]));
-		return i === -1 ? undefined : [...path, i];
-	});
+	const nextOf = (p: Path): Path | undefined => {
+		if (follow && isPrefix(p, follow)) return follow.slice(0, p.length + 1);
+		const i = nodeAt(tree, p).children.findIndex((_, i) => visible([...p, i]));
+		return i === -1 ? undefined : [...p, i];
+	};
+	const next = $derived(nextOf(path));
 
+	const first = () => path.length > 0 && onselect([]);
 	const back = () => path.length > 0 && onselect(path.slice(0, -1));
 	const forward = () => next && onselect(next);
+	function last() {
+		let p = path;
+		for (let n = nextOf(p); n; n = nextOf(p)) p = n;
+		if (p !== path) onselect(p);
+	}
 
 	// Keep the selected move in view as the list scrolls.
 	$effect(() => {
@@ -131,7 +152,8 @@
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key === 'ArrowLeft') back();
 		else if (e.key === 'ArrowRight') forward();
-		else if (e.key === 'Home') onselect([]);
+		else if (e.key === 'Home' || e.key === 'ArrowUp') first();
+		else if (e.key === 'End' || e.key === 'ArrowDown') last();
 		else return;
 		e.preventDefault();
 	}
@@ -144,8 +166,9 @@
 
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
 
-<div class="study" class:stacked class:wide={vw > 0 && !stacked} bind:this={study} style={size}>
-	<figure class="board">
+<div class="study" bind:this={study} style={size}>
+	<div class="bar above">{@render topBar?.()}</div>
+	<div class="board">
 		<Board
 			pos={position.pos}
 			orientation={color}
@@ -155,8 +178,11 @@
 			{onshapes}
 			{onmove}
 		/>
-		{#if caption}<figcaption>{@render caption()}</figcaption>{/if}
-	</figure>
+	</div>
+	<div class="bar below">
+		{#if caption}<p class="caption">{@render caption()}</p>{/if}
+		{#if corner}<div class="corner">{@render corner()}</div>{/if}
+	</div>
 
 	<div class="panel">
 		<div class="tabs" role="tablist">
@@ -183,8 +209,18 @@
 		</div>
 		{#if actions}<div class="actions">{@render actions()}</div>{/if}
 		<div class="steps">
-			<button onclick={back} disabled={path.length === 0}>← Back</button>
-			<button onclick={forward} disabled={!next}>Forward →</button>
+			<button onclick={first} disabled={path.length === 0} aria-label="First move" title="Home">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7" /></svg>
+			</button>
+			<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+			</button>
+			<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+			</button>
+			<button onclick={last} disabled={!next} aria-label="Last move" title="End">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7" /></svg>
+			</button>
 		</div>
 	</div>
 </div>
@@ -192,34 +228,46 @@
 <style>
 	.study {
 		/* Before the window is measured, and without JavaScript. */
-		--board-size: clamp(18rem, 100svh - 20rem, 32rem);
-		--panel: minmax(18rem, 28rem);
+		--board-size: clamp(18rem, 100svh - 14rem, 32rem);
+		--panel: minmax(18rem, 26rem);
 		display: grid;
 		grid-template-columns: var(--board-size) var(--panel);
-		gap: 16px;
-		align-items: start;
+		grid-template-rows: 48px var(--board-size) 48px;
+		column-gap: 24px;
 	}
-	/* Out past the page's column to the window's edge when there's room. */
-	.wide {
-		width: var(--width);
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+		min-width: 0;
 	}
-	figure {
+	.bar > :global(*) {
 		margin: 0;
+		white-space: nowrap;
 	}
-	figcaption {
-		margin-top: var(--space-3);
+	.caption {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.corner {
+		margin-left: auto;
+	}
+	.caption {
 		font-style: italic;
 		color: var(--pencil);
 	}
-	figcaption :global(.san) {
+	.caption :global(.san) {
 		font-style: normal;
 		font-weight: 650;
 		color: var(--ink);
 	}
 	.panel {
+		grid-column: 2;
+		grid-row: 1 / -1;
 		display: flex;
 		flex-direction: column;
-		height: var(--board-size);
+		min-height: 0;
 		border: 1px solid var(--rule);
 		border-radius: var(--radius);
 		background: var(--paper-raised);
@@ -235,7 +283,8 @@
 		border: none;
 		border-radius: 0;
 		background: none;
-		padding: var(--space-3) var(--space-2);
+		padding: var(--space-4) var(--space-2);
+		font-size: var(--text-l);
 		color: var(--pencil);
 		box-shadow: inset 0 -3px 0 transparent;
 	}
@@ -257,7 +306,7 @@
 		display: grid;
 		gap: var(--space-3);
 		align-content: start;
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-4);
 	}
 	.notes :global(p) {
 		margin: 0;
@@ -265,7 +314,7 @@
 	.actions {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-4);
 		border-top: 1px solid var(--rule);
 	}
 	.actions :global(p) {
@@ -273,27 +322,44 @@
 	}
 	.steps {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(4, 1fr);
 		gap: var(--space-2);
-		padding: var(--space-2);
+		padding: var(--space-3);
 		border-top: 1px solid var(--rule);
+		background: var(--paper);
 	}
-	.stacked {
-		grid-template-columns: minmax(0, 1fr);
+	.steps button {
+		display: grid;
+		place-items: center;
+		padding: var(--space-2);
+		height: 3rem;
 	}
-	.stacked .panel {
-		height: auto;
-	}
-	.stacked .body {
-		max-height: 18rem;
+	.steps svg {
+		width: 1.5rem;
+		height: 1.5rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	@media (max-width: 760px) {
 		.study {
 			--board-size: min(100%, 32rem);
 			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto auto auto;
+		}
+		.bar {
+			min-height: 48px;
+			flex-wrap: wrap;
 		}
 		.panel {
-			height: auto;
+			grid-column: 1;
+			grid-row: auto;
+			margin-top: var(--space-4);
+		}
+		.body {
+			max-height: 18rem;
 		}
 	}
 </style>

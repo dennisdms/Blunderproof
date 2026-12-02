@@ -63,10 +63,10 @@ test('variations: answer is the main line; promote and delete', async ({ page })
 	await createDeck(page, 'Black vs 1.e4', 'Black');
 	await play(page, 'e2e4', 'e4', 'black');
 	await play(page, 'c7c5', 'c5', 'black');
-	await expect(page.locator('figcaption')).toHaveText('White to play. Add the replies you expect.');
+	await expect(page.locator('.caption')).toHaveText('White to play. Add the replies you expect.');
 
 	await move(page, 'e4').click();
-	await expect(page.locator('figcaption')).toHaveText('Black to play. Book move: c5.');
+	await expect(page.locator('.caption')).toHaveText('Black to play. Book move: c5.');
 	await play(page, 'e7e5', 'e5', 'black');
 	await expectMoves(page, ['e4', 'c5', 'e5']);
 	await expect(moves(page).nth(2)).toHaveClass(/undrilled/);
@@ -74,7 +74,7 @@ test('variations: answer is the main line; promote and delete', async ({ page })
 	await page.getByRole('button', { name: 'Make main line' }).click();
 	await expectMoves(page, ['e4', 'e5', 'c5']);
 	await move(page, 'e4').click();
-	await expect(page.locator('figcaption')).toHaveText('Black to play. Book move: e5.');
+	await expect(page.locator('.caption')).toHaveText('Black to play. Book move: e5.');
 
 	await move(page, 'c5').click();
 	await page.getByRole('button', { name: 'Delete from here' }).click();

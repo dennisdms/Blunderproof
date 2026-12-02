@@ -64,35 +64,39 @@
 	}
 </script>
 
-<div class="head">
-	{#if renaming}
-		<form
-			method="POST"
-			action="?/rename"
-			class="rename"
-			use:enhance={() =>
-				({ update }) => {
-					renaming = false;
-					return update({ reset: false });
-				}}
-		>
-			<!-- svelte-ignore a11y_autofocus -->
-			<input name="name" value={data.deck.name} aria-label="Deck name" required autofocus />
-			<button class="primary">Save name</button>
-			<button type="button" onclick={() => (renaming = false)}>Cancel</button>
-		</form>
-	{:else}
+{#snippet head()}
+	<div class="head">
 		<h1>{data.deck.name}</h1>
-	{/if}
-	<div class="meta">
-		<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
-		<span class="status" class:error={status === 'error'} role="status">
-			{status === 'saving'
-				? 'Saving…'
-				: status === 'error'
-					? 'Not saved. Check the connection and try again.'
-					: 'Saved'}
-		</span>
+		<div class="meta">
+			<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
+			<span class="status" class:error={status === 'error'} role="status">
+				{status === 'saving'
+					? 'Saving…'
+					: status === 'error'
+						? 'Not saved. Check the connection and try again.'
+						: 'Saved'}
+			</span>
+		</div>
+	</div>
+{/snippet}
+<Study
+	top={head}
+	{tree}
+	path={valid}
+	onselect={(p: Path) => (path = p)}
+	color={data.deck.color}
+	bind:tab
+	shapes={selected?.shapes}
+	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
+	onmove={play}
+>
+	{#snippet caption()}
+		{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
+		{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
+		{:else}{toPlay} to play. Add the replies you expect.{/if}
+	{/snippet}
+
+	{#snippet corner()}
 		<span class="practice">
 			{#if stats.due + stats.newToday > 0}
 				<a class="button primary" href={resolve('/decks/[id]/practice', { id: data.deck.id })}>
@@ -112,35 +116,6 @@
 				<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
 			{/if}
 		</span>
-	</div>
-	<div class="tools">
-		{#if !renaming}<button onclick={() => (renaming = true)}>Rename</button>{/if}
-		<form method="POST" action="?/delete" class="delete">
-			{#if confirmDelete}
-				<button class="danger">Delete deck permanently</button>
-				<button type="button" onclick={() => (confirmDelete = false)}>Keep it</button>
-			{:else}
-				<button type="button" class="danger" onclick={() => (confirmDelete = true)}>Delete</button>
-			{/if}
-		</form>
-	</div>
-</div>
-{#if form?.renameError}<p class="error" role="alert">{form.renameError}</p>{/if}
-
-<Study
-	{tree}
-	path={valid}
-	onselect={(p: Path) => (path = p)}
-	color={data.deck.color}
-	bind:tab
-	shapes={selected?.shapes}
-	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
-	onmove={play}
->
-	{#snippet caption()}
-		{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
-		{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
-		{:else}{toPlay} to play. Add the replies you expect.{/if}
 	{/snippet}
 
 	{#snippet notes()}
@@ -202,6 +177,36 @@
 </Study>
 
 <div class="more">
+	{#if form?.renameError}<p class="error" role="alert">{form.renameError}</p>{/if}
+	<div class="tools">
+		{#if renaming}
+			<form
+				method="POST"
+				action="?/rename"
+				class="rename"
+				use:enhance={() =>
+					({ update }) => {
+						renaming = false;
+						return update({ reset: false });
+					}}
+			>
+				<!-- svelte-ignore a11y_autofocus -->
+				<input name="name" value={data.deck.name} aria-label="Deck name" required autofocus />
+				<button class="primary">Save name</button>
+				<button type="button" onclick={() => (renaming = false)}>Cancel</button>
+			</form>
+		{:else}
+			<button onclick={() => (renaming = true)}>Rename</button>
+		{/if}
+		<form method="POST" action="?/delete" class="delete">
+			{#if confirmDelete}
+				<button class="danger">Delete deck permanently</button>
+				<button type="button" onclick={() => (confirmDelete = false)}>Keep it</button>
+			{:else}
+				<button type="button" class="danger" onclick={() => (confirmDelete = true)}>Delete</button>
+			{/if}
+		</form>
+	</div>
 	<details>
 		<summary>Practice settings</summary>
 		<form
@@ -250,14 +255,14 @@
 
 <style>
 	.head {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0 var(--space-6);
+		display: flex;
 		align-items: baseline;
-		margin-bottom: var(--space-4);
+		gap: var(--space-2) var(--space-6);
+		width: 100%;
 	}
 	h1 {
 		margin: 0;
+		font-size: var(--text-xl);
 	}
 	.rename {
 		display: flex;
@@ -265,19 +270,14 @@
 		gap: var(--space-2);
 	}
 	.rename input {
-		font-size: var(--text-xl);
-		font-weight: 600;
 		flex: 1 1 14rem;
 	}
 	.meta {
-		grid-column: 1;
-		margin: var(--space-1) 0 0;
+		flex: 1;
+		margin: 0;
 		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-4);
 		align-items: baseline;
-		/* Holds its height so the board doesn't jump when the practice button appears. */
-		min-height: 2.25rem;
 		color: var(--pencil);
 	}
 	.status {
@@ -285,8 +285,6 @@
 		align-self: center;
 	}
 	.tools {
-		grid-column: 2;
-		grid-row: 1;
 		display: flex;
 		gap: var(--space-2);
 	}
@@ -296,10 +294,8 @@
 	}
 	.practice {
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
+		gap: var(--space-4);
 		align-items: baseline;
-		margin-left: var(--space-4);
 	}
 	.settings {
 		display: flex;
@@ -342,15 +338,5 @@
 	.hint {
 		font-size: var(--text-s);
 		margin: 0;
-	}
-	@media (max-width: 560px) {
-		.head {
-			grid-template-columns: 1fr;
-		}
-		.tools {
-			grid-column: 1;
-			grid-row: auto;
-			margin-top: var(--space-3);
-		}
 	}
 </style>

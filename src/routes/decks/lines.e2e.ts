@@ -38,12 +38,12 @@ test('play through lines, returning to the branch, and go over misses', async ({
 	await expect(page.locator('.comment')).toHaveCount(0); // notes start hidden
 
 	// Step back to 2.Bg5 to read its note, then return to play.
-	await page.getByRole('button', { name: '← Back' }).click();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(page.getByText(/Looking back at ♗g5/)).toBeVisible();
 	await page.getByRole('tab', { name: 'Notes' }).click();
 	await expect(page.locator('.comment')).toContainText('Trompowsky');
 	await page.getByRole('tab', { name: 'Moves' }).click();
-	await page.getByRole('button', { name: 'Forward →' }).click();
+	await page.getByRole('button', { name: 'Forward', exact: true }).click();
 	await expect(page.getByText('Your move.')).toBeVisible();
 
 	// Miss: the book move stays hidden until asked for, and must be played to continue.

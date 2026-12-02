@@ -113,16 +113,19 @@
 
 <svelte:window {onkeydown} />
 
-<div class="head">
-	<h1>{data.deck.name}</h1>
-	<p class="meta">
-		Practice
-		{#if item}<span class="count">{queue.length - index} left</span>{/if}
-	</p>
-</div>
+{#snippet head()}
+	<div class="head">
+		<h1>{data.deck.name}</h1>
+		<p class="meta">
+			Practice
+			{#if item}<span class="count">{queue.length - index} left</span>{/if}
+		</p>
+	</div>
+{/snippet}
 
 {#if item}
 	<Study
+		top={head}
 		{tree}
 		path={shownPath}
 		onselect={select}
@@ -207,6 +210,7 @@
 		{/snippet}
 	</Study>
 {:else}
+	{@render head()}
 	<div class="done">
 		{#if queue.length === 0 && data.stats.due + data.stats.unseen + data.stats.learned === 0}
 			<p>This deck has no positions to practice yet. Add your moves to it first.</p>
@@ -229,14 +233,19 @@
 {/if}
 
 <style>
+	/* The title and what's being practiced on one line, to leave the height to the board. */
 	.head {
-		margin-bottom: var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-6);
 	}
 	h1 {
 		margin: 0;
+		font-size: var(--text-xl);
 	}
 	.meta {
-		margin: var(--space-1) 0 0;
+		margin: 0;
 		color: var(--pencil);
 		display: flex;
 		gap: var(--space-4);
@@ -292,6 +301,7 @@
 	}
 	.done {
 		max-width: var(--measure);
+		margin-top: var(--space-6);
 	}
 	.links {
 		display: flex;

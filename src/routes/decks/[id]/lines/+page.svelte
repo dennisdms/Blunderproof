@@ -147,24 +147,29 @@
 
 <svelte:window {onkeydown} />
 
-<div class="head">
-	<h1>{data.deck.name}</h1>
-	<p class="meta">
-		<span>
-			Play through lines{#if from.length > 0}
-				from <San san={sansAt(tree, from).at(-1)!} />{/if}
-		</span>
-		{#if current}
-			<span class="count">
-				{current.retry ? 'Going over a miss again' : `Line ${current.line + 1} of ${lines.length}`}
+{#snippet head()}
+	<div class="head">
+		<h1>{data.deck.name}</h1>
+		<p class="meta">
+			<span>
+				Play through lines{#if from.length > 0}
+					from <San san={sansAt(tree, from).at(-1)!} />{/if}
 			</span>
-		{/if}
-		{#if !due && lines.length > 0}<span>Nothing is due, so every line is played.</span>{/if}
-	</p>
-</div>
+			{#if current}
+				<span class="count">
+					{current.retry
+						? 'Going over a miss again'
+						: `Line ${current.line + 1} of ${lines.length}`}
+				</span>
+			{/if}
+			{#if !due && lines.length > 0}<span>Nothing is due, so every line is played.</span>{/if}
+		</p>
+	</div>
+{/snippet}
 
 {#if current}
 	<Study
+		top={head}
 		{tree}
 		path={shownPath}
 		onselect={select}
@@ -238,6 +243,7 @@
 		{/snippet}
 	</Study>
 {:else}
+	{@render head()}
 	<div class="done">
 		{#if lines.length === 0}
 			<p>There are no lines to play here yet. Add your moves and the replies you expect first.</p>
@@ -267,14 +273,19 @@
 {/if}
 
 <style>
+	/* The title and what's being practiced on one line, to leave the height to the board. */
 	.head {
-		margin-bottom: var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-6);
 	}
 	h1 {
 		margin: 0;
+		font-size: var(--text-xl);
 	}
 	.meta {
-		margin: var(--space-1) 0 0;
+		margin: 0;
 		color: var(--pencil);
 		display: flex;
 		flex-wrap: wrap;
@@ -317,6 +328,7 @@
 	}
 	.done {
 		max-width: var(--measure);
+		margin-top: var(--space-6);
 	}
 	.misses {
 		padding-left: var(--space-6);

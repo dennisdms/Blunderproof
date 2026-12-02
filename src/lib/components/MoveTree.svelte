@@ -174,7 +174,7 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 2.75em 1fr 1fr;
+		grid-template-columns: 3em 6.5em 6.5em;
 		align-items: center;
 		padding: 0.1em var(--space-2);
 		font-weight: 650;

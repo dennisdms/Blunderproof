@@ -142,7 +142,6 @@
 	.list {
 		flex: 1;
 		overflow-y: auto;
-		padding: var(--space-2) var(--space-3);
 		overscroll-behavior: contain;
 	}
 	.steps {

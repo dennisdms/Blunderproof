@@ -30,32 +30,82 @@
 	const shownChildren = (node: Tree | MoveNode, path: Path) =>
 		node.children.flatMap((child, i) => (visible([...path, i]) ? [{ child, i }] : []));
 
+	interface Ply {
+		node: MoveNode;
+		path: Path;
+		main: boolean;
+	}
+	/** The main line, a move number per row; variations and comments break it up. */
+	type Row =
+		| { kind: 'moves'; number: number; white?: Ply; black?: Ply }
+		| { kind: 'variations'; ply: number; path: Path; shown: { child: MoveNode; i: number }[] }
+		| { kind: 'comment'; text: string };
+
+	const rows = $derived.by(() => {
+		const rows: Row[] = [];
+		let row: Extract<Row, { kind: 'moves' }> | undefined;
+		let node: Tree | MoveNode = tree;
+		let path: Path = [];
+		for (let ply = 0; ; ply++) {
+			const shown = shownChildren(node, path);
+			if (shown.length === 0) break;
+			const [main, ...variations] = shown;
+			const at: Ply = { node: main.child, path: [...path, main.i], main: main.i === 0 };
+			if (ply % 2 === 0 || !row) {
+				row = { kind: 'moves', number: Math.floor(ply / 2) + 1 };
+				rows.push(row);
+			}
+			row[ply % 2 === 0 ? 'white' : 'black'] = at;
+			if (variations.length > 0) {
+				rows.push({ kind: 'variations', ply, path, shown: variations });
+				row = undefined;
+			}
+			if (comments && main.child.comment) {
+				rows.push({ kind: 'comment', text: main.child.comment });
+				row = undefined;
+			}
+			node = main.child;
+			path = at.path;
+		}
+		return rows;
+	});
+
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 </script>
 
 <!--
-	Set like a chess book: the main line in bold, variations in regular weight and indented,
-	comments in italic. Your own non-main moves are dimmed because they aren't drilled.
+	The main line as a table, a row per move number. Variations sit between the rows, set like a
+	chess book: indented, in regular weight, comments in italic. Your own non-main moves are dimmed
+	because they aren't drilled.
 -->
+
+{#snippet button(node: MoveNode, path: Path, ply: number, main: boolean)}
+	<button
+		type="button"
+		class="move"
+		class:current={path.join(',') === currentKey}
+		class:undrilled={!main && turnAt(ply) === color}
+		class:noted={!comments && Boolean(node.comment || node.shapes?.length)}
+		data-san={node.san}
+		aria-label={node.san}
+		aria-current={path.join(',') === currentKey ? 'step' : undefined}
+		title={!main && turnAt(ply) === color ? 'Alternative: kept, but not drilled' : undefined}
+		onclick={() => onselect(path)}
+	>
+		<San san={node.san} />
+	</button>
+{/snippet}
 
 {#snippet move(node: MoveNode, path: Path, ply: number, number: boolean, main: boolean)}
 	<span class="ply">
 		{#if ply % 2 === 0}<span class="num">{ply / 2 + 1}.</span>
-		{:else if number}<span class="num">{(ply + 1) / 2}…</span>{/if}<button
-			type="button"
-			class="move"
-			class:current={path.join(',') === currentKey}
-			class:undrilled={!main && turnAt(ply) === color}
-			class:noted={!comments && Boolean(node.comment || node.shapes?.length)}
-			data-san={node.san}
-			aria-label={node.san}
-			aria-current={path.join(',') === currentKey ? 'step' : undefined}
-			title={!main && turnAt(ply) === color ? 'Alternative: kept, but not drilled' : undefined}
-			onclick={() => onselect(path)}
-		>
-			<San san={node.san} />
-		</button>
+		{:else if number}<span class="num">{(ply + 1) / 2}…</span>{/if}{@render button(
+			node,
+			path,
+			ply,
+			main
+		)}
 	</span>
 	{#if comments && node.comment}<span class="comment">{node.comment}</span>{/if}
 {/snippet}
@@ -85,7 +135,35 @@
 	{#if shownChildren(tree, []).length === 0}
 		{#if empty}<p class="empty">{empty}</p>{/if}
 	{:else}
-		<div class="mainline">{@render line(tree, [], 0, false)}</div>
+		{#each rows as row, r (r)}
+			{#if row.kind === 'moves'}
+				<div class="row" class:even={row.number % 2 === 0}>
+					<span class="num">{row.number}.</span>
+					{#each [row.white, row.black] as at, side (side)}
+						<span class="cell">
+							{#if at}{@render button(at.node, at.path, (row.number - 1) * 2 + side, at.main)}
+							{:else if side === 0}<span class="gap">…</span>{/if}
+						</span>
+					{/each}
+				</div>
+			{:else if row.kind === 'variations'}
+				<div class="variations">
+					{#each row.shown as v (v.i)}
+						<div class="variation">
+							{@render move(v.child, [...row.path, v.i], row.ply, true, v.i === 0)}
+							{@render line(
+								v.child,
+								[...row.path, v.i],
+								row.ply + 1,
+								comments && Boolean(v.child.comment)
+							)}
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<p class="comment main">{row.text}</p>
+			{/if}
+		{/each}
 	{/if}
 </div>
 
@@ -93,16 +171,45 @@
 	.moves {
 		font-size: var(--text-m);
 		line-height: 2;
-		max-width: var(--measure);
 	}
-	.mainline {
+	.row {
+		display: grid;
+		grid-template-columns: 2.75em 1fr 1fr;
+		align-items: center;
+		padding: 0.1em var(--space-2);
 		font-weight: 650;
 	}
-	.variation {
+	.row.even {
+		background: var(--binding-wash);
+		background: color-mix(in srgb, var(--binding-wash) 55%, transparent);
+	}
+	.row .num {
+		margin: 0;
+	}
+	.row .move {
+		padding: 0 0.4em;
+	}
+	.gap {
+		color: var(--pencil);
 		font-weight: 400;
+		padding: 0 0.4em;
+	}
+	.variations {
+		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+		border-block: 1px solid var(--rule);
+		background: var(--paper);
+	}
+	.variation {
 		font-size: 0.94em;
-		margin: var(--space-1) 0 var(--space-1) var(--space-6);
 		line-height: 1.85;
+	}
+	.variation .variation {
+		margin-left: var(--space-4);
+	}
+	.comment.main {
+		margin: 0;
+		padding: var(--space-1) var(--space-3);
+		line-height: 1.5;
 	}
 	.ply {
 		white-space: nowrap;
@@ -153,5 +260,6 @@
 		color: var(--pencil);
 		font-style: italic;
 		margin: 0;
+		padding: var(--space-2) var(--space-3);
 	}
 </style>

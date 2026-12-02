@@ -43,7 +43,7 @@
 	let played = $state<string>();
 	/** Whether you asked to see the book move after a miss. */
 	let revealed = $state(false);
-	let showNotes = $state(false);
+	let tab = $state<'moves' | 'notes'>('moves');
 	/** The position on the board while looking back; null follows play. */
 	let view = $state<Path | null>(null);
 	let misses = $state<Miss[]>([]);
@@ -164,84 +164,79 @@
 </div>
 
 {#if current}
-	<div class="page">
-		<Study
-			{tree}
-			path={shownPath}
-			onselect={select}
-			{color}
-			{visible}
-			follow={cur}
-			comments={false}
-			empty=""
-			hint={live ? hint : undefined}
-			shapes={showNotes ? shownMove?.shapes : []}
-			onmove={live && mine && !atEnd ? onmove : undefined}
-		>
-			{#snippet caption()}{side(shownPath.length % 2 === 0)} to play.{/snippet}
-		</Study>
+	<Study
+		{tree}
+		path={shownPath}
+		onselect={select}
+		{color}
+		bind:tab
+		{visible}
+		follow={cur}
+		empty=""
+		hint={live ? hint : undefined}
+		shapes={tab === 'notes' ? shownMove?.shapes : []}
+		onmove={live && mine && !atEnd ? onmove : undefined}
+	>
+		{#snippet caption()}{side(shownPath.length % 2 === 0)} to play.{/snippet}
 
-		<div class="text" aria-live="polite">
-			{#if atBranch && !atEnd}
-				<p class="note">Back to where the lines branch.</p>
+		{#snippet notes()}
+			{#if shownMove?.comment}
+				<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
+			{:else if !hasNotes(shownMove)}
+				<p class="muted">No note on this move.</p>
 			{/if}
+			{#if live && revealed && expected?.comment}
+				<p class="comment"><San san={expected.san} />: {expected.comment}</p>
+			{/if}
+		{/snippet}
 
-			{#if !live}
-				<p class="prompt muted">
-					{#if shownMove}Looking back at <San san={shownMove.san} />.
-					{:else}Looking back at the starting position.{/if}
-					Press → or
-					<button class="link" onclick={() => (view = null)}>return to the game</button>.
-				</p>
-			{:else if played && expected}
-				<p class="verdict wrong" role="status">
-					<San san={played} /> isn’t the book move. Try again.
-				</p>
-				{#if revealed}
-					<p>The book move is <strong><San san={expected.san} /></strong>.</p>
-				{:else}
-					<div><button onclick={() => (revealed = true)}>Show the book move</button></div>
+		{#snippet actions()}
+			<div class="text" aria-live="polite">
+				{#if atBranch && !atEnd}
+					<p class="note">Back to where the lines branch.</p>
 				{/if}
-			{:else if atEnd}
-				<p class="verdict" role="status">End of the line.</p>
-			{:else if mine}
-				<p class="prompt">Your move.</p>
-			{:else}
-				<p class="prompt muted">{opponent} is replying…</p>
-			{/if}
 
-			<div class="notes">
-				<button class="link" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
-					{showNotes ? 'Hide notes' : 'Show notes'}
-				</button>
-				{#if showNotes}
-					{#if shownMove?.comment}
-						<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
-					{:else if !hasNotes(shownMove)}
-						<p class="muted">No note on this move.</p>
+				{#if !live}
+					<p class="prompt muted">
+						{#if shownMove}Looking back at <San san={shownMove.san} />.
+						{:else}Looking back at the starting position.{/if}
+						Press → or
+						<button class="link" onclick={() => (view = null)}>return to the game</button>.
+					</p>
+				{:else if played && expected}
+					<p class="verdict wrong" role="status">
+						<San san={played} /> isn’t the book move. Try again.
+					</p>
+					{#if revealed}
+						<p>The book move is <strong><San san={expected.san} /></strong>.</p>
+					{:else}
+						<div><button onclick={() => (revealed = true)}>Show the book move</button></div>
 					{/if}
-					{#if live && revealed && expected?.comment}
-						<p class="comment"><San san={expected.san} />: {expected.comment}</p>
-					{/if}
+				{:else if atEnd}
+					<p class="verdict" role="status">End of the line.</p>
+				{:else if mine}
+					<p class="prompt">Your move.</p>
+				{:else}
+					<p class="prompt muted">{opponent} is replying…</p>
+				{/if}
+
+				{#if saveError}
+					<p class="error" role="alert">Some reviews weren’t saved. Check the connection.</p>
+				{/if}
+
+				{#if atEnd}
+					<div>
+						<button class="primary" onclick={nextLine}>
+							{leg + 1 < legs.length || (misses.length > 0 && !retriesQueued)
+								? 'Next line'
+								: 'Finish'}
+						</button>
+						<span class="muted hint">or press Enter</span>
+					</div>
 				{/if}
 			</div>
-
-			{#if saveError}
-				<p class="error" role="alert">Some reviews weren’t saved. Check the connection.</p>
-			{/if}
-
-			{#if atEnd}
-				<div>
-					<button class="primary" onclick={nextLine}>
-						{leg + 1 < legs.length || (misses.length > 0 && !retriesQueued)
-							? 'Next line'
-							: 'Finish'}
-					</button>
-					<span class="muted hint">or press Enter</span>
-				</div>
-			{/if}
-		</div>
-	</div>
+		{/snippet}
+	</Study>
 {:else}
 	<div class="done">
 		{#if lines.length === 0}
@@ -273,7 +268,7 @@
 
 <style>
 	.head {
-		margin-bottom: var(--space-8);
+		margin-bottom: var(--space-4);
 	}
 	h1 {
 		margin: 0;
@@ -288,18 +283,9 @@
 	.count {
 		font-variant-numeric: tabular-nums;
 	}
-	/* Board and moves on the left, what's happening and the notes on the right. */
-	.page {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-8);
-		align-items: start;
-	}
 	.text {
 		display: grid;
-		gap: var(--space-4);
-		align-content: start;
-		max-width: var(--measure);
+		gap: var(--space-3);
 	}
 	.text p {
 		margin: 0;
@@ -329,11 +315,6 @@
 		font-size: var(--text-s);
 		margin-left: var(--space-2);
 	}
-	.notes {
-		display: grid;
-		gap: var(--space-2);
-		justify-items: start;
-	}
 	.done {
 		max-width: var(--measure);
 	}
@@ -346,10 +327,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-6);
-	}
-	@media (max-width: 1100px) {
-		.page {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 </style>

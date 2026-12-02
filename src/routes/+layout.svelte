@@ -39,7 +39,7 @@
 		gap: var(--space-8);
 		max-width: 72rem;
 		margin: 0 auto;
-		padding: var(--space-6) var(--space-4) var(--space-4);
+		padding: var(--space-4) var(--space-4) var(--space-3);
 		border-bottom: 1px solid var(--rule);
 	}
 	.wordmark {
@@ -64,6 +64,6 @@
 	main {
 		max-width: 72rem;
 		margin: 0 auto;
-		padding: var(--space-8) var(--space-4) var(--space-12);
+		padding: var(--space-6) var(--space-4) var(--space-12);
 	}
 </style>

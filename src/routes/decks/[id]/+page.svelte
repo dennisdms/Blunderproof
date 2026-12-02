@@ -28,6 +28,7 @@
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
 	let confirmDelete = $state(false);
 	let renaming = $state(false);
+	let tab = $state<'moves' | 'notes'>('moves');
 
 	const valid = $derived.by(() => {
 		try {
@@ -83,7 +84,7 @@
 	{:else}
 		<h1>{data.deck.name}</h1>
 	{/if}
-	<p class="meta">
+	<div class="meta">
 		<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
 		<span class="status" class:error={status === 'error'} role="status">
 			{status === 'saving'
@@ -92,7 +93,26 @@
 					? 'Not saved. Check the connection and try again.'
 					: 'Saved'}
 		</span>
-	</p>
+		<span class="practice">
+			{#if stats.due + stats.newToday > 0}
+				<a class="button primary" href={resolve('/decks/[id]/practice', { id: data.deck.id })}>
+					Practice
+				</a>
+				<span>
+					{stats.due} due{#if stats.newToday > 0}, {stats.newToday} new{/if}
+				</span>
+			{:else if stats.due + stats.unseen + stats.learned > 0}
+				<span class="muted">
+					Nothing due{#if stats.unseen > 0}; today’s new cards are done{/if}.
+				</span>
+			{:else}
+				<span class="muted">Practice opens once the deck has a move for you to play.</span>
+			{/if}
+			{#if stats.due + stats.unseen + stats.learned > 0}
+				<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
+			{/if}
+		</span>
+	</div>
 	<div class="tools">
 		{#if !renaming}<button onclick={() => (renaming = true)}>Rename</button>{/if}
 		<form method="POST" action="?/delete" class="delete">
@@ -107,142 +127,125 @@
 </div>
 {#if form?.renameError}<p class="error" role="alert">{form.renameError}</p>{/if}
 
-<div class="practice">
-	{#if stats.due + stats.newToday > 0}
-		<a class="button primary" href={resolve('/decks/[id]/practice', { id: data.deck.id })}>
-			Practice
-		</a>
-		<span>
-			{stats.due} due{#if stats.newToday > 0}, {stats.newToday} new{/if}
-		</span>
-	{:else if stats.due + stats.unseen + stats.learned > 0}
-		<span class="muted">
-			Nothing due{#if stats.unseen > 0}; today’s new cards are done{/if}.
-		</span>
-	{:else}
-		<span class="muted">Practice opens once the deck has a move for you to play.</span>
-	{/if}
-	{#if stats.due + stats.unseen + stats.learned > 0}
-		<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
-	{/if}
-</div>
+<Study
+	{tree}
+	path={valid}
+	onselect={(p: Path) => (path = p)}
+	color={data.deck.color}
+	bind:tab
+	shapes={selected?.shapes}
+	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
+	onmove={play}
+>
+	{#snippet caption()}
+		{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
+		{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
+		{:else}{toPlay} to play. Add the replies you expect.{/if}
+	{/snippet}
 
-<div class="page">
-	<Study
-		{tree}
-		path={valid}
-		onselect={(p: Path) => (path = p)}
-		color={data.deck.color}
-		comments={false}
-		shapes={selected?.shapes}
-		onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
-		onmove={play}
-	>
-		{#snippet caption()}
-			{#if yourTurn && answer}{toPlay} to play. Book move: <San san={answer} />.
-			{:else if yourTurn}{toPlay} to play. No book move yet; play one on the board.
-			{:else}{toPlay} to play. Add the replies you expect.{/if}
-		{/snippet}
-	</Study>
+	{#snippet notes()}
+		{#if selected}
+			{#key valid.join(',')}
+				<textarea
+					rows="6"
+					aria-label="Comment on {selected.san}"
+					placeholder="Comment on {selected.san}"
+					value={selected.comment ?? ''}
+					onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
+			{/key}
+			<p class="muted hint">
+				Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
+				other colors.
+				{#if selected.shapes?.length}
+					<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
+						Clear shapes
+					</button>
+				{/if}
+			</p>
+		{:else}
+			<p class="muted">Select a move to write a note on it.</p>
+		{/if}
+	{/snippet}
 
-	<div class="text">
+	{#snippet actions()}
 		{#if selected}
 			<div class="annotate">
-				<div class="actions">
-					<span class="selected"><San san={selected.san} /></span>
-					<button
-						disabled={valid[valid.length - 1] === 0}
-						onclick={() => {
-							const result = promote(tree, valid);
-							path = result.path;
-							void save(result.tree);
-						}}
-					>
-						Make main line
-					</button>
-					<button
-						class="danger"
-						onclick={() => {
-							const parent = valid.slice(0, -1);
-							void save(deleteNode(tree, valid));
-							path = parent;
-						}}
-					>
-						Delete from here
-					</button>
-					{#if node.children.length > 0}
-						<a href="{resolve('/decks/[id]/lines', { id: data.deck.id })}?from={valid.join(',')}">
-							Practice from here
-						</a>
-					{/if}
-				</div>
-				{#key valid.join(',')}
-					<textarea
-						rows="2"
-						aria-label="Comment on {selected.san}"
-						placeholder="Comment on this move"
-						value={selected.comment ?? ''}
-						onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
-				{/key}
-				<p class="muted hint">
-					Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
-					other colors.
-					{#if selected.shapes?.length}
-						<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
-							Clear shapes
-						</button>
-					{/if}
-				</p>
+				<span class="selected"><San san={selected.san} /></span>
+				<button
+					disabled={valid[valid.length - 1] === 0}
+					onclick={() => {
+						const result = promote(tree, valid);
+						path = result.path;
+						void save(result.tree);
+					}}
+				>
+					Make main line
+				</button>
+				<button
+					class="danger"
+					onclick={() => {
+						const parent = valid.slice(0, -1);
+						void save(deleteNode(tree, valid));
+						path = parent;
+					}}
+				>
+					Delete from here
+				</button>
+				{#if node.children.length > 0}
+					<a href="{resolve('/decks/[id]/lines', { id: data.deck.id })}?from={valid.join(',')}">
+						Practice from here
+					</a>
+				{/if}
 			</div>
 		{/if}
+	{/snippet}
+</Study>
 
-		<details>
-			<summary>Practice settings</summary>
-			<form
-				method="POST"
-				action="?/settings"
-				class="settings"
-				use:enhance={() =>
-					({ update }) =>
-						update({ reset: false })}
-			>
-				<label>
-					New cards per day
-					<input
-						type="number"
-						name="newPerDay"
-						min="0"
-						max="999"
-						required
-						value={data.deck.newPerDay}
-					/>
-				</label>
-				<button>Save</button>
-			</form>
-			{#if form?.settingsError}<p class="error" role="alert">{form.settingsError}</p>{/if}
-		</details>
+<div class="more">
+	<details>
+		<summary>Practice settings</summary>
+		<form
+			method="POST"
+			action="?/settings"
+			class="settings"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+		>
+			<label>
+				New cards per day
+				<input
+					type="number"
+					name="newPerDay"
+					min="0"
+					max="999"
+					required
+					value={data.deck.newPerDay}
+				/>
+			</label>
+			<button>Save</button>
+		</form>
+		{#if form?.settingsError}<p class="error" role="alert">{form.settingsError}</p>{/if}
+	</details>
 
-		<details>
-			<summary>Import PGN into this deck</summary>
-			<form method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
-				<p class="muted hint">
-					New moves are added as variations; existing moves and comments stay.
-				</p>
-				<textarea name="pgn" rows="5" aria-label="PGN to import" placeholder="1. e4 c5 2. Nf3 *"
-				></textarea>
-				<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
-				<div><button>Import</button></div>
-			</form>
-			{#if form?.imported}<p role="status">
-					Imported {form.imported} game{form.imported === 1 ? '' : 's'}.
-				</p>{/if}
-			{#if form?.importErrors?.length}
-				<ul class="error" role="alert">
-					{#each form.importErrors as e (e)}<li>{e}</li>{/each}
-				</ul>
-			{/if}
-		</details>
-	</div>
+	<details>
+		<summary>Import PGN into this deck</summary>
+		<form method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
+			<p class="muted hint">New moves are added as variations; existing moves and comments stay.</p>
+			<textarea name="pgn" rows="5" aria-label="PGN to import" placeholder="1. e4 c5 2. Nf3 *"
+			></textarea>
+			<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
+			<div><button>Import</button></div>
+		</form>
+		{#if form?.imported}<p role="status">
+				Imported {form.imported} game{form.imported === 1 ? '' : 's'}.
+			</p>{/if}
+		{#if form?.importErrors?.length}
+			<ul class="error" role="alert">
+				{#each form.importErrors as e (e)}<li>{e}</li>{/each}
+			</ul>
+		{/if}
+	</details>
 </div>
 
 <style>
@@ -251,7 +254,7 @@
 		grid-template-columns: 1fr auto;
 		gap: 0 var(--space-6);
 		align-items: baseline;
-		margin-bottom: var(--space-8);
+		margin-bottom: var(--space-4);
 	}
 	h1 {
 		margin: 0;
@@ -272,6 +275,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-4);
+		align-items: baseline;
+		/* Holds its height so the board doesn't jump when the practice button appears. */
+		min-height: 2.25rem;
 		color: var(--pencil);
 	}
 	.status {
@@ -291,11 +297,9 @@
 	.practice {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-6);
+		gap: var(--space-2) var(--space-4);
 		align-items: baseline;
-		/* Holds its height so the board doesn't jump when the first card appears. */
-		min-height: 2.25rem;
-		margin: calc(-1 * var(--space-4)) 0 var(--space-8);
+		margin-left: var(--space-4);
 	}
 	.settings {
 		display: flex;
@@ -308,24 +312,14 @@
 		width: 5rem;
 		margin-left: var(--space-2);
 	}
-	/* Board and moves on the left, notes and tools on the right. */
-	.page {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-8);
+	.more {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4) var(--space-12);
 		align-items: start;
-	}
-	.text {
-		display: grid;
-		gap: var(--space-8);
-		align-content: start;
+		margin-top: var(--space-8);
 	}
 	.annotate {
-		display: grid;
-		gap: var(--space-2);
-		max-width: var(--measure);
-	}
-	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
@@ -334,6 +328,10 @@
 	.selected {
 		font-weight: 650;
 		margin-right: var(--space-2);
+	}
+	textarea {
+		width: 100%;
+		resize: vertical;
 	}
 	details form {
 		display: grid;
@@ -344,11 +342,6 @@
 	.hint {
 		font-size: var(--text-s);
 		margin: 0;
-	}
-	@media (max-width: 1100px) {
-		.page {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 	@media (max-width: 560px) {
 		.head {

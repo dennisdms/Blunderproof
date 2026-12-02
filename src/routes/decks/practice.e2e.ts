@@ -42,8 +42,9 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await expect(page.getByText(/The book move is/)).toBeVisible();
 	if (missedStart) {
 		await expect(page.locator('.comment')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Show notes' }).click();
-		await expect(page.locator('.comment')).toHaveText('King pawn');
+		await page.getByRole('tab', { name: 'Notes' }).click();
+		await expect(page.locator('.comment')).toContainText('King pawn');
+		await page.getByRole('tab', { name: 'Moves' }).click();
 	} else await expect(page.locator('.notation .moves')).toContainText(/1\.\s*e4\s*e5\s*2\./);
 	await next(page);
 

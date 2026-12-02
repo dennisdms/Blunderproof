@@ -22,7 +22,7 @@
 	let played = $state<string>();
 	/** Whether you found the book move yourself after a miss. */
 	let recovered = $state(false);
-	let showNotes = $state(false);
+	let tab = $state<'moves' | 'notes'>('moves');
 	/** The position on the board while looking back; null follows the card. */
 	let view = $state<Path | null>(null);
 	let saving = $state(false);
@@ -122,92 +122,90 @@
 </div>
 
 {#if item}
-	<div class="page">
-		<Study
-			{tree}
-			path={shownPath}
-			onselect={select}
-			color={data.deck.color}
-			{visible}
-			follow={live}
-			comments={false}
-			empty=""
-			shapes={showNotes && !asking && !view ? answer.shapes : []}
-			onmove={asking && !view && !saving ? onmove : undefined}
-		>
-			{#snippet caption()}
-				{#if view}Looking back. Press → to return to the card.
-				{:else if asking}{toPlay(item.path.length)} to play. What’s your move?
-				{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
-			{/snippet}
-		</Study>
+	<Study
+		{tree}
+		path={shownPath}
+		onselect={select}
+		color={data.deck.color}
+		bind:tab
+		{visible}
+		follow={live}
+		empty=""
+		shapes={tab === 'notes' && !asking && !view ? answer.shapes : []}
+		onmove={asking && !view && !saving ? onmove : undefined}
+	>
+		{#snippet caption()}
+			{#if view}Looking back. Press → to return to the card.
+			{:else if asking}{toPlay(item.path.length)} to play. What’s your move?
+			{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
+		{/snippet}
 
-		<div class="text" aria-live="polite">
-			{#if phase === 'ask'}
-				<p class="prompt">Play the book move on the board.</p>
-			{:else if phase === 'missed'}
-				<p class="verdict wrong" role="status">
-					<San san={played!} /> isn’t the book move. Try again.
-				</p>
-				<div>
-					<button disabled={saving} onclick={() => (phase = 'answered')}>Show the book move</button>
-				</div>
-				{#if saveError}
-					<p class="error" role="alert">The review wasn’t saved. Check the connection.</p>
-				{/if}
-			{:else}
-				<p class="verdict" role="status">
-					{#if phase === 'right'}Correct: <San san={answer.san} />.
-					{:else if recovered}Correct on a second try: <San san={answer.san} />.
-					{:else}The book move is <San san={answer.san} />.{/if}
-				</p>
+		{#snippet notes()}
+			{#if asking}<p class="muted">The note on the book move shows once you’ve answered.</p>
+			{:else if answer.comment}<p class="comment"><San san={answer.san} />: {answer.comment}</p>
+			{:else if !answer.shapes?.length}<p class="muted">No note on this move.</p>{/if}
+		{/snippet}
 
-				<div class="notes">
-					<button class="link" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
-						{showNotes ? 'Hide notes' : 'Show notes'}
-					</button>
-					{#if showNotes}
-						{#if answer.comment}<p class="comment">{answer.comment}</p>
-						{:else if !answer.shapes?.length}<p class="muted">No note on this move.</p>{/if}
-					{/if}
-				</div>
-
-				{#if saveError}
-					<p class="error" role="alert">
-						The review wasn’t saved. Check the connection and try again.
+		{#snippet actions()}
+			<div class="text" aria-live="polite">
+				{#if phase === 'ask'}
+					<p class="prompt">Play the book move on the board.</p>
+				{:else if phase === 'missed'}
+					<p class="verdict wrong" role="status">
+						<San san={played!} /> isn’t the book move. Try again.
 					</p>
-				{/if}
-
-				{#if phase === 'right' && intervals}
-					<div class="grades" role="group" aria-label="How well did you know it?">
-						{#each grades as g (g.rating)}
-							<button
-								class:primary={g.rating === Rating.Good}
-								disabled={saving}
-								onclick={() => grade(g.rating)}
-							>
-								<span class="key">{g.rating}</span>
-								{g.label}
-								<span class="interval">{intervals[g.rating]}</span>
-							</button>
-						{/each}
-					</div>
-				{:else}
 					<div>
-						<button
-							class="primary"
-							disabled={saving}
-							onclick={() =>
-								saveError ? void submit(Rating.Again).then((ok) => ok && next()) : next()}
-						>
-							{saveError ? 'Try again' : 'Next card'}
+						<button disabled={saving} onclick={() => (phase = 'answered')}>
+							Show the book move
 						</button>
-						<span class="muted hint">or press Enter</span>
 					</div>
+					{#if saveError}
+						<p class="error" role="alert">The review wasn’t saved. Check the connection.</p>
+					{/if}
+				{:else}
+					<p class="verdict" role="status">
+						{#if phase === 'right'}Correct: <San san={answer.san} />.
+						{:else if recovered}Correct on a second try: <San san={answer.san} />.
+						{:else}The book move is <San san={answer.san} />.{/if}
+					</p>
+
+					{#if saveError}
+						<p class="error" role="alert">
+							The review wasn’t saved. Check the connection and try again.
+						</p>
+					{/if}
+
+					{#if phase === 'right' && intervals}
+						<div class="grades" role="group" aria-label="How well did you know it?">
+							{#each grades as g (g.rating)}
+								<button
+									class:primary={g.rating === Rating.Good}
+									disabled={saving}
+									onclick={() => grade(g.rating)}
+								>
+									<span class="key">{g.rating}</span>
+									{g.label}
+									<span class="interval">{intervals[g.rating]}</span>
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<div>
+							<button
+								class="primary"
+								disabled={saving}
+								onclick={() =>
+									saveError ? void submit(Rating.Again).then((ok) => ok && next()) : next()}
+							>
+								{saveError ? 'Try again' : 'Next card'}
+							</button>
+							<span class="muted hint">or press Enter</span>
+						</div>
+					{/if}
 				{/if}
-			{/if}
-		</div>
-	</div>
+			</div>
+		{/snippet}
+	</Study>
 {:else}
 	<div class="done">
 		{#if queue.length === 0 && data.stats.due + data.stats.unseen + data.stats.learned === 0}
@@ -232,7 +230,7 @@
 
 <style>
 	.head {
-		margin-bottom: var(--space-8);
+		margin-bottom: var(--space-4);
 	}
 	h1 {
 		margin: 0;
@@ -246,18 +244,9 @@
 	.count {
 		font-variant-numeric: tabular-nums;
 	}
-	/* Board and moves on the left, the verdict, grades and notes on the right. */
-	.page {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-8);
-		align-items: start;
-	}
 	.text {
 		display: grid;
-		gap: var(--space-4);
-		align-content: start;
-		max-width: var(--measure);
+		gap: var(--space-3);
 	}
 	.text p {
 		margin: 0;
@@ -275,16 +264,14 @@
 	.comment {
 		font-style: italic;
 	}
-	.notes {
-		display: grid;
-		gap: var(--space-2);
-		justify-items: start;
+	.comment :global(.san) {
+		font-style: normal;
+		font-weight: 650;
 	}
 	.grades {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: var(--space-2);
-		margin-top: var(--space-2);
 	}
 	.grades button {
 		display: grid;
@@ -310,10 +297,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-6);
-	}
-	@media (max-width: 1100px) {
-		.page {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 </style>

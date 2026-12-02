@@ -13,6 +13,7 @@ async function play(
 	await expect(page.locator('.moves .move.current')).toHaveAttribute('data-san', san);
 }
 
+const tab = (page: Page, name: 'Moves' | 'Notes') => page.getByRole('tab', { name }).click();
 const moves = (page: Page) => page.locator('.moves .move');
 const move = (page: Page, san: string) => page.locator(`.moves .move[data-san="${san}"]`);
 
@@ -40,6 +41,7 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	await expectMoves(page, ['e4', 'e5', 'Nf3']);
 	await expect(page.getByText('Saved')).toBeVisible();
 
+	await tab(page, 'Notes');
 	await page.getByLabel('Comment on Nf3').fill('Develop and hit e5');
 	await page.getByLabel('Comment on Nf3').blur();
 	await expect(page.getByText('Saved')).toBeVisible();
@@ -48,6 +50,7 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	await expectMoves(page, ['e4', 'e5', 'Nf3']);
 	await expect(move(page, 'Nf3')).toHaveClass(/noted/);
 	await move(page, 'Nf3').click();
+	await tab(page, 'Notes');
 	await expect(page.getByLabel('Comment on Nf3')).toHaveValue('Develop and hit e5');
 
 	await page.goto('/decks');
@@ -95,7 +98,9 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 	await page.getByRole('link', { name: 'London' }).last().click();
 	await expectMoves(page, ['d4', 'd5', 'Nf6', 'Bf4', 'Bf4']);
 	await move(page, 'd4').click();
+	await tab(page, 'Notes');
 	await expect(page.getByLabel('Comment on d4')).toHaveValue('London');
+	await tab(page, 'Moves');
 
 	await page.getByText('Import PGN into this deck').click();
 	await page.getByLabel('PGN to import').fill('1. d4 d5 2. Bf4 c5 3. e3 *');
@@ -142,6 +147,7 @@ test('draw arrows and highlight squares on a move; they persist', async ({ page 
 	// Drawing the same arrow again removes it; Clear shapes removes the rest.
 	await draw(page, 'g1', 'f3');
 	await expect(shapes(page, GREEN)).toHaveCount(0);
+	await tab(page, 'Notes');
 	await page.getByRole('button', { name: 'Clear shapes' }).click();
 	await expect(shapes(page, RED)).toHaveCount(0);
 });
@@ -161,7 +167,7 @@ test('shapes imported from PGN show after answering a card', async ({ page }) =>
 	await click(page, 'e4');
 	await expect(page.getByText(/^Correct/)).toBeVisible();
 	await expect(shapes(page, GREEN)).toHaveCount(0); // notes and their shapes start hidden
-	await page.getByRole('button', { name: 'Show notes' }).click();
+	await tab(page, 'Notes');
 	await expect(shapes(page, GREEN)).toHaveCount(1);
 	await expect(shapes(page, RED)).toHaveCount(1);
 });

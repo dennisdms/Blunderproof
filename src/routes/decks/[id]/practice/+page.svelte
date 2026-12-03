@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import San from '#lib/components/San.svelte';
 	import Study from '#lib/components/Study.svelte';
+	import type { Tab } from '#lib/study.js';
 	import { formatInterval, grades, previewIntervals, Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, type Path } from '#lib/tree.js';
 	import { makeSan } from 'chessops/san';
@@ -22,7 +23,7 @@
 	let played = $state<string>();
 	/** Whether you found the book move yourself after a miss. */
 	let recovered = $state(false);
-	let tab = $state<'moves' | 'notes'>('moves');
+	let tab = $state<Tab>('moves');
 	/** The position on the board while looking back; null follows the card. */
 	let view = $state<Path | null>(null);
 	let saving = $state(false);

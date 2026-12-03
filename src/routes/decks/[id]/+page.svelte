@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Study from '#lib/components/Study.svelte';
+	import type { Tab } from '#lib/study.js';
 	import San from '#lib/components/San.svelte';
 	import type { Shape } from '#lib/shapes.js';
 	import {
@@ -28,7 +29,7 @@
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
 	let confirmDelete = $state(false);
 	let renaming = $state(false);
-	let tab = $state<'moves' | 'notes'>('moves');
+	let tab = $state<Tab>('moves');
 
 	const valid = $derived.by(() => {
 		try {
@@ -81,6 +82,7 @@
 {/snippet}
 <Study
 	top={head}
+	engines={data.engines}
 	{tree}
 	path={valid}
 	onselect={(p: Path) => (path = p)}

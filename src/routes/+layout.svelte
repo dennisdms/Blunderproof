@@ -25,6 +25,12 @@
 		>
 			Decks
 		</a>
+		<a
+			href={resolve('/engines')}
+			aria-current={page.url.pathname.startsWith('/engines') ? 'page' : undefined}
+		>
+			Engines
+		</a>
 	</nav>
 </header>
 
@@ -49,6 +55,10 @@
 		letter-spacing: -0.01em;
 		color: var(--ink);
 		text-decoration: none;
+	}
+	nav {
+		display: flex;
+		gap: var(--space-6);
 	}
 	nav a {
 		color: var(--pencil);

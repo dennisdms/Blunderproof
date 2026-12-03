@@ -1,18 +1,23 @@
 <script lang="ts">
 	import type { Color, Move } from 'chessops/types';
 	import type { Snippet } from 'svelte';
+	import { Analysis } from '#lib/analysis.svelte.js';
 	import type { Shape } from '#lib/shapes.js';
+	import { engineUrl, type EngineRef, type Tab } from '#lib/study.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
+	import { formatScore, winPercent } from '#lib/uci.js';
+	import { makeFen } from 'chessops/fen';
+	import AnalysisTab from './AnalysisTab.svelte';
 	import Board from './Board.svelte';
+	import EvalBar from './EvalBar.svelte';
 	import MoveTree from './MoveTree.svelte';
 
 	/*
 	 * Laid out like a chess site's game view: the board as tall as the window allows, a bar above
 	 * and below it, and a panel the full height beside it with tabs for the moves and the notes, the
-	 * page's actions, and buttons to step through the moves.
+	 * page's actions, and buttons to step through the moves. Given engines, an Analysis tab runs one
+	 * on the position and an eval bar sits beside the board.
 	 */
-
-	type Tab = 'moves' | 'notes';
 
 	interface Props {
 		tree: Tree;
@@ -43,6 +48,8 @@
 		notes: Snippet;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
+		/** The engines you added, for the Analysis tab; without them there's no such tab. */
+		engines?: EngineRef[];
 	}
 
 	let {
@@ -62,11 +69,14 @@
 		caption,
 		corner,
 		notes,
-		actions
+		actions,
+		engines
 	}: Props = $props();
 
 	const GUTTER = 16;
 	const GAP = 24;
+	/** The eval bar and the space between it and the board. */
+	const EVAL = 28;
 	/** The bars above and below the board, and the room left below the page. */
 	const BAR = 48;
 	const BELOW = 8;
@@ -98,18 +108,19 @@
 	});
 
 	const stacked = $derived(vw > 0 && vw < STACKED);
+	const evalWidth = $derived(engines?.length && !stacked ? EVAL : 0);
 	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
 		if (stacked) return crisp(Math.min(room, vw - left - GUTTER));
 		const tall = vh - top - 2 * BAR - BELOW;
-		const wide = room - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
+		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
 	const panel = $derived(
-		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - GAP - board))
+		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - evalWidth - GAP - board))
 	);
-	const width = $derived(board + GAP + panel);
+	const width = $derived(evalWidth + board + GAP + panel);
 	// Centered in the window, like the board on a chess site, but never left of the page's gutter.
 	const shift = $derived(Math.max(GUTTER - left, (vw - width) / 2 - left));
 	const size = $derived(
@@ -158,15 +169,71 @@
 		e.preventDefault();
 	}
 
-	const tabs: { id: Tab; label: string }[] = [
+	const tabs = $derived<{ id: Tab; label: string }[]>([
 		{ id: 'moves', label: 'Moves' },
-		{ id: 'notes', label: 'Notes' }
-	];
+		{ id: 'notes', label: 'Notes' },
+		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
+	]);
+
+	// The engine: on or off and which one, remembered in this browser.
+	let engineOn = $state(false);
+	let engineId = $state<string>();
+	$effect(() => {
+		try {
+			engineOn = localStorage.getItem('analysis') === 'on';
+			engineId = localStorage.getItem('engine') ?? undefined;
+		} catch {
+			// Storage can be blocked; analysis then starts off.
+		}
+	});
+	function remember(key: string, value: string) {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// Not remembered, which is fine.
+		}
+	}
+	const engine = $derived(engines?.find((e) => e.id === engineId) ?? engines?.[0]);
+
+	let analysis = $state<Analysis>();
+	$effect(() => {
+		if (!engineOn || !engine) return;
+		const a = new Analysis(engineUrl(engine));
+		analysis = a;
+		return () => {
+			a.dispose();
+			analysis = undefined;
+		};
+	});
+	const outcome = $derived(position.pos.isEnd() ? position.pos.outcome() : undefined);
+	$effect(() => {
+		if (analysis?.status === 'ready' && !outcome) {
+			analysis.analyse(makeFen(position.pos.toSetup()), position.pos.turn);
+		}
+	});
+	const best = $derived(analysis?.lines[0]?.score);
+	const evaluation = $derived.by(() => {
+		if (!analysis) return undefined;
+		if (outcome) {
+			const win = outcome.winner === 'white' ? 100 : outcome.winner === 'black' ? 0 : 50;
+			return { win, label: outcome.winner === 'white' ? '1–0' : outcome.winner ? '0–1' : '½–½' };
+		}
+		return best && { win: winPercent(best), label: formatScore(best) };
+	});
 </script>
 
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
 
-<div class="study" bind:this={study} style={size}>
+<div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
+	{#if evalWidth > 0}
+		<div class="eval">
+			{#if analysis}<EvalBar
+					win={evaluation?.win}
+					label={evaluation?.label}
+					orientation={color}
+				/>{/if}
+		</div>
+	{/if}
 	<div class="bar above">{@render topBar?.()}</div>
 	<div class="board">
 		<Board
@@ -203,6 +270,24 @@
 				<div class="notation" bind:this={list}>
 					<MoveTree {tree} current={path} {color} {onselect} {visible} comments={false} {empty} />
 				</div>
+			{:else if tab === 'analysis' && engines}
+				<AnalysisTab
+					{engines}
+					{engine}
+					{analysis}
+					on={engineOn}
+					pos={position.pos}
+					ply={path.length}
+					{outcome}
+					ontoggle={() => {
+						engineOn = !engineOn;
+						remember('analysis', engineOn ? 'on' : 'off');
+					}}
+					onengine={(id: string) => {
+						engineId = id;
+						remember('engine', id);
+					}}
+				/>
 			{:else}
 				<div class="notes">{@render notes()}</div>
 			{/if}
@@ -231,9 +316,31 @@
 		--board-size: clamp(18rem, 100svh - 14rem, 32rem);
 		--panel: minmax(18rem, 26rem);
 		display: grid;
-		grid-template-columns: var(--board-size) var(--panel);
+		grid-template-columns: var(--board-size) 24px var(--panel);
 		grid-template-rows: 48px var(--board-size) 48px;
-		column-gap: 24px;
+		grid-template-areas:
+			'above . panel'
+			'board . panel'
+			'below . panel';
+	}
+	.with-eval {
+		grid-template-columns: 20px 8px var(--board-size) 24px var(--panel);
+		grid-template-areas:
+			'. . above . panel'
+			'eval . board . panel'
+			'. . below . panel';
+	}
+	.eval {
+		grid-area: eval;
+	}
+	.above {
+		grid-area: above;
+	}
+	.board {
+		grid-area: board;
+	}
+	.below {
+		grid-area: below;
 	}
 	.bar {
 		display: flex;
@@ -263,8 +370,7 @@
 		color: var(--ink);
 	}
 	.panel {
-		grid-column: 2;
-		grid-row: 1 / -1;
+		grid-area: panel;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
@@ -347,15 +453,14 @@
 		.study {
 			--board-size: min(100%, 32rem);
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto auto auto;
+			grid-template-rows: auto auto auto auto;
+			grid-template-areas: 'above' 'board' 'below' 'panel';
 		}
 		.bar {
 			min-height: 48px;
 			flex-wrap: wrap;
 		}
 		.panel {
-			grid-column: 1;
-			grid-row: auto;
 			margin-top: var(--space-4);
 		}
 		.body {

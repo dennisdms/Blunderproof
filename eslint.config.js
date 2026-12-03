@@ -37,6 +37,12 @@ export default defineConfig(
 		}
 	},
 	{
+		// Test fixtures stand in for files users upload, so they aren't part of the TypeScript project.
+		files: ['tests/fixtures/**'],
+		extends: [ts.configs.disableTypeChecked],
+		languageOptions: { parserOptions: { projectService: false } }
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}

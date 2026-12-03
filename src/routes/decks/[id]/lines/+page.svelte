@@ -3,6 +3,7 @@
 	import Line from '#lib/components/Line.svelte';
 	import San from '#lib/components/San.svelte';
 	import Study from '#lib/components/Study.svelte';
+	import type { Tab } from '#lib/study.js';
 	import { branchBefore, lineStarts, planLines, yourTurn } from '#lib/lines.js';
 	import { Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, positionKey, sansAt, type MoveNode, type Path } from '#lib/tree.js';
@@ -43,7 +44,7 @@
 	let played = $state<string>();
 	/** Whether you asked to see the book move after a miss. */
 	let revealed = $state(false);
-	let tab = $state<'moves' | 'notes'>('moves');
+	let tab = $state<Tab>('moves');
 	/** The position on the board while looking back; null follows play. */
 	let view = $state<Path | null>(null);
 	let misses = $state<Miss[]>([]);

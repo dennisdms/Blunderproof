@@ -1,0 +1,49 @@
+import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
+import { describe, expect, it } from 'vitest';
+import { formatScore, parseInfo, pvSans, winPercent } from './uci';
+
+describe('uci', () => {
+	it('reads a line, with the score from White’s side', () => {
+		const info =
+			'info depth 18 seldepth 25 multipv 2 score cp 35 nodes 1000 nps 500 time 2 pv e2e4 e7e5 g1f3';
+		expect(parseInfo(info, 'white')).toEqual({
+			rank: 2,
+			depth: 18,
+			score: { cp: 35 },
+			pv: ['e2e4', 'e7e5', 'g1f3']
+		});
+		expect(parseInfo(info, 'black')?.score).toEqual({ cp: -35 });
+		expect(parseInfo('info depth 5 score mate 3 pv h5f7', 'black')).toMatchObject({
+			rank: 1,
+			score: { mate: -3 }
+		});
+	});
+
+	it('skips other output and unfinished scores', () => {
+		expect(parseInfo('info string NNUE enabled', 'white')).toBeUndefined();
+		expect(parseInfo('info depth 10 currmove e2e4 currmovenumber 1', 'white')).toBeUndefined();
+		expect(parseInfo('info depth 10 score cp 20 lowerbound pv e2e4', 'white')).toBeUndefined();
+		expect(parseInfo('bestmove e2e4', 'white')).toBeUndefined();
+	});
+
+	it('turns scores into winning chances and text', () => {
+		expect(winPercent({ cp: 0 })).toBe(50);
+		expect(winPercent({ cp: 300 })).toBeGreaterThan(75);
+		expect(winPercent({ cp: -300 })).toBeLessThan(25);
+		expect(winPercent({ mate: 2 })).toBe(100);
+		expect(winPercent({ mate: -2 })).toBe(0);
+		expect(formatScore({ cp: 35 })).toBe('+0.35');
+		expect(formatScore({ cp: -120 })).toBe('−1.20');
+		expect(formatScore({ cp: 0 })).toBe('0.00');
+		expect(formatScore({ mate: -3 })).toBe('−M3');
+	});
+
+	it('writes the line in SAN, up to the first illegal move', () => {
+		const pos = Chess.fromSetup(
+			parseFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1').unwrap()
+		).unwrap();
+		expect(pvSans(pos, ['e2e4', 'e7e5', 'g1f3'])).toEqual(['e4', 'e5', 'Nf3']);
+		expect(pvSans(pos, ['e2e4', 'e2e4'])).toEqual(['e4']);
+	});
+});

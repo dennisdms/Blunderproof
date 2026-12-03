@@ -15,7 +15,8 @@ RUN pnpm install --prod --frozen-lockfile
 FROM node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production \
-	DATABASE_URL=/data/blunderproof.db
+	DATABASE_URL=/data/blunderproof.db \
+	BODY_SIZE_LIMIT=256M
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/build build
 COPY package.json ./

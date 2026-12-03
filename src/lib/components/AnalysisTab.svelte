@@ -1,0 +1,209 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Analysis } from '#lib/analysis.svelte.js';
+	import type { EngineRef } from '#lib/study.js';
+	import { formatScore, pvSans } from '#lib/uci.js';
+	import type { Position } from 'chessops/chess';
+	import type { Outcome } from 'chessops/types';
+	import San from './San.svelte';
+
+	interface Props {
+		engines: EngineRef[];
+		/** The engine that runs when analysis is on. */
+		engine?: EngineRef;
+		analysis?: Analysis;
+		on: boolean;
+		pos: Position;
+		/** Moves played to reach `pos`, to number the lines. */
+		ply: number;
+		outcome?: Outcome;
+		ontoggle: () => void;
+		onengine: (id: string) => void;
+	}
+
+	let { engines, engine, analysis, on, pos, ply, outcome, ontoggle, onengine }: Props = $props();
+
+	const lines = $derived(
+		(analysis?.lines ?? []).filter(Boolean).map((l) => ({ ...l, sans: pvSans(pos, l.pv) }))
+	);
+</script>
+
+<div class="analysis">
+	<div class="head">
+		<button
+			class="switch"
+			role="switch"
+			aria-checked={on}
+			disabled={engines.length === 0}
+			onclick={ontoggle}
+		>
+			<span class="track"><span class="knob"></span></span>
+			Analysis
+		</button>
+		{#if on && analysis?.status === 'ready' && analysis.depth > 0}
+			<span class="depth">depth {analysis.depth}</span>
+		{/if}
+	</div>
+
+	{#if engines.length > 1}
+		<label class="pick">
+			Engine
+			<select value={engine?.id} onchange={(e) => onengine(e.currentTarget.value)}>
+				{#each engines as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+			</select>
+		</label>
+	{:else if engine}
+		<p class="muted small">{analysis?.name ?? engine.name}</p>
+	{/if}
+
+	{#if engines.length === 0}
+		<p class="muted">
+			No engines yet. <a href={resolve('/engines')}>Add an engine</a> to see its evaluation and best lines
+			here.
+		</p>
+	{:else if !on}
+		<p class="muted">Turn on analysis to see the engine’s best lines in this position.</p>
+	{:else if analysis?.status === 'error'}
+		<p class="error" role="alert">{analysis.error}</p>
+	{:else if outcome}
+		<p>{outcome.winner ? 'Checkmate.' : 'Draw.'} There’s nothing to analyse.</p>
+	{:else if analysis?.status !== 'ready' || lines.length === 0}
+		<p class="muted">Thinking…</p>
+	{:else}
+		<ol class="lines" aria-label="Engine lines">
+			{#each lines as l (l.rank)}
+				<li>
+					<span
+						class="score"
+						class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
+					>
+						{formatScore(l.score)}
+					</span>
+					<span class="pv">
+						{#each l.sans as san, i (i)}
+							{@const p = ply + i}
+							{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
+							{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
+							<San {san} />
+						{/each}
+					</span>
+				</li>
+			{/each}
+		</ol>
+	{/if}
+</div>
+
+<style>
+	.analysis {
+		display: grid;
+		gap: var(--space-3);
+		align-content: start;
+		padding: var(--space-3) var(--space-4) var(--space-4);
+	}
+	.analysis p {
+		margin: 0;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+	.switch {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+		border: none;
+		background: none;
+		padding: 0;
+		font-size: var(--text-l);
+		color: var(--ink);
+	}
+	.track {
+		position: relative;
+		width: 2.75rem;
+		height: 1.5rem;
+		border-radius: 999px;
+		background: var(--rule);
+		transition: background 0.15s;
+	}
+	.knob {
+		position: absolute;
+		top: 0.1875rem;
+		left: 0.1875rem;
+		width: 1.125rem;
+		height: 1.125rem;
+		border-radius: 50%;
+		background: var(--paper-raised);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+		transition: transform 0.15s;
+	}
+	.switch[aria-checked='true'] .track {
+		background: var(--binding);
+	}
+	.switch[aria-checked='true'] .knob {
+		transform: translateX(1.25rem);
+	}
+	.depth {
+		color: var(--pencil);
+		font-size: var(--text-s);
+		font-variant-numeric: tabular-nums;
+	}
+	.small {
+		font-size: var(--text-s);
+	}
+	.pick {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--pencil);
+		font-size: var(--text-s);
+	}
+	.lines {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--rule);
+	}
+	.lines li {
+		display: flex;
+		gap: var(--space-3);
+		align-items: baseline;
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
+	}
+	.score {
+		flex: none;
+		min-width: 3.75rem;
+		padding: 0.05rem 0.35rem;
+		border-radius: var(--radius);
+		text-align: center;
+		font-weight: 650;
+		font-size: var(--text-s);
+		font-variant-numeric: tabular-nums;
+		background: #f6f1e8;
+		color: #3b332c;
+		border: 1px solid var(--rule);
+	}
+	.score.black {
+		background: #3b332c;
+		color: #f6f1e8;
+	}
+	.pv {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-size: var(--text-s);
+	}
+	.num {
+		color: var(--pencil);
+		margin-left: 0.2em;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.track,
+		.knob {
+			transition: none;
+		}
+	}
+</style>

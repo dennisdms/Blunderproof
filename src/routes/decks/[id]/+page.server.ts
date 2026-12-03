@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { deckStats } from '#lib/server/cards.js';
 import { deleteDeck, getDeck, renameDeck, saveTree, setNewPerDay } from '#lib/server/decks.js';
+import { listEngines } from '#lib/server/engines.js';
 import { formText, pgnFromForm } from '#lib/server/form.js';
 import { merge, treeFromPgn } from '#lib/tree.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -9,7 +10,8 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ params }) => {
 	const deck = getDeck(db(), params.id);
 	if (!deck) error(404, 'Deck not found');
-	return { deck, stats: deckStats(db(), deck) };
+	const engines = listEngines(db()).map(({ id, name, entry }) => ({ id, name, entry }));
+	return { deck, stats: deckStats(db(), deck), engines };
 };
 
 export const actions: Actions = {

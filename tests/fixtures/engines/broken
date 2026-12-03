@@ -1,3 +1,0 @@
-#!/bin/sh
-# A program that isn't a chess engine, for tests.
-exit 3

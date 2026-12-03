@@ -1,20 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { click } from '../board.helpers';
 
-// The test server's engines are in tests/fixtures/engines: a fake one and one that won't start.
+const FAKE = 'tests/fixtures/fake-engine';
+const BROKEN = 'tests/fixtures/broken-engine';
 
-test('the Engines page lists the server’s engines', async ({ page }) => {
+test('upload an engine, analyse a deck with it, then delete it', async ({ page }) => {
 	await page.goto('/decks');
 	await page.getByRole('link', { name: 'Engines' }).click();
 	await expect(page.getByRole('heading', { name: 'Engines', level: 1 })).toBeVisible();
-	await expect(page.getByRole('listitem').filter({ hasText: 'Fake Engine 1' })).toBeVisible();
-	await expect(page.getByRole('listitem').filter({ hasText: 'broken' })).toContainText(
-		'exit code 3'
-	);
-	await expect(page.getByText(/tests\/fixtures\/engines$/)).toBeVisible();
-});
+	await expect(page.getByText(/This server runs .+, so choose the/)).toBeVisible();
 
-test('analyse a deck with an engine on the server', async ({ page }) => {
+	// Something that isn't an engine is turned away with the reason.
+	await page.getByLabel('Engine file').setInputFiles(BROKEN);
+	await page.getByRole('button', { name: 'Add engine' }).click();
+	await expect(page.getByRole('alert')).toContainText('exit code 3');
+
+	await page.getByLabel('Engine file').setInputFiles(FAKE);
+	await page.getByRole('button', { name: 'Add engine' }).click();
+	await expect(page.getByRole('status')).toHaveText('Added Fake Engine 1.');
+	// Repeated runs upload the same engine, so this one is the row marked as just added.
+	const row = page.getByRole('listitem').filter({ hasText: 'Just added.' });
+	await expect(row).toContainText('Fake Engine 1');
+
 	await page.goto('/decks');
 	await page.getByLabel('Deck name').fill(`Analysed ${test.info().repeatEachIndex}`);
 	await page.getByRole('button', { name: 'Create deck' }).click();
@@ -45,4 +52,15 @@ test('analyse a deck with an engine on the server', async ({ page }) => {
 		'true'
 	);
 	await expect(lines).toContainText('+0.35');
+});
+
+test('delete an engine', async ({ page }) => {
+	await page.goto('/engines');
+	await page.getByLabel('Engine file').setInputFiles(FAKE);
+	await page.getByRole('button', { name: 'Add engine' }).click();
+	const row = page.getByRole('listitem').filter({ hasText: 'Just added.' });
+	await expect(row).toBeVisible();
+	await row.getByRole('button', { name: 'Delete', exact: true }).click();
+	await row.getByRole('button', { name: 'Delete Fake Engine 1' }).click();
+	await expect(page.getByRole('listitem').filter({ hasText: 'Just added.' })).toHaveCount(0);
 });

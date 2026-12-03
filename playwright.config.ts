@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export default defineConfig({
 	webServer: {
@@ -6,7 +9,8 @@ export default defineConfig({
 		port: 4173,
 		env: {
 			DATABASE_URL: ':memory:',
-			ENGINES_DIR: 'tests/fixtures/engines',
+			// Each run starts without engines; tests upload the ones in tests/fixtures.
+			ENGINES_DIR: mkdtempSync(join(tmpdir(), 'blunderproof-engines-')),
 			PORT: '4173',
 			ORIGIN: 'http://localhost:4173'
 		}

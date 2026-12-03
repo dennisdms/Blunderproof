@@ -7,8 +7,7 @@ export const variables = defineEnvVars({
 		schema: (value) => value || 'data/blunderproof.db'
 	},
 	ENGINES_DIR: {
-		description:
-			'Folder of chess engines: each executable in it, or symlink to one, is a UCI engine. Defaults to data/engines.',
+		description: 'Where engines uploaded on the Engines page are kept. Defaults to data/engines.',
 		schema: (value) => value || 'data/engines'
 	},
 	ENGINE_THREADS: {

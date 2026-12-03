@@ -1,143 +1,155 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	let uploading = $state(false);
+	/** Presets this page is installing, while their downloads run. */
+	const pending = new SvelteSet<string>();
 	let confirming = $state<string>();
 
-	// Which build to pick on Stockfish's download page for this server.
-	const build = $derived.by(() => {
-		const { system, cpu } = data.server;
-		if (system === 'macos') return cpu === 'arm64' ? 'macOS Apple Silicon' : 'macOS x86-64';
-		if (cpu === 'arm64') return 'Linux ARM (armv8)';
-		return 'Linux x86-64 (AVX2, or a plain x86-64 one for a computer from before 2014)';
-	});
+	const families = $derived(
+		[...new Set(data.presets.map((p) => p.family))].map((family) => ({
+			family,
+			presets: data.presets.filter((p) => p.family === family)
+		}))
+	);
+
+	const ABOUT: Record<string, string> = {
+		Stockfish:
+			'The strongest engine. It shows who’s better, and the best lines, in the eval bar and Analysis tab.',
+		Maia: 'Plays like people at a rating. Instead of an evaluation, it shows the moves players at that level are likely to make here: the replies worth preparing for.'
+	};
+
+	const size = (bytes: number) =>
+		bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
 </script>
 
 <h1>Engines</h1>
 
 <p class="intro">
-	Engines analyse positions while you build a deck, with an eval bar and their best lines. They run
-	on the server, so they can use its full strength.
+	Install engines to analyse positions while you build a deck. They download to the server, which
+	runs {data.system}, and run there. Each analysis uses {data.settings.threads}
+	thread{data.settings.threads === 1 ? '' : 's'}.
 </p>
 
-{#if data.engines.length > 0}
-	<ul class="engines">
-		{#each data.engines as e (e.id)}
-			<li class:added={form?.added?.id === e.id}>
-				<div class="name">{'name' in e ? e.name : e.id}</div>
-				{#if 'error' in e}<p class="error">This engine doesn’t start any more. {e.error}</p>{/if}
-				{#if form?.added?.id === e.id}<p class="muted">Just added.</p>{/if}
-				<form method="POST" action="?/delete" class="delete" use:enhance>
-					<input type="hidden" name="id" value={e.id} />
-					{#if confirming === e.id}
-						<button class="danger">Delete {'name' in e ? e.name : e.id}</button>
-						<button type="button" onclick={() => (confirming = undefined)}>Keep it</button>
-					{:else}
-						<button type="button" class="danger" onclick={() => (confirming = e.id)}>Delete</button>
-					{/if}
-				</form>
-			</li>
-		{/each}
-	</ul>
-{:else}
-	<p class="empty">No engines yet.</p>
-{/if}
-
-<section aria-labelledby="add-engine">
-	<h2 id="add-engine">Add an engine</h2>
-	<ol class="steps">
-		<li>
-			Download Stockfish from <a href="https://stockfishchess.org/download/" rel="noreferrer">
-				stockfishchess.org
-			</a>. This server runs {data.server.label}, so choose the <strong>{build}</strong> build.
-		</li>
-		<li>Upload the file you downloaded here, as it is. There’s no need to unpack it.</li>
-	</ol>
-	<form
-		method="POST"
-		action="?/add"
-		enctype="multipart/form-data"
-		use:enhance={() => {
-			uploading = true;
-			return async ({ update }) => {
-				await update();
-				uploading = false;
-			};
-		}}
-	>
-		<input type="file" name="file" required aria-label="Engine file" disabled={uploading} />
-		<div>
-			<button class="primary" disabled={uploading}>
-				{uploading ? 'Uploading and checking…' : 'Add engine'}
-			</button>
-		</div>
-	</form>
-	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-	{#if form?.added}<p role="status">Added {form.added.name}.</p>{/if}
-	<p class="muted hint">
-		Any UCI chess engine built for {data.server.label} works. Each analysis uses {data.settings
-			.threads} thread{data.settings.threads === 1 ? '' : 's'} and {data.settings.hash} MB of hash, searching
-		to depth {data.settings.depth}.
-	</p>
-</section>
+{#each families as { family, presets } (family)}
+	<section aria-labelledby="family-{family}">
+		<h2 id="family-{family}">{family}</h2>
+		{#if ABOUT[family]}<p class="family-about">{ABOUT[family]}</p>{/if}
+		<ul class="presets">
+			{#each presets as p (p.id)}
+				{@const busy = pending.has(p.id) || p.installing}
+				<li aria-label={p.name}>
+					<div class="text">
+						<div class="name">{p.name}</div>
+						<div class="about">{p.about}</div>
+						{#if p.broken}<p class="error">It no longer runs: {p.broken}</p>{/if}
+						{#if form?.id === p.id && form.error}<p class="error" role="alert">{form.error}</p>{/if}
+						{#if form?.id === p.id && form.installed}<p role="status">Installed.</p>{/if}
+					</div>
+					<div class="act">
+						{#if p.installed}
+							<form method="POST" action="?/delete" class="delete" use:enhance>
+								<input type="hidden" name="id" value={p.id} />
+								<span class="done">Installed</span>
+								{#if confirming === p.id}
+									<button class="danger">Delete {p.name}</button>
+									<button type="button" onclick={() => (confirming = undefined)}>Keep it</button>
+								{:else}
+									<button type="button" class="danger" onclick={() => (confirming = p.id)}>
+										Delete
+									</button>
+								{/if}
+							</form>
+						{:else if p.unavailable}
+							<span class="muted unavailable">{p.unavailable}</span>
+						{:else}
+							<form
+								method="POST"
+								action="?/install"
+								use:enhance={() => {
+									pending.add(p.id);
+									return async ({ update }) => {
+										await update();
+										pending.delete(p.id);
+									};
+								}}
+							>
+								<input type="hidden" name="id" value={p.id} />
+								<button class="primary" disabled={busy}>
+									{busy ? `Downloading ${size(p.size)}…` : `Install`}
+								</button>
+								{#if !busy}<span class="size muted">{size(p.size)}</span>{/if}
+							</form>
+						{/if}
+					</div>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/each}
 
 <style>
-	.intro,
-	.empty {
+	.intro {
 		color: var(--pencil);
 		max-width: var(--measure);
 	}
-	.empty {
-		font-style: italic;
+	section {
+		max-width: 52rem;
 	}
-	.engines {
+	.family-about {
+		color: var(--pencil);
+		max-width: var(--measure);
+		margin: 0 0 var(--space-3);
+	}
+	.presets {
 		list-style: none;
 		padding: 0;
-		margin: var(--space-6) 0 0;
-		max-width: 52rem;
+		margin: 0;
 		border-top: 1px solid var(--rule);
 	}
-	.engines li {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--space-1) var(--space-6);
+	.presets li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-6);
 		align-items: center;
-		padding: var(--space-4) 0;
+		justify-content: space-between;
+		padding: var(--space-3) 0;
 		border-bottom: 1px solid var(--rule);
 	}
-	.engines li > :not(form) {
-		grid-column: 1;
+	.text {
+		flex: 1 1 20rem;
+		min-width: 0;
 	}
-	.engines p {
-		margin: 0;
+	.text p {
+		margin: var(--space-1) 0 0;
 	}
 	.name {
 		font-size: var(--text-l);
 		font-weight: 600;
 	}
-	.delete {
-		grid-column: 2;
-		grid-row: 1 / span 3;
+	.about {
+		color: var(--pencil);
+		font-size: var(--text-s);
+	}
+	.act form {
 		display: flex;
 		gap: var(--space-2);
+		align-items: center;
 	}
-	section {
-		max-width: var(--measure);
+	.done {
+		color: var(--pencil);
+		margin-right: var(--space-2);
 	}
-	.steps {
-		padding-left: var(--space-6);
-		display: grid;
-		gap: var(--space-2);
-	}
-	form:not(.delete) {
-		display: grid;
-		gap: var(--space-3);
-		margin-bottom: var(--space-3);
-	}
-	.hint {
+	.size {
 		font-size: var(--text-s);
+		font-variant-numeric: tabular-nums;
+	}
+	.unavailable {
+		font-size: var(--text-s);
+		max-width: 22rem;
+		display: block;
 	}
 </style>

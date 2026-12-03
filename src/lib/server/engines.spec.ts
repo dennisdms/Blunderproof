@@ -1,132 +1,125 @@
-import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeCatalog } from '../../../tests/fixtures/catalog';
+import { CATALOG, loadCatalog, serverPlatform, type Preset } from './catalog';
 import {
-	buildOf,
+	availability,
 	deleteEngine,
-	describeBuild,
-	runsOn,
 	findEngines,
-	installEngine,
+	installPreset,
 	probeEngine,
 	Session,
 	type SessionEvent
 } from './engines';
 
-const FAKE = 'tests/fixtures/fake-engine';
-const BROKEN = 'tests/fixtures/broken-engine';
+const catalog = loadCatalog(makeCatalog());
+const preset = (id: string) => catalog.presets.find((p) => p.id === id)!;
+const platform = 'linux-x64';
 const options = { threads: 1, hash: 16, depth: 10, lines: 3 };
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
 const tempDir = () => mkdtempSync(join(tmpdir(), 'blunderproof-test-'));
 
-/** A .tar.gz like a download page's, with the engine among other files. */
-function archive(...files: string[]): Buffer {
-	const folder = tempDir();
-	execFileSync('mkdir', ['-p', join(folder, 'stockfish/src')]);
-	execFileSync('sh', ['-c', `echo 'Read me' > ${join(folder, 'stockfish/README.md')}`]);
-	for (const f of files) copyFileSync(f, join(folder, 'stockfish/src', f.split('/').pop()!));
-	const out = join(folder, 'engine.tar.gz');
-	execFileSync('tar', ['-czf', out, '-C', folder, 'stockfish']);
-	return readFileSync(out);
+async function events(engine: ReturnType<typeof findEngines>[number], count: number) {
+	const seen: SessionEvent[] = [];
+	let closed = false;
+	const session = new Session(
+		engine,
+		options,
+		(e) => seen.push(e),
+		() => (closed = true)
+	);
+	session.analyse(START);
+	await expect.poll(() => seen.length).toBeGreaterThanOrEqual(count);
+	session.close();
+	await expect.poll(() => closed).toBe(true);
+	return seen;
 }
 
-/** The start of a Linux program for the processor `machine`. */
-const elf = (machine: number) => {
-	const header = Buffer.alloc(20);
-	header.write('7f454c46020101', 'hex');
-	header.writeUInt16LE(machine, 18);
-	return header;
-};
+describe('catalog', () => {
+	it('names the server’s system', () => {
+		expect(serverPlatform('darwin', 'arm64')).toBe('macos-arm64');
+		expect(serverPlatform('linux', 'x64')).toBe('linux-x64');
+		expect(serverPlatform('win32', 'x64')).toBeUndefined();
+	});
+
+	it('pins every download and says which builds exist', () => {
+		const downloads = CATALOG.presets.flatMap((p: Preset) => [
+			...Object.values(p.builds ?? {}),
+			...(p.network ? [p.network] : [])
+		]);
+		for (const d of downloads) expect(d.sha256).toMatch(/^[0-9a-f]{64}$/);
+		const sf16 = CATALOG.presets.find((p) => p.id === 'stockfish-16')!;
+		expect(availability(sf16, CATALOG, 'linux-x64')).toEqual({ ok: true });
+		expect(availability(sf16, CATALOG, 'linux-arm64')).toMatchObject({ ok: false });
+		const maia = CATALOG.presets.find((p) => p.id === 'maia-1500')!;
+		expect(availability(maia, CATALOG, 'macos-arm64')).toEqual({ ok: true });
+	});
+});
 
 describe('engines', () => {
-	it('tells what a program is built for, and whether it runs here', () => {
-		const linuxX64 = buildOf(elf(0x3e))!;
-		const linuxArm = buildOf(elf(0xb7))!;
-		const macArm = buildOf(Buffer.from('cffaedfe0c000001', 'hex'))!;
-		expect(linuxX64).toEqual({ system: 'linux', cpu: 'x64' });
-		expect(linuxArm).toEqual({ system: 'linux', cpu: 'arm64' });
-		expect(macArm).toEqual({ system: 'macos', cpu: 'arm64' });
-		expect(buildOf(Buffer.from('#!/bin/sh\n'))).toEqual({ system: 'any' });
-		expect(buildOf(Buffer.from('just text'))).toBeUndefined();
-
-		expect(runsOn(linuxX64, { system: 'linux', cpu: 'x64' })).toBe(true);
-		expect(runsOn(linuxArm, { system: 'linux', cpu: 'x64' })).toBe(false);
-		expect(runsOn(macArm, { system: 'linux', cpu: 'arm64' })).toBe(false);
-		expect(runsOn(linuxX64, { system: 'macos', cpu: 'arm64' })).toBe(false);
-		expect(describeBuild(linuxArm)).toBe('Linux on ARM');
-		expect(describeBuild(macArm)).toBe('macOS on Apple Silicon');
-	});
-
-	it('installs an uploaded program under the name it reports, and deletes it', async () => {
+	it('installs a search engine from its archive, analyses with it, and deletes it', async () => {
 		const dir = tempDir();
-		expect(await installEngine(dir, readFileSync(FAKE))).toEqual({
-			engine: { id: 'fake-engine-1', name: 'Fake Engine 1' }
+		const installed = await installPreset(dir, preset('fake-stockfish'), catalog, platform);
+		expect(installed).toMatchObject({ engine: { id: 'fake-stockfish', name: 'Fake Stockfish' } });
+		const [engine] = findEngines(dir);
+		expect(engine).toMatchObject({ id: 'fake-stockfish', kind: 'search', program: 'engine' });
+		expect(await probeEngine(engine)).toEqual({ name: 'Fake Stockfish' });
+		expect(await installPreset(dir, preset('fake-stockfish'), catalog, platform)).toEqual({
+			error: 'Fake Stockfish is already installed.'
 		});
-		expect(await installEngine(dir, readFileSync(FAKE))).toEqual({
-			engine: { id: 'fake-engine-1-2', name: 'Fake Engine 1' }
-		});
-		const engines = findEngines(dir);
-		expect(engines.map((e) => e.id)).toEqual(['fake-engine-1', 'fake-engine-1-2']);
-		expect(await probeEngine(engines[0])).toEqual({ name: 'Fake Engine 1' });
 
-		await deleteEngine(dir, 'fake-engine-1');
-		await deleteEngine(dir, '../../etc/passwd');
-		expect(findEngines(dir).map((e) => e.id)).toEqual(['fake-engine-1-2']);
-	});
-
-	it('finds the engine in an archive, past programs that aren’t engines', async () => {
-		const dir = tempDir();
-		expect(await installEngine(dir, archive(BROKEN, FAKE))).toEqual({
-			engine: { id: 'fake-engine-1', name: 'Fake Engine 1' }
-		});
-	});
-
-	it('turns away uploads that aren’t engines, with the reason', async () => {
-		const dir = tempDir();
-		expect(await installEngine(dir, Buffer.from('just some text'))).toEqual({
-			error: expect.stringContaining('not a program') as string
-		});
-		expect(await installEngine(dir, readFileSync(BROKEN))).toEqual({
-			error: expect.stringContaining('exit code 3') as string
-		});
-		// A program for whatever this server isn't.
-		const foreign =
-			process.platform === 'darwin' ? elf(0x3e) : Buffer.from('cffaedfe0c000001', 'hex');
-		expect(await installEngine(dir, Buffer.concat([foreign, Buffer.alloc(200)]))).toEqual({
-			error: expect.stringContaining('but this server runs') as string
-		});
-		expect(await installEngine(dir, archive(BROKEN))).toEqual({
-			error: expect.stringContaining('exit code 3') as string
-		});
-		expect(findEngines(dir)).toEqual([]);
-	});
-
-	it('analyses positions and reports the lines for each', async () => {
-		const dir = tempDir();
-		await installEngine(dir, readFileSync(FAKE));
-		const [fake] = findEngines(dir);
-		const events: SessionEvent[] = [];
-		let closed = false;
-		const session = new Session(
-			fake,
-			options,
-			(e) => events.push(e),
-			() => (closed = true)
-		);
-		session.analyse(START);
-		await expect.poll(() => events.length).toBe(2);
-		expect(events).toEqual([
-			{ type: 'ready', name: 'Fake Engine 1' },
+		expect(await events(engine, 2)).toEqual([
+			{ type: 'ready', name: 'Fake Stockfish' },
 			{
 				type: 'info',
 				fen: START,
 				line: 'info depth 12 multipv 1 score cp 35 nodes 1 pv e2e4 e7e5 g1f3'
 			}
 		]);
-		session.close();
-		await expect.poll(() => closed).toBe(true);
+
+		await deleteEngine(dir, 'fake-stockfish');
+		await deleteEngine(dir, '..');
+		expect(findEngines(dir)).toEqual([]);
+	});
+
+	it('installs Maia with Lc0, and reports how likely each move is', async () => {
+		const dir = tempDir();
+		await installPreset(dir, preset('fake-maia'), catalog, platform);
+		const [maia] = findEngines(dir);
+		expect(maia).toMatchObject({ kind: 'human', args: ['--weights=network.pb.gz'] });
+		const seen = await events(maia, 5);
+		const lines = seen.flatMap((e) => (e.type === 'info' ? [e.line] : []));
+		expect(lines.every((l) => l.startsWith('info string '))).toBe(true);
+		expect(lines.some((l) => l.includes('e2e4') && l.includes('(P: 41.20%)'))).toBe(true);
+	});
+
+	it('refuses tampered downloads and engines that don’t run, keeping nothing', async () => {
+		const dir = tempDir();
+		expect(await installPreset(dir, preset('tampered-0'), catalog, platform)).toEqual({
+			error: expect.stringContaining('doesn’t match the expected file') as string
+		});
+		expect(await installPreset(dir, preset('broken-0'), catalog, platform)).toEqual({
+			error: expect.stringContaining('exit code 3') as string
+		});
+		expect(await installPreset(dir, preset('fake-stockfish'), catalog, undefined)).toEqual({
+			error: expect.stringContaining('no build') as string
+		});
+		expect(findEngines(dir)).toEqual([]);
+	});
+
+	it('keeps programs uploaded before engines had folders, and deletes only them', async () => {
+		const dir = tempDir();
+		await installPreset(dir, preset('fake-stockfish'), catalog, platform);
+		copyFileSync('tests/fixtures/fake-engine', join(dir, 'stockfish-19'));
+		const engines = findEngines(dir);
+		expect(engines.map((e) => [e.id, e.kind])).toEqual([
+			['fake-stockfish', 'search'],
+			['stockfish-19', 'search']
+		]);
+		expect(await probeEngine(engines[1])).toEqual({ name: 'stockfish-19' });
+		await deleteEngine(dir, 'stockfish-19');
+		expect(findEngines(dir).map((e) => e.id)).toEqual(['fake-stockfish']);
 	});
 });

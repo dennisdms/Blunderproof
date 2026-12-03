@@ -16,8 +16,7 @@ FROM node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production \
 	DATABASE_URL=/data/blunderproof.db \
-	ENGINES_DIR=/data/engines \
-	BODY_SIZE_LIMIT=512M
+	ENGINES_DIR=/data/engines
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/build build
 COPY package.json ./

@@ -79,3 +79,9 @@ export function pvSans(pos: Position, pv: string[]): string[] {
 	}
 	return sans;
 }
+
+/** A move and how likely it is, from Lc0's `VerboseMoveStats` output; undefined for other output. */
+export function parseMoveStat(text: string): { uci: string; percent: number } | undefined {
+	const m = /^info string ([a-h][1-8][a-h][1-8][nbrq]?)\s.*\(P:\s*([\d.]+)%\)/.exec(text.trim());
+	return m ? { uci: m[1], percent: Number(m[2]) } : undefined;
+}

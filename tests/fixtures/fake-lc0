@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// A stand-in for Lc0 running a Maia network, for tests: with VerboseMoveStats on, one node
+// reports how likely each move is, in Lc0's format.
+import { existsSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+const weights = process.argv.find((a) => a.startsWith('--weights='))?.slice('--weights='.length);
+if (!weights || !existsSync(weights)) {
+	process.stderr.write('no weights\n');
+	process.exit(1);
+}
+
+let fen = '';
+const say = (line) => process.stdout.write(`${line}\n`);
+const stat = (move, p) =>
+	`info string ${move}  (322 ) N:       0 (+ 0) (P: ${p}%) (WL:  -.-----) (D: -.---) (M:  -.-) (Q: -0.01000) (U: 0.26449) (S:  0.25449) (V:  -.----)`;
+
+createInterface({ input: process.stdin }).on('line', (command) => {
+	if (command === 'uci') {
+		say('id name Lc0 v0.32.0');
+		say('uciok');
+	} else if (command === 'isready') say('readyok');
+	else if (command.startsWith('position fen ')) fen = command.slice('position fen '.length);
+	else if (command.startsWith('go')) {
+		const start = fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w');
+		say('info depth 1 seldepth 1 time 5 nodes 1 score cp 12 nps 200 tbhits 0 pv e2e4');
+		if (start) {
+			say(stat('g1f3', '10.05'));
+			say(stat('d2d4', '33.10'));
+			say(stat('e2e4', '41.20'));
+		}
+		say('info string node  ( 20) N:       1 (+ 0) (P: 100.00%) (V:  0.0123)');
+		say('bestmove e2e4');
+	} else if (command === 'quit') process.exit(0);
+});

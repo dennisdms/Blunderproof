@@ -1,5 +1,6 @@
 import type { Color } from 'chessops/types';
-import { parseInfo, type EngineLine } from './uci';
+import type { EngineRef } from './study';
+import { parseInfo, parseMoveStat, type EngineLine } from './uci';
 
 /*
  * An engine on the server analysing the position on the board. Its output streams in as
@@ -18,14 +19,16 @@ export class Analysis {
 	name = $state<string>();
 	/** The engine's best lines in the position last asked about, best first. */
 	lines = $state<EngineLine[]>([]);
+	/** For human-like engines: the moves people are likely to play there, most likely first. */
+	likely = $state<{ uci: string; percent: number }[]>([]);
 	depth = $derived(Math.max(0, ...this.lines.filter(Boolean).map((l) => l.depth)));
 
 	#source: EventSource;
 	#session: string | undefined;
 	#position: Position | undefined;
 
-	constructor(engineId: string) {
-		this.#source = new EventSource(`/analysis?engine=${encodeURIComponent(engineId)}`);
+	constructor(private engine: EngineRef) {
+		this.#source = new EventSource(`/analysis?engine=${encodeURIComponent(engine.id)}`);
 		this.#source.addEventListener('ready', (e) => {
 			const { session, name } = JSON.parse((e as MessageEvent<string>).data) as {
 				session: string;
@@ -43,6 +46,15 @@ export class Analysis {
 			};
 			// Lines for a position the board has moved on from are dropped.
 			if (!this.#position || fen !== this.#position.fen) return;
+			if (this.engine.kind === 'human') {
+				const stat = parseMoveStat(line);
+				if (stat) {
+					this.likely = [...this.likely.filter((m) => m.uci !== stat.uci), stat].sort(
+						(a, b) => b.percent - a.percent
+					);
+				}
+				return;
+			}
 			const parsed = parseInfo(line, this.#position.turn);
 			if (parsed) this.lines[parsed.rank - 1] = parsed;
 		});
@@ -60,6 +72,7 @@ export class Analysis {
 		if (this.#position?.fen === fen) return;
 		this.#position = { fen, turn };
 		this.lines = [];
+		this.likely = [];
 		this.#post();
 	}
 

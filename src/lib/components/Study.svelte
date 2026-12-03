@@ -198,7 +198,7 @@
 	let analysis = $state<Analysis>();
 	$effect(() => {
 		if (!engineOn || !engine) return;
-		const a = new Analysis(engine.id);
+		const a = new Analysis(engine);
 		analysis = a;
 		return () => {
 			a.dispose();
@@ -213,7 +213,7 @@
 	});
 	const best = $derived(analysis?.lines[0]?.score);
 	const evaluation = $derived.by(() => {
-		if (!analysis) return undefined;
+		if (!analysis || engine?.kind !== 'search') return undefined;
 		if (outcome) {
 			const win = outcome.winner === 'white' ? 100 : outcome.winner === 'black' ? 0 : 50;
 			return { win, label: outcome.winner === 'white' ? '1–0' : outcome.winner ? '0–1' : '½–½' };
@@ -227,7 +227,7 @@
 <div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
 	{#if evalWidth > 0}
 		<div class="eval">
-			{#if analysis}<EvalBar
+			{#if analysis && engine?.kind === 'search'}<EvalBar
 					win={evaluation?.win}
 					label={evaluation?.label}
 					orientation={color}

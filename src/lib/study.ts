@@ -5,6 +5,8 @@ export type Tab = 'moves' | 'notes' | 'analysis';
 export interface EngineRef {
 	id: string;
 	name: string;
+	/** `search` engines evaluate; `human` ones (Maia) predict the moves people play. */
+	kind: 'search' | 'human';
 }
 
 /** How many of the engine's best lines are shown. */

@@ -1,36 +1,62 @@
 import { fail } from '@sveltejs/kit';
-import { ENGINE_DEPTH, ENGINE_HASH, ENGINE_THREADS, ENGINES_DIR } from '$app/env/private';
 import {
+	ENGINE_CATALOG,
+	ENGINE_DEPTH,
+	ENGINE_HASH,
+	ENGINE_THREADS,
+	ENGINES_DIR
+} from '$app/env/private';
+import { describePlatform, loadCatalog, serverPlatform } from '#lib/server/catalog.js';
+import {
+	availability,
 	deleteEngine,
-	describeBuild,
+	downloadSize,
 	findEngines,
-	installEngine,
-	probeEngine,
-	serverBuild
+	installPreset,
+	isInstalling,
+	probeEngine
 } from '#lib/server/engines.js';
 import { formText } from '#lib/server/form.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
-	const build = serverBuild();
+	const catalog = loadCatalog(ENGINE_CATALOG);
+	const platform = serverPlatform();
+	const installed = new Map(
+		await Promise.all(
+			findEngines(ENGINES_DIR).map(async (e) => [e.id, await probeEngine(e)] as const)
+		)
+	);
 	return {
-		engines: await Promise.all(
-			findEngines(ENGINES_DIR).map(async (e) => ({ id: e.id, ...(await probeEngine(e)) }))
-		),
-		server: { ...build, label: describeBuild(build) },
+		presets: catalog.presets.map((p) => {
+			const available = availability(p, catalog, platform);
+			const probe = installed.get(p.id);
+			return {
+				id: p.id,
+				name: p.name,
+				family: p.family,
+				about: p.about,
+				size: downloadSize(p, catalog, platform),
+				unavailable: available.ok ? undefined : available.reason,
+				installed: Boolean(probe),
+				broken: probe && 'error' in probe ? probe.error : undefined,
+				installing: isInstalling(p.id)
+			};
+		}),
+		system: describePlatform(platform),
 		settings: { threads: ENGINE_THREADS, hash: ENGINE_HASH, depth: ENGINE_DEPTH }
 	};
 };
 
 export const actions: Actions = {
-	add: async ({ request }) => {
-		const file = (await request.formData()).get('file');
-		if (!(file instanceof File) || file.size === 0) {
-			return fail(400, { error: 'Choose the engine you downloaded.' });
-		}
-		const added = await installEngine(ENGINES_DIR, Buffer.from(await file.arrayBuffer()));
-		if ('error' in added) return fail(400, { error: added.error });
-		return { added: added.engine };
+	install: async ({ request }) => {
+		const id = formText(await request.formData(), 'id');
+		const catalog = loadCatalog(ENGINE_CATALOG);
+		const preset = catalog.presets.find((p) => p.id === id);
+		if (!preset) return fail(404, { id, error: 'There’s no such engine to install.' });
+		const result = await installPreset(ENGINES_DIR, preset, catalog, serverPlatform());
+		if ('error' in result) return fail(400, { id, error: result.error });
+		return { id, installed: preset.name };
 	},
 	delete: async ({ request }) => {
 		await deleteEngine(ENGINES_DIR, formText(await request.formData(), 'id'));

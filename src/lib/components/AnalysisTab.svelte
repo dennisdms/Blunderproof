@@ -26,6 +26,14 @@
 	const lines = $derived(
 		(analysis?.lines ?? []).filter(Boolean).map((l) => ({ ...l, sans: pvSans(pos, l.pv) }))
 	);
+	const human = $derived(engine?.kind === 'human');
+	// The likeliest moves people play, as SAN; tiny chances are left out.
+	const likely = $derived(
+		(analysis?.likely ?? [])
+			.filter((m) => m.percent >= 1)
+			.slice(0, 8)
+			.flatMap((m) => pvSans(pos, [m.uci]).map((san) => ({ ...m, san })))
+	);
 </script>
 
 <div class="analysis">
@@ -40,7 +48,7 @@
 			<span class="track"><span class="knob"></span></span>
 			Analysis
 		</button>
-		{#if on && analysis?.status === 'ready' && analysis.depth > 0}
+		{#if on && !human && analysis?.status === 'ready' && analysis.depth > 0}
 			<span class="depth">depth {analysis.depth}</span>
 		{/if}
 	</div>
@@ -62,11 +70,30 @@
 			and best lines here.
 		</p>
 	{:else if !on}
-		<p class="muted">Turn on analysis to see the engine’s best lines in this position.</p>
+		<p class="muted">
+			{human
+				? 'Turn on analysis to see the moves players at this level are likely to make here.'
+				: 'Turn on analysis to see the engine’s best lines in this position.'}
+		</p>
 	{:else if analysis?.status === 'error'}
 		<p class="error" role="alert">{analysis.error}</p>
 	{:else if outcome}
 		<p>{outcome.winner ? 'Checkmate.' : 'Draw.'} There’s nothing to analyse.</p>
+	{:else if human}
+		{#if analysis?.status !== 'ready' || likely.length === 0}
+			<p class="muted">Thinking…</p>
+		{:else}
+			<ol class="likely" aria-label="Likely moves">
+				{#each likely as m (m.uci)}
+					<li>
+						<span class="move"><San san={m.san} /></span>
+						<span class="bar"><span style:width="{m.percent}%"></span></span>
+						<span class="percent">{Math.round(m.percent)}%</span>
+					</li>
+				{/each}
+			</ol>
+			<p class="muted small">How often players at this level choose each move, as Maia predicts.</p>
+		{/if}
 	{:else if analysis?.status !== 'ready' || lines.length === 0}
 		<p class="muted">Thinking…</p>
 	{:else}
@@ -199,6 +226,39 @@
 	.num {
 		color: var(--pencil);
 		margin-left: 0.2em;
+	}
+	.likely {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: var(--space-2);
+	}
+	.likely li {
+		display: grid;
+		grid-template-columns: 4.5rem 1fr 3rem;
+		gap: var(--space-3);
+		align-items: center;
+	}
+	.move {
+		font-weight: 650;
+	}
+	.bar {
+		height: 0.5rem;
+		border-radius: 999px;
+		background: var(--rule);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--binding);
+	}
+	.percent {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		color: var(--pencil);
+		font-size: var(--text-s);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.track,

@@ -6,8 +6,13 @@ export const variables = defineEnvVars({
 		description: 'Path to the SQLite database file. Defaults to data/blunderproof.db.',
 		schema: (value) => value || 'data/blunderproof.db'
 	},
+	ENGINE_CATALOG: {
+		description: 'A JSON file of engines to offer instead of the built-in list. Used by tests.',
+		schema: (value) => value || undefined
+	},
 	ENGINES_DIR: {
-		description: 'Where engines uploaded on the Engines page are kept. Defaults to data/engines.',
+		description:
+			'Where engines installed from the Engines page are kept. Defaults to data/engines.',
 		schema: (value) => value || 'data/engines'
 	},
 	ENGINE_THREADS: {

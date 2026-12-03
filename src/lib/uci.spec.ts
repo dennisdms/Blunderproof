@@ -1,7 +1,7 @@
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { describe, expect, it } from 'vitest';
-import { formatScore, parseInfo, pvSans, winPercent } from './uci';
+import { formatScore, parseInfo, parseMoveStat, pvSans, winPercent } from './uci';
 
 describe('uci', () => {
 	it('reads a line, with the score from White’s side', () => {
@@ -45,5 +45,19 @@ describe('uci', () => {
 		).unwrap();
 		expect(pvSans(pos, ['e2e4', 'e7e5', 'g1f3'])).toEqual(['e4', 'e5', 'Nf3']);
 		expect(pvSans(pos, ['e2e4', 'e2e4'])).toEqual(['e4']);
+	});
+
+	it('reads how likely Lc0 thinks each move is', () => {
+		expect(
+			parseMoveStat(
+				'info string e2e4  (322 ) N:       0 (+ 0) (P: 41.20%) (WL:  -.-----) (D: -.---) (Q: -0.01000)'
+			)
+		).toEqual({ uci: 'e2e4', percent: 41.2 });
+		expect(parseMoveStat('info string e7e8q (1)  N: 0 (P:  0.05%)')).toEqual({
+			uci: 'e7e8q',
+			percent: 0.05
+		});
+		expect(parseMoveStat('info string node  ( 20) N: 1 (+ 0) (P: 100.00%)')).toBeUndefined();
+		expect(parseMoveStat('info depth 1 score cp 12 pv e2e4')).toBeUndefined();
 	});
 });

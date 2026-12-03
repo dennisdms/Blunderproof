@@ -1,44 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { openDb } from './db/open';
-import { addEngine, checkEngineFiles, deleteEngine, getEngineFile, listEngines } from './engines';
+import { findEngines, probeEngine, Session, type SessionEvent } from './engines';
 
-const file = (name: string, text = 'x') => ({ name, data: Buffer.from(text) });
+const dir = 'tests/fixtures/engines';
+const options = { threads: 1, hash: 16, depth: 10, lines: 3 };
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('engines', () => {
-	it('starts from the one .js file', () => {
-		expect(checkEngineFiles(['sf.js', 'sf.wasm'])).toEqual({ entry: 'sf.js' });
-		expect(checkEngineFiles(['sf.wasm'])).toHaveProperty('error');
-		expect(checkEngineFiles(['a.js', 'b.js'])).toHaveProperty('error');
-		expect(checkEngineFiles([])).toHaveProperty('error');
+	it('finds the executables in the folder', () => {
+		expect(findEngines(dir).map((e) => e.id)).toEqual(['broken', 'fake']);
+		expect(findEngines('no/such/folder')).toEqual([]);
 	});
 
-	it('rejects file names that could leave the engine’s folder', () => {
-		expect(checkEngineFiles(['../sf.js'])).toHaveProperty('error');
-		expect(checkEngineFiles(['.sf.js'])).toHaveProperty('error');
+	it('learns each engine’s name, or why it doesn’t start', async () => {
+		const [broken, fake] = findEngines(dir);
+		expect(await probeEngine(fake)).toEqual({ name: 'Fake Engine 1' });
+		expect(await probeEngine(broken)).toEqual({
+			error: expect.stringContaining('exit code 3') as string
+		});
 	});
 
-	it('stores, serves and deletes an engine’s files', () => {
-		const db = openDb(':memory:');
-		const added = addEngine(db, 'Stockfish', [file('sf.js', 'worker'), file('sf.wasm', 'wasm!')]);
-		if (!('engine' in added)) throw new Error(added.error);
-		const id = added.engine.id;
-
-		expect(listEngines(db)).toEqual([
+	it('analyses positions and reports the lines for each', async () => {
+		const fake = findEngines(dir).find((e) => e.id === 'fake')!;
+		const events: SessionEvent[] = [];
+		let closed = false;
+		const session = new Session(
+			fake,
+			options,
+			(e) => events.push(e),
+			() => (closed = true)
+		);
+		session.analyse(START);
+		await expect.poll(() => events.length).toBe(2);
+		expect(events).toEqual([
+			{ type: 'ready', name: 'Fake Engine 1' },
 			{
-				id,
-				name: 'Stockfish',
-				entry: 'sf.js',
-				files: [
-					{ name: 'sf.js', size: 6 },
-					{ name: 'sf.wasm', size: 5 }
-				]
+				type: 'info',
+				fen: START,
+				line: 'info depth 12 multipv 1 score cp 35 nodes 1 pv e2e4 e7e5 g1f3'
 			}
 		]);
-		expect(getEngineFile(db, id, 'sf.wasm')?.data.toString()).toBe('wasm!');
-		expect(getEngineFile(db, id, 'other.js')).toBeUndefined();
-
-		deleteEngine(db, id);
-		expect(listEngines(db)).toEqual([]);
-		expect(getEngineFile(db, id, 'sf.js')).toBeUndefined();
+		session.close();
+		await expect.poll(() => closed).toBe(true);
 	});
 });

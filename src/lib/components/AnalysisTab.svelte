@@ -58,8 +58,8 @@
 
 	{#if engines.length === 0}
 		<p class="muted">
-			No engines yet. <a href={resolve('/engines')}>Add an engine</a> to see its evaluation and best lines
-			here.
+			The server has no engines yet. <a href={resolve('/engines')}>Add an engine</a> to see its evaluation
+			and best lines here.
 		</p>
 	{:else if !on}
 		<p class="muted">Turn on analysis to see the engine’s best lines in this position.</p>

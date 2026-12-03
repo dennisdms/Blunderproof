@@ -1,13 +1,4 @@
-import {
-	blob,
-	index,
-	integer,
-	primaryKey,
-	real,
-	sqliteTable,
-	text,
-	unique
-} from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 import type { Rating, State } from '../../srs';
 import type { Tree } from '../../tree';
 
@@ -69,32 +60,4 @@ export const reviewLog = sqliteTable(
 		review: integer('review', { mode: 'timestamp_ms' }).notNull()
 	},
 	(t) => [index('review_log_card').on(t.cardId)]
-);
-
-/** A chess engine you added: a UCI engine that runs in the browser as a Web Worker. */
-export const engine = sqliteTable('engine', {
-	id: text('id')
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	name: text('name').notNull(),
-	/** The file the worker is started from; the others sit beside it. */
-	entry: text('entry').notNull(),
-	createdAt: integer('created_at', { mode: 'timestamp' })
-		.notNull()
-		.$defaultFn(() => new Date())
-});
-
-export type Engine = typeof engine.$inferSelect;
-
-export const engineFile = sqliteTable(
-	'engine_file',
-	{
-		engineId: text('engine_id')
-			.notNull()
-			.references(() => engine.id, { onDelete: 'cascade' }),
-		name: text('name').notNull(),
-		size: integer('size').notNull(),
-		data: blob('data', { mode: 'buffer' }).notNull()
-	},
-	(t) => [primaryKey({ columns: [t.engineId, t.name] })]
 );

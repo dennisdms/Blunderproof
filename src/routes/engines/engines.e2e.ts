@@ -1,26 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
 import { click } from '../board.helpers';
 
-const fakeEngine = fileURLToPath(
-	new URL('../../../tests/fixtures/fake-engine.js', import.meta.url)
-);
+// The test server's engines are in tests/fixtures/engines: a fake one and one that won't start.
 
-test('add an engine, analyse a deck with it, then delete it', async ({ page }) => {
-	// Repeated runs share one database, so each gets its own names.
-	const n = test.info().repeatEachIndex;
+test('the Engines page lists the server’s engines', async ({ page }) => {
 	await page.goto('/decks');
 	await page.getByRole('link', { name: 'Engines' }).click();
-	await expect(page.getByRole('heading', { name: 'Engines' })).toBeVisible();
-	await page.getByLabel('Name', { exact: true }).fill(`Fake ${n}`);
-	await page.getByLabel('Files').setInputFiles(fakeEngine);
-	await page.getByRole('button', { name: 'Add engine' }).click();
-	await expect(page.getByText(`Added Fake ${n}.`)).toBeVisible();
-	const row = page.getByRole('listitem').filter({ hasText: `Fake ${n}` });
-	await expect(row.getByText('Ready: Fake Engine 1')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Engines', level: 1 })).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: 'Fake Engine 1' })).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: 'broken' })).toContainText(
+		'exit code 3'
+	);
+	await expect(page.getByText(/tests\/fixtures\/engines$/)).toBeVisible();
+});
 
+test('analyse a deck with an engine on the server', async ({ page }) => {
 	await page.goto('/decks');
-	await page.getByLabel('Deck name').fill(`Analysed ${n}`);
+	await page.getByLabel('Deck name').fill(`Analysed ${test.info().repeatEachIndex}`);
 	await page.getByRole('button', { name: 'Create deck' }).click();
 	await expect(page.locator('cg-board')).toBeVisible();
 
@@ -48,9 +44,5 @@ test('add an engine, analyse a deck with it, then delete it', async ({ page }) =
 		'aria-checked',
 		'true'
 	);
-
-	await page.goto('/engines');
-	await row.getByRole('button', { name: 'Delete', exact: true }).click();
-	await row.getByRole('button', { name: `Delete Fake ${n}` }).click();
-	await expect(row).toHaveCount(0);
+	await expect(lines).toContainText('+0.35');
 });

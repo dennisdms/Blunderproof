@@ -3,7 +3,7 @@
 	import type { Snippet } from 'svelte';
 	import { Analysis } from '#lib/analysis.svelte.js';
 	import type { Shape } from '#lib/shapes.js';
-	import { engineUrl, type EngineRef, type Tab } from '#lib/study.js';
+	import type { EngineRef, Tab } from '#lib/study.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { formatScore, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
@@ -198,7 +198,7 @@
 	let analysis = $state<Analysis>();
 	$effect(() => {
 		if (!engineOn || !engine) return;
-		const a = new Analysis(engineUrl(engine));
+		const a = new Analysis(engine.id);
 		analysis = a;
 		return () => {
 			a.dispose();

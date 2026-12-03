@@ -2,15 +2,21 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { deckStats } from '#lib/server/cards.js';
 import { deleteDeck, getDeck, renameDeck, saveTree, setNewPerDay } from '#lib/server/decks.js';
-import { listEngines } from '#lib/server/engines.js';
+import { ENGINES_DIR } from '$app/env/private';
+import { findEngines, probeEngine } from '#lib/server/engines.js';
 import { formText, pgnFromForm } from '#lib/server/form.js';
 import { merge, treeFromPgn } from '#lib/tree.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = async ({ params }) => {
 	const deck = getDeck(db(), params.id);
 	if (!deck) error(404, 'Deck not found');
-	const engines = listEngines(db()).map(({ id, name, entry }) => ({ id, name, entry }));
+	// Engines that start, by the name they give.
+	const engines = (
+		await Promise.all(
+			findEngines(ENGINES_DIR).map(async (e) => ({ id: e.id, ...(await probeEngine(e)) }))
+		)
+	).flatMap((e) => ('name' in e ? [{ id: e.id, name: e.name }] : []));
 	return { deck, stats: deckStats(db(), deck), engines };
 };
 

@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// A stand-in UCI engine for tests: it answers like Stockfish, with one fixed line per position.
+import { createInterface } from 'node:readline';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
+let fen = '';
+const say = (line) => process.stdout.write(`${line}\n`);
+
+createInterface({ input: process.stdin }).on('line', (command) => {
+	if (command === 'uci') {
+		say('id name Fake Engine 1');
+		say('uciok');
+	} else if (command === 'isready') say('readyok');
+	else if (command.startsWith('position fen ')) fen = command.slice('position fen '.length);
+	else if (command.startsWith('go')) {
+		const start = fen.startsWith(START);
+		const pv = start ? 'e2e4 e7e5 g1f3' : '0000';
+		say(`info depth 12 multipv 1 score cp ${start ? 35 : -120} nodes 1 pv ${pv}`);
+		say(`bestmove ${pv.split(' ')[0]}`);
+	} else if (command === 'quit') process.exit(0);
+});

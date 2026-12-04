@@ -437,6 +437,9 @@
 		padding: var(--space-4);
 		border-top: 1px solid var(--rule);
 	}
+	.actions:empty {
+		display: none;
+	}
 	.actions :global(p) {
 		margin: 0;
 	}

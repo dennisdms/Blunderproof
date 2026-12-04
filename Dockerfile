@@ -12,7 +12,20 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --prod --frozen-lockfile
 
+# Lc0 runs the Maia engine. It has no Linux download, so it's built here, on the CPU (Eigen).
+FROM node:24-slim AS lc0
+ARG LC0_VERSION=v0.32.0
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends ca-certificates git g++ meson ninja-build pkg-config zlib1g-dev libeigen3-dev \
+	&& rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch "$LC0_VERSION" https://github.com/LeelaChessZero/lc0.git /lc0
+WORKDIR /lc0
+RUN meson setup build --buildtype=release -Dgtest=false -Dnative_arch=false \
+	&& ninja -C build lc0 \
+	&& strip build/lc0
+
 FROM node:24-slim
+COPY --from=lc0 /lc0/build/lc0 /usr/local/bin/lc0
 WORKDIR /app
 ENV NODE_ENV=production \
 	DATABASE_URL=/data/blunderproof.db \

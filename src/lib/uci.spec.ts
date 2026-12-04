@@ -53,6 +53,17 @@ describe('uci', () => {
 				'info string e2e4  (322 ) N:       0 (+ 0) (P: 41.20%) (WL:  -.-----) (D: -.---) (Q: -0.01000)'
 			)
 		).toEqual({ uci: 'e2e4', percent: 41.2 });
+		// As Lc0 v0.32 prints it, running Maia 1500 at the start.
+		expect(
+			parseMoveStat(
+				'info string b1a3  (34  ) N:       0 (+ 0) (P:  0.04%) (WL:  -.-----) (D: -.---) (M:  -.-) (Q:  0.04017) (U: 0.00075) (S:  0.04092) (V:  -.----) '
+			)
+		).toEqual({ uci: 'b1a3', percent: 0.04 });
+		expect(
+			parseMoveStat(
+				'info string node  (  20) N:       1 (+ 0) (P:  0.00%) (WL:  0.03821) (D: 0.038) (M:  0.0) (Q:  0.03821) (V:  0.0402) '
+			)
+		).toBeUndefined();
 		expect(parseMoveStat('info string e7e8q (1)  N: 0 (P:  0.05%)')).toEqual({
 			uci: 'e7e8q',
 			percent: 0.05

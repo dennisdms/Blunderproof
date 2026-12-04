@@ -23,6 +23,11 @@ export const variables = defineEnvVars({
 		description: 'Hash table size for each engine, in MB. Defaults to 256.',
 		schema: (value) => count('ENGINE_HASH', value, 256)
 	},
+	MCP_TOKEN: {
+		description:
+			'When set, the MCP endpoint at /mcp requires `Authorization: Bearer <token>`. Unset leaves it open.',
+		schema: (value) => value || undefined
+	},
 	ENGINE_DEPTH: {
 		description: 'How deep engines search each position. Defaults to 24.',
 		schema: (value) => count('ENGINE_DEPTH', value, 24)

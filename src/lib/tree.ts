@@ -1,6 +1,11 @@
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import {
+	ChildNode,
+	defaultGame,
+	emptyHeaders,
+	makeComment,
+	makePgn,
 	parseComment,
 	parsePgn,
 	startingPosition,
@@ -9,7 +14,7 @@ import {
 } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
 import type { Color, Move } from 'chessops/types';
-import { fromComment, isShape, type Shape } from './shapes';
+import { fromComment, isShape, toComment, type Shape } from './shapes';
 
 /** A move in a deck's tree. `children[0]` is the main line; the rest are variations. */
 export interface MoveNode {
@@ -175,6 +180,47 @@ export function validateTree(value: unknown): Tree {
 	const toChildren = (raw: unknown, pos: Chess): MoveNode[] =>
 		Array.isArray(raw) ? raw.map((c) => toNode(c, pos)) : [];
 	return { children: toChildren((value as Partial<Tree>)?.children, Chess.default()) };
+}
+
+/** Finds the line given as PGN movetext (e.g. "1. e4 e5 2. Nf3"), throwing if the tree doesn't have it. */
+export function findLine(tree: Tree, movetext: string): Path {
+	const [game] = parsePgn(movetext);
+	const sans = game ? [...game.moves.mainline()].map((m) => m.san) : [];
+	if (sans.length === 0) throw new Error('No moves given');
+	const pos = Chess.default();
+	const path: Path = [];
+	let node: Tree | MoveNode = tree;
+	for (const raw of sans) {
+		const move = parseSan(pos, raw);
+		if (!move) throw new Error(`Illegal move ${raw}`);
+		const san = makeSan(pos, move);
+		const i: number = node.children.findIndex((c) => c.san === san);
+		if (i === -1)
+			throw new Error(
+				`The deck has no ${san} after ${sansAt(tree, path).join(' ') || 'the start'}`
+			);
+		pos.play(move);
+		path.push(i);
+		node = node.children[i];
+	}
+	return path;
+}
+
+/** The tree as one PGN game, with variations, comments and shapes. */
+export function pgnFromTree(tree: Tree): string {
+	const toPgn = (node: MoveNode): ChildNode<PgnNodeData> => {
+		const child = new ChildNode<PgnNodeData>({ san: node.san });
+		if (node.comment || node.shapes) {
+			child.data.comments = [
+				makeComment({ text: node.comment ?? '', shapes: toComment(node.shapes ?? []) })
+			];
+		}
+		child.children = node.children.map(toPgn);
+		return child;
+	};
+	const game = defaultGame<PgnNodeData>(emptyHeaders);
+	game.moves.children = tree.children.map(toPgn);
+	return makePgn(game);
 }
 
 export interface PgnImport {

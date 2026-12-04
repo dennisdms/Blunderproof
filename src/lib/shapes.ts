@@ -1,5 +1,5 @@
 import type { CommentShape } from 'chessops/pgn';
-import { makeSquare } from 'chessops/util';
+import { makeSquare, parseSquare } from 'chessops/util';
 
 /*
  * Arrows and highlighted squares on a move, stored as PGN `%cal`/`%csl` tokens:
@@ -37,3 +37,10 @@ export const fromComment = (shapes: CommentShape[]): Shape[] =>
 	shapes.map((s) =>
 		makeShape({ color: s.color, orig: makeSquare(s.from), dest: makeSquare(s.to) })
 	);
+
+export const toComment = (shapes: Shape[]): CommentShape[] =>
+	shapes.map(parseShape).map(({ color, orig, dest }) => ({
+		color,
+		from: parseSquare(orig)!,
+		to: parseSquare(dest ?? orig)!
+	}));

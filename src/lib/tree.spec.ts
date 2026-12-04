@@ -5,7 +5,9 @@ import {
 	deckPositions,
 	deleteNode,
 	emptyTree,
+	findLine,
 	merge,
+	pgnFromTree,
 	positionAt,
 	promote,
 	sansAt,
@@ -133,6 +135,31 @@ describe('treeFromPgn', () => {
 	it('rejects games from a custom starting position', () => {
 		const { errors } = treeFromPgn('[FEN "8/8/8/8/8/8/4K3/4k3 w - - 0 1"]\n\n1. Kd3 *');
 		expect(errors[0]).toMatch(/standard starting position/);
+	});
+});
+
+describe('pgnFromTree', () => {
+	it('round-trips variations, comments and shapes through PGN', () => {
+		const { tree } = treeFromPgn(
+			'1. e4 { Best by test [%cal Ge2e4] } e5 (1... c5 2. Nf3) 2. Nf3 *'
+		);
+		const pgn = pgnFromTree(tree);
+		expect(pgn).toBe('1. e4 { Best by test [%cal Ge2e4] } e5 ( 1... c5 2. Nf3 ) 2. Nf3 *\n');
+		expect(treeFromPgn(pgn).tree).toEqual(tree);
+	});
+});
+
+describe('findLine', () => {
+	const { tree } = treeFromPgn('1. e4 e5 (1... c5 2. Nf3) 2. Nf3 *');
+
+	it('finds a line given as movetext, with or without move numbers', () => {
+		expect(findLine(tree, '1. e4 c5 2. Nf3')).toEqual([0, 1, 0]);
+		expect(findLine(tree, 'e4 e5')).toEqual([0, 0]);
+	});
+
+	it('says which move the deck is missing', () => {
+		expect(() => findLine(tree, '1. e4 e5 2. Bc4')).toThrow('The deck has no Bc4 after e4 e5');
+		expect(() => findLine(tree, '')).toThrow('No moves given');
 	});
 });
 

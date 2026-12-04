@@ -9,6 +9,8 @@ Pre-alpha. Work is tracked in [issues](https://github.com/dennisdms/Blunderproof
 
 - Dev: `pnpm install && pnpm dev`
 - Docker: `docker compose up`, then open http://localhost:3000 (data lives in the `data` volume)
+- Image: every commit on `main` is published as `ghcr.io/dennisdms/blunderproof`, tagged
+  `latest`, `sha-<sha>` and `main-<commit time>-<sha>`
 
 Settings come from environment variables; see `.env.example`.
 

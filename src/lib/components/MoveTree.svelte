@@ -169,71 +169,76 @@
 
 <style>
 	.moves {
-		font-size: var(--text-m);
-		line-height: 2;
+		font-family: var(--mono);
+		font-size: var(--text-s);
+		line-height: 1.9;
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 3em 6.5em 6.5em;
+		grid-template-columns: 3.25em 7em 7em;
 		align-items: center;
-		padding: 0.1em var(--space-2);
-		font-weight: 650;
+		padding: 0 var(--space-3);
+		font-weight: 600;
 	}
 	.row.even {
-		background: var(--binding-wash);
-		background: color-mix(in srgb, var(--binding-wash) 55%, transparent);
+		background: color-mix(in srgb, var(--bg-deep) 45%, transparent);
 	}
 	.row .num {
 		margin: 0;
+		text-align: right;
+		padding-right: 0.75em;
 	}
 	.row .move {
-		padding: 0 0.4em;
+		padding: 0 0.45em;
 	}
 	.gap {
-		color: var(--pencil);
+		color: var(--fg-faint);
 		font-weight: 400;
-		padding: 0 0.4em;
+		padding: 0 0.45em;
 	}
+	/* Variations hang off the main line like nested blocks in code, with indent guides. */
 	.variations {
-		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-		border-block: 1px solid var(--rule);
-		background: var(--paper);
+		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-6);
+		color: var(--fg-muted);
 	}
 	.variation {
-		font-size: 0.94em;
-		line-height: 1.85;
+		line-height: 1.8;
+		padding-left: var(--space-3);
+		border-left: 1px solid var(--border-strong);
 	}
 	.variation .variation {
-		margin-left: var(--space-4);
+		margin-left: var(--space-2);
 	}
 	.comment.main {
 		margin: 0;
-		padding: var(--space-1) var(--space-3);
+		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-6);
 		line-height: 1.5;
 	}
 	.ply {
 		white-space: nowrap;
 	}
 	.num {
-		color: var(--pencil);
+		color: var(--fg-faint);
 		font-weight: 400;
-		font-variant-numeric: tabular-nums;
 		margin-left: 0.35em;
-		margin-right: 0.15em;
+		margin-right: 0.1em;
 	}
 	.move {
 		font: inherit;
 		border: none;
+		background: none;
 		padding: 0 0.2em;
-		border-radius: var(--radius);
+		border-radius: 3px;
 		color: inherit;
 	}
-	.move:hover {
-		background: var(--binding-wash);
+	.move:hover:not(:disabled) {
+		background: var(--bg-hover);
 	}
-	.move.current {
-		background: var(--binding);
-		color: var(--on-binding);
+	.move.current,
+	.move.current:hover {
+		background: var(--accent-wash);
+		color: var(--accent);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 	}
 	/* A small dot marks moves with a note when notes aren't shown inline. */
 	.move.noted::after {
@@ -243,23 +248,23 @@
 		height: 0.3em;
 		margin-left: 0.15em;
 		border-radius: 50%;
-		background: currentColor;
-		opacity: 0.55;
+		background: var(--yellow);
 		vertical-align: super;
 	}
 	.move.undrilled:not(.current) {
-		color: var(--pencil);
+		color: var(--fg-faint);
 	}
 	.comment {
+		font-family: var(--sans);
 		font-style: italic;
 		font-weight: 400;
-		color: var(--pencil);
+		color: var(--fg-faint);
 		margin: 0 0.3em;
 	}
 	.empty {
-		color: var(--pencil);
-		font-style: italic;
+		font-family: var(--sans);
+		color: var(--fg-muted);
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-4);
 	}
 </style>

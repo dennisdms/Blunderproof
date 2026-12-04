@@ -1,6 +1,7 @@
 <script lang="ts">
-	import '@fontsource-variable/literata/opsz.css';
-	import '@fontsource-variable/literata/opsz-italic.css';
+	import '@fontsource-variable/ibm-plex-sans/wght.css';
+	import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
+	import '@fontsource-variable/jetbrains-mono/wght.css';
 	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { resolve } from '$app/paths';
@@ -16,64 +17,150 @@
 	<title>Blunderproof</title>
 </svelte:head>
 
-<header>
-	<a class="wordmark" href={resolve('/')}>Blunderproof</a>
-	<nav aria-label="Main">
-		<a
-			href={resolve('/decks')}
-			aria-current={page.url.pathname.startsWith('/decks') ? 'page' : undefined}
-		>
-			Decks
+<!-- An editor's shell: an activity bar of icons on the left, the page beside it. -->
+<div class="shell">
+	<header>
+		<a class="logo" href={resolve('/')} title="Blunderproof">
+			<img src={favicon} alt="Blunderproof" width="28" height="28" />
 		</a>
-		<a
-			href={resolve('/engines')}
-			aria-current={page.url.pathname.startsWith('/engines') ? 'page' : undefined}
-		>
-			Engines
-		</a>
-	</nav>
-</header>
+		<nav aria-label="Main">
+			<a
+				href={resolve('/decks')}
+				title="Decks"
+				aria-current={page.url.pathname.startsWith('/decks') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="4" y="7" width="12" height="14" rx="1.5" />
+					<path d="M8 3.5h10.5A1.5 1.5 0 0 1 20 5v13" />
+				</svg>
+				<span class="label">Decks</span>
+			</a>
+			<a
+				href={resolve('/engines')}
+				title="Engines"
+				aria-current={page.url.pathname.startsWith('/engines') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="6" y="6" width="12" height="12" rx="1.5" />
+					<rect x="9.5" y="9.5" width="5" height="5" />
+					<path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" />
+				</svg>
+				<span class="label">Engines</span>
+			</a>
+		</nav>
+	</header>
 
-<main>
-	{@render children()}
-</main>
+	<main>
+		{@render children()}
+	</main>
+</div>
 
 <style>
-	header {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-8);
-		max-width: 72rem;
-		margin: 0 auto;
-		padding: var(--space-4) var(--space-4) var(--space-3);
-		border-bottom: 1px solid var(--rule);
+	.shell {
+		display: grid;
+		grid-template-columns: 3.5rem minmax(0, 1fr);
+		min-height: 100svh;
 	}
-	.wordmark {
-		font-size: var(--text-l);
-		font-weight: 700;
-		font-style: italic;
-		letter-spacing: -0.01em;
-		color: var(--ink);
-		text-decoration: none;
+	header {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-4);
+		padding: var(--space-3) 0;
+		background: var(--bg-deep);
+		border-right: 1px solid var(--border);
+	}
+	.logo {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+	}
+	.logo img {
+		display: block;
+		border-radius: var(--radius);
 	}
 	nav {
 		display: flex;
-		gap: var(--space-6);
+		flex-direction: column;
+		align-self: stretch;
 	}
 	nav a {
-		color: var(--pencil);
+		position: relative;
+		display: grid;
+		justify-items: center;
+		gap: 2px;
+		padding: var(--space-2) 0;
+		color: var(--fg-faint);
 		text-decoration: none;
 	}
-	nav a:hover,
+	nav a:hover {
+		color: var(--fg);
+		text-decoration: none;
+	}
 	nav a[aria-current='page'] {
-		color: var(--ink);
-		text-decoration: underline;
-		text-decoration-color: var(--binding);
-		text-decoration-thickness: 2px;
+		color: var(--fg);
+	}
+	nav a[aria-current='page']::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: var(--space-1);
+		bottom: var(--space-1);
+		width: 2px;
+		background: var(--accent);
+	}
+	nav svg {
+		width: 1.375rem;
+		height: 1.375rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.label {
+		font-family: var(--mono);
+		font-size: 0.5625rem;
+		letter-spacing: 0.02em;
 	}
 	main {
-		max-width: 72rem;
-		margin: 0 auto;
-		padding: var(--space-6) var(--space-4) var(--space-12);
+		min-width: 0;
+		padding: var(--space-6) var(--space-6) var(--space-12);
+	}
+	@media (max-width: 560px) {
+		.shell {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+		}
+		header {
+			position: static;
+			height: auto;
+			flex-direction: row;
+			padding: 0 var(--space-3);
+			border-right: none;
+			border-bottom: 1px solid var(--border);
+		}
+		nav {
+			flex-direction: row;
+			gap: var(--space-2);
+		}
+		nav a {
+			padding: var(--space-2) var(--space-3);
+		}
+		nav a[aria-current='page']::before {
+			top: auto;
+			left: var(--space-1);
+			right: var(--space-1);
+			bottom: 0;
+			width: auto;
+			height: 2px;
+		}
+		main {
+			padding: var(--space-4) var(--space-4) var(--space-12);
+		}
 	}
 </style>

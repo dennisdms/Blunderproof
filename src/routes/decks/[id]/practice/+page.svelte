@@ -239,20 +239,26 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 0 var(--space-6);
+		gap: 0 var(--space-4);
 	}
 	h1 {
 		margin: 0;
-		font-size: var(--text-xl);
+		font-size: var(--text-l);
 	}
 	.meta {
 		margin: 0;
-		color: var(--pencil);
+		font-size: var(--text-s);
+		color: var(--fg-muted);
 		display: flex;
 		gap: var(--space-4);
 	}
 	.count {
-		font-variant-numeric: tabular-nums;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		align-self: center;
+		padding: 0 var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
 	}
 	.text {
 		display: grid;
@@ -262,21 +268,21 @@
 		margin: 0;
 	}
 	.prompt {
-		font-size: var(--text-l);
+		font-size: var(--text-m);
 	}
 	.verdict {
-		font-size: var(--text-l);
+		font-size: var(--text-m);
 		font-weight: 600;
 	}
 	.verdict.wrong {
-		color: var(--red-pencil);
+		color: var(--danger);
 	}
 	.comment {
 		font-style: italic;
 	}
 	.comment :global(.san) {
 		font-style: normal;
-		font-weight: 650;
+		font-weight: 700;
 	}
 	.grades {
 		display: grid;
@@ -286,27 +292,36 @@
 	.grades button {
 		display: grid;
 		justify-items: center;
-		padding: var(--space-2);
+		gap: 1px;
+		padding: var(--space-2) var(--space-1);
 	}
 	.key {
-		font-size: var(--text-s);
-		opacity: 0.7;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		opacity: 0.65;
 	}
 	.interval {
-		font-size: var(--text-s);
-		font-variant-numeric: tabular-nums;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		font-weight: 400;
+		opacity: 0.8;
 	}
 	.hint {
-		font-size: var(--text-s);
+		font-size: var(--text-xs);
 		margin-left: var(--space-2);
 	}
 	.done {
 		max-width: var(--measure);
 		margin-top: var(--space-6);
+		padding: var(--space-4) var(--space-6);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--bg-panel);
 	}
 	.links {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-6);
+		margin-bottom: 0;
 	}
 </style>

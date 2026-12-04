@@ -259,12 +259,12 @@
 	.head {
 		display: flex;
 		align-items: baseline;
-		gap: var(--space-2) var(--space-6);
+		gap: var(--space-2) var(--space-4);
 		width: 100%;
 	}
 	h1 {
 		margin: 0;
-		font-size: var(--text-xl);
+		font-size: var(--text-l);
 	}
 	.rename {
 		display: flex;
@@ -280,11 +280,17 @@
 		display: flex;
 		gap: var(--space-4);
 		align-items: baseline;
-		color: var(--pencil);
+		font-size: var(--text-s);
+		color: var(--fg-muted);
 	}
 	.status {
-		font-size: var(--text-s);
-		align-self: center;
+		margin-left: auto;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
+	.status.error {
+		color: var(--danger);
 	}
 	.tools {
 		display: flex;
@@ -296,8 +302,8 @@
 	}
 	.practice {
 		display: flex;
-		gap: var(--space-4);
-		align-items: baseline;
+		gap: var(--space-3);
+		align-items: center;
 	}
 	.settings {
 		display: flex;
@@ -305,17 +311,22 @@
 		gap: var(--space-3);
 		align-items: center;
 		margin-top: var(--space-2);
+		font-size: var(--text-s);
 	}
 	.settings input {
 		width: 5rem;
 		margin-left: var(--space-2);
+		font-family: var(--mono);
 	}
+	/* The deck's own tools, set apart under the board like an editor's bottom bar. */
 	.more {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-4) var(--space-12);
+		gap: var(--space-4) var(--space-8);
 		align-items: start;
 		margin-top: var(--space-8);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--border);
 	}
 	.annotate {
 		display: flex;
@@ -324,7 +335,8 @@
 		align-items: center;
 	}
 	.selected {
-		font-weight: 650;
+		font-weight: 700;
+		color: var(--accent);
 		margin-right: var(--space-2);
 	}
 	textarea {
@@ -338,7 +350,7 @@
 		max-width: var(--measure);
 	}
 	.hint {
-		font-size: var(--text-s);
+		font-size: var(--text-xs);
 		margin: 0;
 	}
 </style>

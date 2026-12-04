@@ -24,6 +24,8 @@
 <style>
 	.line {
 		margin: 0;
+		font-family: var(--mono);
+		font-size: var(--text-s);
 		line-height: 1.9;
 	}
 	.ply {
@@ -31,13 +33,13 @@
 		margin-right: 0.35em;
 	}
 	.muted {
-		color: var(--pencil);
+		color: var(--fg-faint);
 	}
 	.strong {
-		font-weight: 650;
+		font-weight: 700;
+		color: var(--accent);
 	}
 	.num {
-		font-variant-numeric: tabular-nums;
 		margin-right: 0.15em;
 	}
 </style>

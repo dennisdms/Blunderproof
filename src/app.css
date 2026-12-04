@@ -1,31 +1,42 @@
 /*
- * Blunderproof visual style (#16): a quiet opening book.
- * Warm ivory paper, sepia ink, leather brown for actions, red pencil for errors.
- * Literata for all text; the move text is the one typographic showpiece.
+ * Blunderproof visual style: a quiet editor in Gruvbox.
+ * Dark by default (Gruvbox dark, medium contrast), Gruvbox light when the system asks for it.
+ * Flat panels and hairline borders, one orange accent, red for errors.
+ * IBM Plex Sans for prose, JetBrains Mono for moves, numbers and labels.
  */
 
 :root {
-	--paper: #f2ece1;
-	--paper-raised: #f9f5ee;
-	--ink: #2b241e;
-	--pencil: #6e6357;
-	--rule: #ddd2c1;
-	--binding: #7a4524;
-	--binding-wash: #ecdcc8;
-	--on-binding: #f9f5ee;
-	--red-pencil: #a23b2d;
-	--square-light: #eccf9f;
-	--square-dark: #a16a40;
+	--bg-deep: #1d2021;
+	--bg: #282828;
+	--bg-panel: #32302f;
+	--bg-raised: #3c3836;
+	--bg-hover: #504945;
+	--border: #3c3836;
+	--border-strong: #504945;
+	--fg: #ebdbb2;
+	--fg-muted: #a89984;
+	--fg-faint: #7c6f64;
+	--accent: #fe8019;
+	--accent-wash: rgb(254 128 25 / 0.14);
+	--on-accent: #1d2021;
+	--danger: #fb4934;
+	--yellow: #fabd2f;
 
-	--serif: 'Literata Variable', Literata, Georgia, serif;
-	--figurine: 'Noto Sans Symbols 2', var(--serif);
+	/* The board: tan and rust, warm against the dark panels. */
+	--square-light: #c9a27a;
+	--square-dark: #8a5a3c;
+	--eval-white: #ebdbb2;
+	--eval-black: #1d2021;
 
-	/* Type scale, ratio 1.25 from a 17px body */
+	--sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+	--mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace;
+	--figurine: 'Noto Sans Symbols 2', var(--mono);
+
+	--text-xs: 0.6875rem;
 	--text-s: 0.8125rem;
-	--text-m: 1.0625rem;
-	--text-l: 1.3125rem;
-	--text-xl: 1.625rem;
-	--text-2xl: 2.0625rem;
+	--text-m: 0.9375rem;
+	--text-l: 1.125rem;
+	--text-xl: 1.375rem;
 
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
@@ -35,25 +46,30 @@
 	--space-8: 2rem;
 	--space-12: 3rem;
 
-	--radius: 3px;
-	--measure: 62ch;
+	--radius: 4px;
+	--measure: 66ch;
 
-	color-scheme: light dark;
+	color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
 	:root {
-		--paper: #1f1b17;
-		--paper-raised: #28231e;
-		--ink: #ece3d4;
-		--pencil: #a89b89;
-		--rule: #3d352d;
-		--binding: #d9a06a;
-		--binding-wash: #3a2c20;
-		--on-binding: #1f1b17;
-		--red-pencil: #e8907f;
-		--square-light: #eccf9f;
-		--square-dark: #a16a40;
+		--bg-deep: #f2e5bc;
+		--bg: #fbf1c7;
+		--bg-panel: #f9f5d7;
+		--bg-raised: #ebdbb2;
+		--bg-hover: #d5c4a1;
+		--border: #e0d2ad;
+		--border-strong: #d5c4a1;
+		--fg: #3c3836;
+		--fg-muted: #7c6f64;
+		--fg-faint: #a89984;
+		--accent: #af3a03;
+		--accent-wash: rgb(175 58 3 / 0.1);
+		--on-accent: #fbf1c7;
+		--danger: #9d0006;
+		--yellow: #b57614;
+		color-scheme: light;
 	}
 }
 
@@ -64,37 +80,44 @@
 }
 
 html {
-	font-size: 106.25%; /* 17px */
+	font-size: 100%;
 	-webkit-text-size-adjust: 100%;
 }
 
 body {
 	margin: 0;
-	background: var(--paper);
-	color: var(--ink);
-	font-family: var(--serif);
-	font-size: 1rem;
-	line-height: 1.6;
-	font-optical-sizing: auto;
-	font-variant-numeric: lining-nums;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: var(--sans);
+	font-size: var(--text-m);
+	line-height: 1.55;
+	-webkit-font-smoothing: antialiased;
+	font-variant-numeric: tabular-nums;
 }
 
 h1,
 h2,
 h3 {
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1.25;
 	text-wrap: balance;
 }
 
 h1 {
-	font-size: var(--text-2xl);
-	margin: 0 0 var(--space-6);
+	font-size: var(--text-xl);
+	margin: 0 0 var(--space-4);
+	letter-spacing: -0.01em;
 }
 
+/* Section headings read like an editor's sidebar labels. */
 h2 {
-	font-size: var(--text-l);
-	margin: var(--space-12) 0 var(--space-4);
+	font-family: var(--mono);
+	font-size: var(--text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--fg-muted);
+	margin: var(--space-8) 0 var(--space-3);
 }
 
 p {
@@ -102,18 +125,22 @@ p {
 }
 
 a {
-	color: var(--binding);
-	text-decoration-thickness: 1px;
-	text-underline-offset: 0.18em;
+	color: var(--accent);
+	text-decoration: none;
 }
 
 a:hover {
-	text-decoration-thickness: 2px;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
 }
 
 :focus-visible {
-	outline: 2px solid var(--binding);
-	outline-offset: 2px;
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+::selection {
+	background: var(--accent-wash);
 }
 
 /* Controls */
@@ -127,23 +154,46 @@ button {
 }
 
 input:not([type='radio']):not([type='checkbox']):not([type='file']),
-textarea {
-	background: var(--paper-raised);
-	border: 1px solid var(--rule);
+textarea,
+select {
+	background: var(--bg-deep);
+	border: 1px solid var(--border-strong);
 	border-radius: var(--radius);
-	padding: var(--space-2) var(--space-3);
-	line-height: 1.4;
+	padding: var(--space-1) var(--space-2);
+	line-height: 1.5;
+}
+
+select {
+	padding-right: var(--space-1);
+	cursor: pointer;
 }
 
 input:focus-visible,
-textarea:focus-visible {
-	outline-offset: 0;
-	border-color: var(--binding);
+textarea:focus-visible,
+select:focus-visible {
+	outline: none;
+	border-color: var(--accent);
 }
 
 input[type='radio'],
 input[type='checkbox'] {
-	accent-color: var(--binding);
+	accent-color: var(--accent);
+}
+
+input[type='file'] {
+	font-size: var(--text-s);
+	color: var(--fg-muted);
+}
+
+input[type='file']::file-selector-button {
+	font: inherit;
+	color: var(--fg);
+	background: var(--bg-raised);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius);
+	padding: var(--space-1) var(--space-3);
+	margin-right: var(--space-3);
+	cursor: pointer;
 }
 
 textarea {
@@ -152,89 +202,117 @@ textarea {
 }
 
 textarea[name='pgn'] {
-	font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+	font-family: var(--mono);
 	font-size: var(--text-s);
 }
 
 ::placeholder {
-	color: var(--pencil);
-	opacity: 0.8;
+	color: var(--fg-faint);
+	opacity: 1;
 }
 
 button,
 a.button {
 	display: inline-block;
 	text-decoration: none;
-	background: transparent;
-	border: 1px solid var(--rule);
+	background: var(--bg-raised);
+	border: 1px solid var(--border-strong);
 	border-radius: var(--radius);
 	padding: var(--space-1) var(--space-3);
 	cursor: pointer;
-	line-height: 1.5;
+	font-size: var(--text-s);
+	font-weight: 500;
+	line-height: 1.6;
+	color: var(--fg);
 }
 
-button:hover:not(:disabled) {
-	border-color: var(--pencil);
+button:hover:not(:disabled),
+a.button:hover {
+	background: var(--bg-hover);
+	text-decoration: none;
 }
 
 button:disabled {
-	color: var(--pencil);
-	opacity: 0.55;
+	color: var(--fg-faint);
 	cursor: default;
 }
 
 button.primary,
 a.button.primary {
-	background: var(--binding);
-	border-color: var(--binding);
-	color: var(--on-binding);
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
 	font-weight: 600;
 }
 
 button.primary:hover:not(:disabled),
 a.button.primary:hover {
-	border-color: var(--ink);
+	background: var(--accent);
+	filter: brightness(1.08);
+}
+
+button.primary:disabled {
+	background: var(--bg-raised);
+	border-color: var(--border-strong);
+	color: var(--fg-muted);
 }
 
 button.danger {
-	color: var(--red-pencil);
+	color: var(--danger);
 }
 
 button.danger:hover:not(:disabled) {
-	border-color: var(--red-pencil);
+	border-color: var(--danger);
 }
 
 /* A button that reads as a link, for small inline actions. */
 button.link {
+	background: none;
 	border: none;
 	padding: 0;
-	color: var(--binding);
+	font-size: inherit;
+	font-weight: inherit;
+	color: var(--accent);
+}
+
+button.link:hover:not(:disabled) {
+	background: none;
 	text-decoration: underline;
-	text-decoration-thickness: 1px;
-	text-underline-offset: 0.18em;
+	text-underline-offset: 0.2em;
 }
 
 details > summary {
 	cursor: pointer;
-	color: var(--binding);
+	color: var(--fg-muted);
+	font-size: var(--text-s);
+	user-select: none;
+}
+
+details > summary:hover,
+details[open] > summary {
+	color: var(--fg);
 }
 
 /* Messages */
 
 .error {
-	color: var(--red-pencil);
+	color: var(--danger);
 }
 
 .muted {
-	color: var(--pencil);
+	color: var(--fg-muted);
 }
 
-/* Chess figurines, as printed in chess books */
+/* Chess figurines in move text */
+
+.san {
+	font-family: var(--mono);
+}
 
 .fig {
 	font-family: var(--figurine);
 	font-weight: 400;
-	font-size: 1.12em;
+	font-size: 1.05em;
 	line-height: 1;
 }
 

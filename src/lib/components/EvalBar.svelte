@@ -37,7 +37,8 @@
 	.eval {
 		position: relative;
 		height: 100%;
-		background: #3b332c;
+		background: var(--eval-black);
+		border: 1px solid var(--border-strong);
 		border-radius: var(--radius);
 		overflow: hidden;
 		display: flex;
@@ -47,21 +48,20 @@
 		flex-direction: column;
 	}
 	.white {
-		background: #f6f1e8;
+		background: var(--eval-white);
 		transition: height 0.4s ease;
 	}
 	.label {
 		position: absolute;
-		left: 0;
-		right: 0;
+		left: -2px;
+		right: -2px;
 		top: 0.3rem;
 		text-align: center;
-		font-size: 0.6875rem;
-		font-weight: 650;
-		font-variant-numeric: tabular-nums;
-		color: #f6f1e8;
+		font-size: 0.5625rem;
+		font-weight: 600;
+		letter-spacing: -0.03em;
+		color: var(--eval-white);
 		writing-mode: horizontal-tb;
-		letter-spacing: -0.02em;
 	}
 	.label.at-white {
 		top: auto;
@@ -76,7 +76,7 @@
 		bottom: auto;
 	}
 	.label.on-white {
-		color: #3b332c;
+		color: var(--eval-black);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.white {

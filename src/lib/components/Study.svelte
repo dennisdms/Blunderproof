@@ -327,7 +327,7 @@
 <style>
 	.study {
 		/* Before the window is measured, and without JavaScript. */
-		--board-size: clamp(18rem, 100svh - 14rem, 32rem);
+		--board-size: clamp(18rem, 100svh - 10rem, 32rem);
 		--panel: minmax(18rem, 26rem);
 		display: grid;
 		grid-template-columns: var(--board-size) 24px var(--panel);
@@ -338,7 +338,7 @@
 			'below . panel';
 	}
 	.with-eval {
-		grid-template-columns: 20px 8px var(--board-size) 24px var(--panel);
+		grid-template-columns: 24px 4px var(--board-size) 24px var(--panel);
 		grid-template-areas:
 			'. . above . panel'
 			'eval . board . panel'
@@ -370,63 +370,74 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.caption :global(.san) {
+		font-weight: 600;
+		color: var(--fg);
 	}
 	.corner {
 		margin-left: auto;
-	}
-	.caption {
-		font-style: italic;
-		color: var(--pencil);
-	}
-	.caption :global(.san) {
-		font-style: normal;
-		font-weight: 650;
-		color: var(--ink);
+		font-size: var(--text-s);
 	}
 	.panel {
 		grid-area: panel;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
-		border: 1px solid var(--rule);
+		border: 1px solid var(--border);
 		border-radius: var(--radius);
-		background: var(--paper-raised);
+		background: var(--bg-panel);
 		overflow: hidden;
 	}
+	/* Editor tabs: the open one joins the pane below it. */
 	.tabs {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
-		border-bottom: 1px solid var(--rule);
+		display: flex;
+		background: var(--bg-deep);
+		border-bottom: 1px solid var(--border);
 	}
 	.tabs button {
+		margin-bottom: -1px;
 		border: none;
+		border-right: 1px solid var(--border);
 		border-radius: 0;
 		background: none;
-		padding: var(--space-4) var(--space-2);
-		font-size: var(--text-l);
-		color: var(--pencil);
-		box-shadow: inset 0 -3px 0 transparent;
+		padding: var(--space-2) var(--space-4);
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--fg-faint);
+		box-shadow: inset 0 2px 0 transparent;
 	}
-	.tabs button:hover {
-		color: var(--ink);
+	.tabs button:hover:not(:disabled) {
+		background: none;
+		color: var(--fg);
 	}
 	.tabs button[aria-selected='true'] {
-		color: var(--ink);
-		font-weight: 650;
-		box-shadow: inset 0 -3px 0 var(--binding);
+		background: var(--bg-panel);
+		color: var(--fg);
+		box-shadow: inset 0 2px 0 var(--accent);
 	}
 	.body {
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--bg-hover) transparent;
+	}
+	.notation {
+		padding: var(--space-2) 0;
 	}
 	.notes {
 		display: grid;
 		gap: var(--space-3);
 		align-content: start;
 		padding: var(--space-4);
+		font-size: var(--text-s);
 	}
 	.notes :global(p) {
 		margin: 0;
@@ -434,8 +445,10 @@
 	.actions {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4);
-		border-top: 1px solid var(--rule);
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--border);
+		background: var(--bg);
+		font-size: var(--text-s);
 	}
 	.actions:empty {
 		display: none;
@@ -446,23 +459,33 @@
 	.steps {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border-top: 1px solid var(--rule);
-		background: var(--paper);
+		gap: 1px;
+		border-top: 1px solid var(--border);
+		background: var(--border);
 	}
 	.steps button {
 		display: grid;
 		place-items: center;
-		padding: var(--space-2);
-		height: 3rem;
+		height: 2.5rem;
+		padding: 0;
+		border: none;
+		border-radius: 0;
+		background: var(--bg-deep);
+		color: var(--fg-muted);
+	}
+	.steps button:hover:not(:disabled) {
+		background: var(--bg-raised);
+		color: var(--fg);
+	}
+	.steps button:disabled {
+		color: var(--bg-hover);
 	}
 	.steps svg {
-		width: 1.5rem;
-		height: 1.5rem;
+		width: 1.125rem;
+		height: 1.125rem;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 2.5;
+		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}

@@ -123,8 +123,8 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 });
 
 const shapes = (page: Page, color: string) => page.locator(`svg.cg-shapes [stroke="${color}"]`);
-const GREEN = '#4f7f2a';
-const RED = '#b23a2c';
+const GREEN = '#98971a';
+const RED = '#cc241d';
 
 test('draw arrows and highlight squares on a move; they persist', async ({ page }) => {
 	await createDeck(page, 'Shapes');

@@ -38,14 +38,14 @@
 
 	let cg: Api | undefined;
 
-	// Annotation colors in tones that sit on the wood; `book` is the amber hint arrow.
+	// Annotation colors from the Gruvbox palette; `book` is the orange hint arrow.
 	const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, lineWidth: 10 });
 	const brushes = {
-		green: brush('green', '#4f7f2a'),
-		red: brush('red', '#b23a2c'),
-		blue: brush('blue', '#2f5f8f'),
-		yellow: brush('yellow', '#e0a12a'),
-		book: { ...brush('book', '#d98c1e'), opacity: 0.9 }
+		green: brush('green', '#98971a'),
+		red: brush('red', '#cc241d'),
+		blue: brush('blue', '#458588'),
+		yellow: brush('yellow', '#d79921'),
+		book: { ...brush('book', '#d65d0e'), opacity: 0.9 }
 	} as Partial<DrawBrushes> as DrawBrushes;
 
 	const colors: string[] = ['green', 'red', 'yellow', 'blue'] satisfies ShapeColor[];
@@ -124,40 +124,44 @@
 		aspect-ratio: 1;
 	}
 
-	/* Wooden board: maple and walnut with crossed grain (static/board/wood.svg). */
+	/* A flat board in Gruvbox's light tones, drawn by chessground's own grid. */
 	.board :global(cg-board) {
 		background-color: var(--square-light);
-		background-image: url('/board/wood.svg');
-		background-size: cover;
+		background-image: conic-gradient(
+			var(--square-dark) 90deg,
+			var(--square-light) 90deg 180deg,
+			var(--square-dark) 180deg 270deg,
+			var(--square-light) 270deg
+		);
+		background-size: 25% 25%;
 		border-radius: var(--radius);
-		box-shadow: 0 0 0 1px rgb(60 36 18 / 0.35);
 	}
 	/* chessground fades drawings to 60%; the brushes set their own opacity instead. */
 	.board :global(svg.cg-shapes) {
 		opacity: 1;
 	}
 	.board :global(cg-board square.last-move) {
-		background-color: rgb(232 168 40 / 0.42);
+		background-color: rgb(250 189 47 / 0.4);
 	}
 	.board :global(cg-board square.selected) {
-		background-color: rgb(150 80 20 / 0.5);
+		background-color: rgb(214 93 14 / 0.45);
 	}
 	.board :global(cg-board square.move-dest) {
-		background: radial-gradient(rgb(43 36 30 / 0.35) 20%, transparent 22%);
+		background: radial-gradient(rgb(40 40 40 / 0.35) 20%, transparent 22%);
 	}
 	.board :global(cg-board square.oc.move-dest) {
-		background: radial-gradient(transparent 0 78%, rgb(43 36 30 / 0.3) 80%);
+		background: radial-gradient(transparent 0 78%, rgb(40 40 40 / 0.3) 80%);
 	}
 	.board :global(cg-board square.move-dest:hover) {
-		background: rgb(122 69 36 / 0.35);
+		background: rgb(214 93 14 / 0.3);
 	}
 	.board :global(cg-board square.check) {
-		background: radial-gradient(ellipse at center, rgb(162 59 45 / 0.9) 0%, transparent 75%);
+		background: radial-gradient(ellipse at center, rgb(204 36 29 / 0.9) 0%, transparent 75%);
 	}
 	/* Coordinates sit inside the edge squares, in the opposite square's color. */
 	.board :global(coords) {
-		font-family: var(--serif);
-		font-size: 0.7rem;
+		font-family: var(--mono);
+		font-size: 0.625rem;
 		font-weight: 600;
 		opacity: 1;
 	}
@@ -169,7 +173,10 @@
 	}
 	.board :global(coords.files coord) {
 		text-align: right;
-		padding-right: 0.3em;
+		padding-right: 0.35em;
+	}
+	.board :global(coords.ranks coord) {
+		padding-left: 0.1em;
 	}
 	.board :global(coords coord:nth-child(odd)) {
 		color: var(--square-light);

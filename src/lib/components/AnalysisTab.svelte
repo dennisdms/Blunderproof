@@ -148,9 +148,11 @@
 <style>
 	.analysis {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 		align-content: start;
 		padding: var(--space-3) var(--space-4) var(--space-4);
+		font-size: var(--text-s);
 	}
 	.analysis p {
 		margin: 0;
@@ -164,92 +166,111 @@
 	.switch {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-3);
+		gap: var(--space-2);
 		border: none;
 		background: none;
 		padding: 0;
-		font-size: var(--text-l);
-		color: var(--ink);
+		font-size: var(--text-m);
+		font-weight: 600;
+		color: var(--fg);
+	}
+	.switch:hover:not(:disabled) {
+		background: none;
 	}
 	.track {
 		position: relative;
-		width: 2.75rem;
-		height: 1.5rem;
+		width: 2rem;
+		height: 1.125rem;
 		border-radius: 999px;
-		background: var(--rule);
+		background: var(--bg-hover);
 		transition: background 0.15s;
 	}
 	.knob {
 		position: absolute;
 		top: 0.1875rem;
 		left: 0.1875rem;
-		width: 1.125rem;
-		height: 1.125rem;
+		width: 0.75rem;
+		height: 0.75rem;
 		border-radius: 50%;
-		background: var(--paper-raised);
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-		transition: transform 0.15s;
+		background: var(--fg-muted);
+		transition:
+			transform 0.15s,
+			background 0.15s;
 	}
 	.switch[aria-checked='true'] .track {
-		background: var(--binding);
+		background: var(--accent);
 	}
 	.switch[aria-checked='true'] .knob {
-		transform: translateX(1.25rem);
+		background: var(--on-accent);
+		transform: translateX(0.875rem);
 	}
 	.depth {
-		color: var(--pencil);
-		font-size: var(--text-s);
-		font-variant-numeric: tabular-nums;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		color: var(--fg-muted);
+		padding: 0.05rem var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
 	}
 	.small {
-		font-size: var(--text-s);
+		font-size: var(--text-xs);
 	}
 	.pick {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-2);
-		color: var(--pencil);
+		color: var(--fg-muted);
+	}
+	.pick select {
+		min-width: 0;
 		font-size: var(--text-s);
 	}
 	.lines {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-top: 1px solid var(--rule);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--bg);
 	}
 	.lines li {
 		display: flex;
 		gap: var(--space-3);
-		align-items: baseline;
-		padding: var(--space-2) 0;
-		border-bottom: 1px solid var(--rule);
+		align-items: center;
+		padding: var(--space-2);
+	}
+	.lines li + li {
+		border-top: 1px solid var(--border);
 	}
 	.score {
 		flex: none;
-		min-width: 3.75rem;
-		padding: 0.05rem 0.35rem;
-		border-radius: var(--radius);
+		min-width: 3.5rem;
+		padding: 0 0.35rem;
+		border-radius: 3px;
 		text-align: center;
-		font-weight: 650;
-		font-size: var(--text-s);
-		font-variant-numeric: tabular-nums;
-		background: #f6f1e8;
-		color: #3b332c;
-		border: 1px solid var(--rule);
+		font-family: var(--mono);
+		font-weight: 700;
+		font-size: var(--text-xs);
+		line-height: 1.6rem;
+		background: var(--eval-white);
+		color: var(--eval-black);
 	}
 	.score.black {
-		background: #3b332c;
-		color: #f6f1e8;
+		background: var(--eval-black);
+		color: var(--eval-white);
+		box-shadow: inset 0 0 0 1px var(--border-strong);
 	}
 	.pv {
 		min-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
+		font-family: var(--mono);
 		font-size: var(--text-s);
 	}
 	.num {
-		color: var(--pencil);
+		color: var(--fg-faint);
 		margin-left: 0.2em;
 	}
 	.likely {
@@ -258,6 +279,7 @@
 		padding: 0;
 		display: grid;
 		gap: var(--space-2);
+		font-family: var(--mono);
 	}
 	.likely li {
 		display: grid;
@@ -266,24 +288,23 @@
 		align-items: center;
 	}
 	.move {
-		font-weight: 650;
+		font-weight: 600;
 	}
 	.bar {
-		height: 0.5rem;
+		height: 0.375rem;
 		border-radius: 999px;
-		background: var(--rule);
+		background: var(--bg-raised);
 		overflow: hidden;
 	}
 	.bar span {
 		display: block;
 		height: 100%;
-		background: var(--binding);
+		background: var(--accent);
 	}
 	.percent {
 		text-align: right;
-		font-variant-numeric: tabular-nums;
-		color: var(--pencil);
-		font-size: var(--text-s);
+		color: var(--fg-muted);
+		font-size: var(--text-xs);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.track,

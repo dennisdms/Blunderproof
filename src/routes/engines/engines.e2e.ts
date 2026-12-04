@@ -81,19 +81,26 @@ test('install Stockfish and analyse a deck with it', async ({ page }) => {
 	await expect(lines).toContainText('+0.35');
 });
 
-test('install Maia and see the moves players are likely to make', async ({ page }) => {
-	await install(page, 'Fake Maia 1500');
+test('install Maia and see the moves players at a rating are likely to make', async ({ page }) => {
+	await install(page, 'Fake Maia');
 	await newDeck(page);
-	await pick(page, 'Fake Maia 1500');
+	await pick(page, 'Fake Maia');
 	const toggle = page.getByRole('switch', { name: 'Analysis' });
 	if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
 
 	const likely = page.getByRole('list', { name: 'Likely moves' });
+	const rating = page.getByLabel('Plays like players rated');
+	await rating.selectOption('1500');
 	await expect(likely.getByRole('listitem')).toHaveText([
 		/^e4\s*41%$/,
 		/^d4\s*33%$/,
 		/^♘f3\s*10%$/
 	]);
+	await rating.selectOption('1100');
+	await expect(likely.getByRole('listitem')).toHaveText([/^e4\s*63%$/, /^d4\s*20%$/]);
+	await page.reload();
+	await page.getByRole('tab', { name: 'Analysis' }).click();
+	await expect(page.getByLabel('Plays like players rated')).toHaveValue('1100');
 	// Maia predicts moves rather than judging positions, so there's no eval bar.
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
 });

@@ -38,6 +38,8 @@ interface Manifest {
 	/** Relative to the engine's folder, or absolute for a program the server already has. */
 	program: string;
 	args: string[];
+	/** For Maia: the ratings it has a network for, as `maia-<rating>.pb.gz` in its folder. */
+	ratings?: number[];
 }
 
 export interface Engine extends Manifest {
@@ -123,7 +125,7 @@ export function availability(
 export function downloadSize(preset: Preset, catalog: Catalog, platform: Platform | undefined) {
 	if (preset.kind === 'search') return (platform && preset.builds?.[platform]?.size) || 0;
 	const lc0 = platform && !onPath('lc0') ? (catalog.lc0[platform]?.size ?? 0) : 0;
-	return (preset.network?.size ?? 0) + lc0;
+	return Object.values(preset.networks ?? {}).reduce((sum, d) => sum + d.size, lc0);
 }
 
 // What the system says when a program is built for another kind of computer.
@@ -298,12 +300,18 @@ export async function installPreset(
 				await download(catalog.lc0[platform!]!, join(folder, 'lc0'));
 				await chmod(join(folder, 'lc0'), 0o755);
 			}
-			await download(preset.network!, join(folder, 'network.pb.gz'));
+			const ratings = Object.keys(preset.networks ?? {})
+				.map(Number)
+				.sort((a, b) => a - b);
+			for (const rating of ratings) {
+				await download(preset.networks![rating], join(folder, `maia-${rating}.pb.gz`));
+			}
 			manifest = {
 				name: preset.name,
 				kind: preset.kind,
 				program: lc0 ?? 'lc0',
-				args: ['--weights=network.pb.gz']
+				args: [`--weights=maia-${ratings[Math.floor(ratings.length / 2)]}.pb.gz`],
+				ratings
 			};
 		}
 		await writeFile(join(folder, 'engine.json'), JSON.stringify(manifest, null, '\t'));
@@ -323,6 +331,12 @@ export async function installPreset(
 }
 
 export const isInstalling = (id: string) => installing.has(id);
+
+/** The engine set to play like players at `rating`, when it has a network for it. */
+export const atRating = (engine: Engine, rating: number | undefined): Engine =>
+	rating !== undefined && engine.ratings?.includes(rating)
+		? { ...engine, args: [`--weights=maia-${rating}.pb.gz`] }
+		: engine;
 
 /** Removes an engine; analyses already running with it carry on until they stop. */
 export async function deleteEngine(dir: string, id: string) {

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { ENGINE_DEPTH, ENGINE_HASH, ENGINE_THREADS, ENGINES_DIR } from '$app/env/private';
 import { LINES } from '#lib/study.js';
-import { findEngines, MAX_SESSIONS, Session, sessions } from '#lib/server/engines.js';
+import { atRating, findEngines, MAX_SESSIONS, Session, sessions } from '#lib/server/engines.js';
 import type { RequestHandler } from './$types';
 
 const KEEP_ALIVE_MS = 20_000;
@@ -11,8 +11,10 @@ const KEEP_ALIVE_MS = 20_000;
  * post positions to, `info` with each line of output, and `failed`. Closing the stream stops it.
  */
 export const GET: RequestHandler = ({ url, request }) => {
-	const engine = findEngines(ENGINES_DIR).find((e) => e.id === url.searchParams.get('engine'));
-	if (!engine) error(404, 'No such engine');
+	const found = findEngines(ENGINES_DIR).find((e) => e.id === url.searchParams.get('engine'));
+	if (!found) error(404, 'No such engine');
+	const rating = url.searchParams.get('rating');
+	const engine = atRating(found, rating ? Number(rating) : undefined);
 
 	let session: Session | undefined;
 	let keepAlive: ReturnType<typeof setInterval> | undefined;

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { makeCatalog } from '../../../tests/fixtures/catalog';
 import { CATALOG, loadCatalog, serverPlatform, type Preset } from './catalog';
 import {
+	atRating,
 	availability,
 	deleteEngine,
 	findEngines,
@@ -47,13 +48,14 @@ describe('catalog', () => {
 	it('pins every download and says which builds exist', () => {
 		const downloads = CATALOG.presets.flatMap((p: Preset) => [
 			...Object.values(p.builds ?? {}),
-			...(p.network ? [p.network] : [])
+			...Object.values(p.networks ?? {})
 		]);
 		for (const d of downloads) expect(d.sha256).toMatch(/^[0-9a-f]{64}$/);
 		const sf16 = CATALOG.presets.find((p) => p.id === 'stockfish-16')!;
 		expect(availability(sf16, CATALOG, 'linux-x64')).toEqual({ ok: true });
 		expect(availability(sf16, CATALOG, 'linux-arm64')).toMatchObject({ ok: false });
-		const maia = CATALOG.presets.find((p) => p.id === 'maia-1500')!;
+		const maia = CATALOG.presets.find((p) => p.id === 'maia')!;
+		expect(Object.keys(maia.networks!)).toHaveLength(9);
 		expect(availability(maia, CATALOG, 'macos-arm64')).toEqual({ ok: true });
 	});
 });
@@ -84,15 +86,20 @@ describe('engines', () => {
 		expect(findEngines(dir)).toEqual([]);
 	});
 
-	it('installs Maia with Lc0, and reports how likely each move is', async () => {
+	it('installs Maia with Lc0 and a network per rating, and reports how likely each move is', async () => {
 		const dir = tempDir();
 		await installPreset(dir, preset('fake-maia'), catalog, platform);
 		const [maia] = findEngines(dir);
-		expect(maia).toMatchObject({ kind: 'human', args: ['--weights=network.pb.gz'] });
-		const seen = await events(maia, 5);
-		const lines = seen.flatMap((e) => (e.type === 'info' ? [e.line] : []));
-		expect(lines.every((l) => l.startsWith('info string '))).toBe(true);
-		expect(lines.some((l) => l.includes('e2e4') && l.includes('(P: 41.20%)'))).toBe(true);
+		expect(maia).toMatchObject({ kind: 'human', ratings: [1100, 1500] });
+		const lines = async (rating?: number) =>
+			(await events(atRating(maia, rating), 4)).flatMap((e) => (e.type === 'info' ? [e.line] : []));
+
+		const at1500 = await lines(1500);
+		expect(at1500.every((l) => l.startsWith('info string '))).toBe(true);
+		expect(at1500.some((l) => l.includes('e2e4') && l.includes('(P: 41.20%)'))).toBe(true);
+		expect((await lines(1100)).some((l) => l.includes('(P: 62.50%)'))).toBe(true);
+		// A rating it has no network for falls back to its usual one.
+		expect((await lines(2500)).some((l) => l.includes('(P: 41.20%)'))).toBe(true);
 	});
 
 	it('refuses tampered downloads and engines that don’t run, keeping nothing', async () => {

@@ -27,8 +27,12 @@ export class Analysis {
 	#session: string | undefined;
 	#position: Position | undefined;
 
-	constructor(private engine: EngineRef) {
-		this.#source = new EventSource(`/analysis?engine=${encodeURIComponent(engine.id)}`);
+	constructor(
+		private engine: EngineRef,
+		rating?: number
+	) {
+		const query = `engine=${encodeURIComponent(engine.id)}${rating ? `&rating=${rating}` : ''}`;
+		this.#source = new EventSource(`/analysis?${query}`);
 		this.#source.addEventListener('ready', (e) => {
 			const { session, name } = JSON.parse((e as MessageEvent<string>).data) as {
 				session: string;

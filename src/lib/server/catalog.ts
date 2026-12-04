@@ -28,8 +28,8 @@ export interface Preset {
 	about: string;
 	/** The engine's program, for each system it's built for. */
 	builds?: Partial<Record<Platform, Download>>;
-	/** For Maia: the network Lc0 runs. */
-	network?: Download;
+	/** For Maia: the network Lc0 runs for each rating. */
+	networks?: Record<string, Download>;
 }
 
 export interface Catalog {
@@ -147,18 +147,24 @@ export const CATALOG: Catalog = {
 				)
 			}
 		},
-		...Object.entries(MAIA).map(([rating, [sha256, size]]): Preset => ({
-			id: `maia-${rating}`,
-			name: `Maia ${rating}`,
+		{
+			id: 'maia',
+			name: 'Maia',
 			family: 'Maia',
 			kind: 'human',
-			about: `Predicts the moves players rated about ${rating} make.`,
-			network: {
-				url: `https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-${rating}.pb.gz`,
-				sha256,
-				size
-			}
-		}))
+			about:
+				'Predicts the moves players rated 1100 to 1900 make. Pick the rating in the Analysis tab.',
+			networks: Object.fromEntries(
+				Object.entries(MAIA).map(([rating, [sha256, size]]) => [
+					rating,
+					{
+						url: `https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-${rating}.pb.gz`,
+						sha256,
+						size
+					}
+				])
+			)
+		}
 	],
 	lc0: { 'macos-arm64': lc0Mac, 'macos-x64': lc0Mac }
 };

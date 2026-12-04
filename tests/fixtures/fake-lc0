@@ -24,7 +24,11 @@ createInterface({ input: process.stdin }).on('line', (command) => {
 	else if (command.startsWith('go')) {
 		const start = fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w');
 		say('info depth 1 seldepth 1 time 5 nodes 1 score cp 12 nps 200 tbhits 0 pv e2e4');
-		if (start) {
+		// Lower-rated players go for 1.e4 even more.
+		if (start && weights.includes('1100')) {
+			say(stat('d2d4', '20.00'));
+			say(stat('e2e4', '62.50'));
+		} else if (start) {
 			say(stat('g1f3', '10.05'));
 			say(stat('d2d4', '33.10'));
 			say(stat('e2e4', '41.20'));

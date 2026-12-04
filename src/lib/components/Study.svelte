@@ -175,13 +175,15 @@
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 
-	// The engine: on or off and which one, remembered in this browser.
+	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
 	let engineOn = $state(false);
 	let engineId = $state<string>();
+	let chosenRating = $state<number>();
 	$effect(() => {
 		try {
 			engineOn = localStorage.getItem('analysis') === 'on';
 			engineId = localStorage.getItem('engine') ?? undefined;
+			chosenRating = Number(localStorage.getItem('rating')) || undefined;
 		} catch {
 			// Storage can be blocked; analysis then starts off.
 		}
@@ -194,11 +196,18 @@
 		}
 	}
 	const engine = $derived(engines?.find((e) => e.id === engineId) ?? engines?.[0]);
+	const ratings = $derived(engine?.ratings ?? []);
+	/** The rating chosen, or the middle one. */
+	const rating = $derived(
+		chosenRating && ratings.includes(chosenRating)
+			? chosenRating
+			: ratings[Math.floor(ratings.length / 2)]
+	);
 
 	let analysis = $state<Analysis>();
 	$effect(() => {
 		if (!engineOn || !engine) return;
-		const a = new Analysis(engine);
+		const a = new Analysis(engine, rating);
 		analysis = a;
 		return () => {
 			a.dispose();
@@ -286,6 +295,11 @@
 					onengine={(id: string) => {
 						engineId = id;
 						remember('engine', id);
+					}}
+					{rating}
+					onrating={(r: number) => {
+						chosenRating = r;
+						remember('rating', String(r));
 					}}
 				/>
 			{:else}

@@ -22,7 +22,8 @@ export const load: PageServerLoad = async ({ params }) => {
 							{
 								id: e.id,
 								name: catalog.presets.find((p) => p.id === e.id)?.name ?? e.name,
-								kind: e.kind
+								kind: e.kind,
+								ratings: e.ratings
 							}
 						]
 					: []

@@ -33,7 +33,8 @@ export function makeCatalog(): string {
 	copyFileSync(fixture('fake-engine'), join(dir, 'stockfish/stockfish-fake'));
 	writeFileSync(join(dir, 'stockfish/README.md'), 'Read me\n');
 	execFileSync('tar', ['-czf', join(dir, 'fake.tar.gz'), '-C', dir, 'stockfish']);
-	writeFileSync(join(dir, 'network.pb.gz'), 'not really a network');
+	writeFileSync(join(dir, 'maia-1100.pb.gz'), 'not really a 1100 network');
+	writeFileSync(join(dir, 'maia-1500.pb.gz'), 'not really a 1500 network');
 
 	const tampered = file(fixture('fake-engine'));
 	tampered.sha256 = '0'.repeat(64);
@@ -49,11 +50,14 @@ export function makeCatalog(): string {
 			},
 			{
 				id: 'fake-maia',
-				name: 'Fake Maia 1500',
+				name: 'Fake Maia',
 				family: 'Maia',
 				kind: 'human',
 				about: 'A stand-in for Maia.',
-				network: file(join(dir, 'network.pb.gz'))
+				networks: {
+					1100: file(join(dir, 'maia-1100.pb.gz')),
+					1500: file(join(dir, 'maia-1500.pb.gz'))
+				}
 			},
 			// One of each per repeated test run, since runs share the server.
 			...Array.from({ length: 8 }, (_, i): Preset[] => [

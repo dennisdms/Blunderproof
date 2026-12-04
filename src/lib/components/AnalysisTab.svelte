@@ -19,9 +19,24 @@
 		outcome?: Outcome;
 		ontoggle: () => void;
 		onengine: (id: string) => void;
+		/** For Maia: the rating it plays like. */
+		rating?: number;
+		onrating: (rating: number) => void;
 	}
 
-	let { engines, engine, analysis, on, pos, ply, outcome, ontoggle, onengine }: Props = $props();
+	let {
+		engines,
+		engine,
+		analysis,
+		on,
+		pos,
+		ply,
+		outcome,
+		ontoggle,
+		onengine,
+		rating,
+		onrating
+	}: Props = $props();
 
 	const lines = $derived(
 		(analysis?.lines ?? []).filter(Boolean).map((l) => ({ ...l, sans: pvSans(pos, l.pv) }))
@@ -63,6 +78,14 @@
 	{:else if engine}
 		<p class="muted small">{analysis?.name ?? engine.name}</p>
 	{/if}
+	{#if engine?.ratings?.length && rating}
+		<label class="pick">
+			Plays like players rated
+			<select value={rating} onchange={(e) => onrating(Number(e.currentTarget.value))}>
+				{#each engine.ratings as r (r)}<option value={r}>{r}</option>{/each}
+			</select>
+		</label>
+	{/if}
 
 	{#if engines.length === 0}
 		<p class="muted">
@@ -92,7 +115,9 @@
 					</li>
 				{/each}
 			</ol>
-			<p class="muted small">How often players at this level choose each move, as Maia predicts.</p>
+			<p class="muted small">
+				How often players rated about {rating} choose each move, as Maia predicts.
+			</p>
 		{/if}
 	{:else if analysis?.status !== 'ready' || lines.length === 0}
 		<p class="muted">Thinking…</p>

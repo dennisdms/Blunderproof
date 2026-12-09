@@ -12,7 +12,7 @@ async function createDeck(page: Page, name: string, pgn: string) {
 
 /** The two cards in "1. e4 e5 2. Nf3": the start (answer e4) and after 1...e5 (answer Nf3). */
 async function answer(page: Page, right: boolean) {
-	await expect(page.getByText('Play the book move on the board.')).toBeVisible();
+	await expect(page.locator('.verdict')).toHaveCount(0); // a new card: nothing but the board
 	const atStart = (await page.locator('.notation .move').count()) === 0;
 	const uci = right ? (atStart ? 'e2e4' : 'g1f3') : 'd2d4';
 	await click(page, uci.slice(0, 2));
@@ -54,9 +54,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 		await answer(page, true);
 		await expect(page.getByRole('button', { name: /Good/ })).toContainText(/\d+ (min|h|d)/);
 		await page.keyboard.press('3');
-		await expect(
-			page.getByText('Play the book move on the board.').or(page.getByText('Practice finished'))
-		).toBeVisible();
+		await expect(page.locator('.verdict')).toHaveCount(0);
 	}
 	await expect(page.getByText('Practice finished')).toBeVisible();
 

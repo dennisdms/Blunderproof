@@ -50,8 +50,6 @@
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
-		/** Set while the layout is stacked for a phone, for pages that show less there. */
-		stacked?: boolean;
 	}
 
 	let {
@@ -72,8 +70,7 @@
 		corner,
 		notes,
 		actions,
-		engines,
-		stacked = $bindable(false)
+		engines
 	}: Props = $props();
 
 	const GUTTER = 16;
@@ -110,15 +107,12 @@
 		return () => observer.disconnect();
 	});
 
-	const narrow = $derived(vw > 0 && vw < STACKED);
-	$effect(() => {
-		stacked = narrow;
-	});
-	const evalWidth = $derived(engines?.length && !narrow ? EVAL : 0);
+	const stacked = $derived(vw > 0 && vw < STACKED);
+	const evalWidth = $derived(engines?.length && !stacked ? EVAL : 0);
 	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
-		if (narrow) return crisp(Math.min(room, vw - left - GUTTER));
+		if (stacked) return crisp(Math.min(room, vw - left - GUTTER));
 		const tall = vh - top - 2 * BAR - BELOW;
 		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
@@ -132,7 +126,7 @@
 	const size = $derived(
 		vw === 0
 			? undefined
-			: narrow
+			: stacked
 				? `--board-size: ${board}px`
 				: `--board-size: ${board}px; --panel: ${panel}px; width: ${width}px; margin-left: ${shift}px`
 	);
@@ -280,14 +274,14 @@
 	</div>
 	<!-- On a phone, the steps and the page's actions go right under the board, so the main flow
 	     never needs a scroll; the moves and notes follow. -->
-	{#if narrow}{@render steps()}{/if}
+	{#if stacked}{@render steps()}{/if}
 	{#if caption || corner}
 		<div class="bar below">
 			{#if caption}<p class="caption">{@render caption()}</p>{/if}
 			{#if corner}<div class="corner">{@render corner()}</div>{/if}
 		</div>
 	{/if}
-	{#if narrow && actions}<div class="actions">{@render actions()}</div>{/if}
+	{#if stacked && actions}<div class="actions">{@render actions()}</div>{/if}
 
 	<div class="panel">
 		<div class="tabs" role="tablist">
@@ -335,8 +329,8 @@
 				<div class="notes">{@render notes()}</div>
 			{/if}
 		</div>
-		{#if actions && !narrow}<div class="actions">{@render actions()}</div>{/if}
-		{#if !narrow}{@render steps()}{/if}
+		{#if actions && !stacked}<div class="actions">{@render actions()}</div>{/if}
+		{#if !stacked}{@render steps()}{/if}
 	</div>
 </div>
 

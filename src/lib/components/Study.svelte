@@ -50,6 +50,8 @@
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
+		/** Set while the layout is stacked for a phone, for pages that show less there. */
+		stacked?: boolean;
 	}
 
 	let {
@@ -70,7 +72,8 @@
 		corner,
 		notes,
 		actions,
-		engines
+		engines,
+		stacked = $bindable(false)
 	}: Props = $props();
 
 	const GUTTER = 16;
@@ -107,12 +110,15 @@
 		return () => observer.disconnect();
 	});
 
-	const stacked = $derived(vw > 0 && vw < STACKED);
-	const evalWidth = $derived(engines?.length && !stacked ? EVAL : 0);
+	const narrow = $derived(vw > 0 && vw < STACKED);
+	$effect(() => {
+		stacked = narrow;
+	});
+	const evalWidth = $derived(engines?.length && !narrow ? EVAL : 0);
 	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
-		if (stacked) return crisp(Math.min(room, vw - left - GUTTER));
+		if (narrow) return crisp(Math.min(room, vw - left - GUTTER));
 		const tall = vh - top - 2 * BAR - BELOW;
 		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
@@ -126,7 +132,7 @@
 	const size = $derived(
 		vw === 0
 			? undefined
-			: stacked
+			: narrow
 				? `--board-size: ${board}px`
 				: `--board-size: ${board}px; --panel: ${panel}px; width: ${width}px; margin-left: ${shift}px`
 	);
@@ -272,12 +278,16 @@
 			{onmove}
 		/>
 	</div>
-	<!-- On a phone, under the board, so they're in reach without scrolling to the panel. -->
-	{#if stacked}{@render steps()}{/if}
-	<div class="bar below">
-		{#if caption}<p class="caption">{@render caption()}</p>{/if}
-		{#if corner}<div class="corner">{@render corner()}</div>{/if}
-	</div>
+	<!-- On a phone, the steps and the page's actions go right under the board, so the main flow
+	     never needs a scroll; the moves and notes follow. -->
+	{#if narrow}{@render steps()}{/if}
+	{#if caption || corner}
+		<div class="bar below">
+			{#if caption}<p class="caption">{@render caption()}</p>{/if}
+			{#if corner}<div class="corner">{@render corner()}</div>{/if}
+		</div>
+	{/if}
+	{#if narrow && actions}<div class="actions">{@render actions()}</div>{/if}
 
 	<div class="panel">
 		<div class="tabs" role="tablist">
@@ -325,8 +335,8 @@
 				<div class="notes">{@render notes()}</div>
 			{/if}
 		</div>
-		{#if actions}<div class="actions">{@render actions()}</div>{/if}
-		{#if !stacked}{@render steps()}{/if}
+		{#if actions && !narrow}<div class="actions">{@render actions()}</div>{/if}
+		{#if !narrow}{@render steps()}{/if}
 	</div>
 </div>
 
@@ -499,8 +509,14 @@
 		.study {
 			--board-size: min(100%, 32rem);
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto auto auto auto auto;
-			grid-template-areas: 'above' 'board' 'steps' 'below' 'panel';
+			grid-template-rows: repeat(6, auto);
+			grid-template-areas: 'above' 'board' 'steps' 'below' 'actions' 'panel';
+		}
+		.study > .actions {
+			grid-area: actions;
+			margin-top: var(--space-4);
+			border: 1px solid var(--border);
+			border-radius: var(--radius);
 		}
 		.study > .steps {
 			grid-area: steps;

@@ -25,6 +25,8 @@
 	let tab = $state<Tab>('moves');
 	/** The position on the board while looking back; null follows the card. */
 	let view = $state<Path | null>(null);
+	/** On a phone: no caption, and nothing between the board and the moves until you've answered. */
+	let stacked = $state(false);
 	let saving = $state(false);
 	let saveError = $state(false);
 	let correct = $state(0);
@@ -124,6 +126,12 @@
 	</div>
 {/snippet}
 
+{#snippet caption()}
+	{#if view}Looking back. Press → to return to the card.
+	{:else if asking}{toPlay(item.path.length)} to play. What’s your move?
+	{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
+{/snippet}
+
 {#if item}
 	<Study
 		top={head}
@@ -132,18 +140,14 @@
 		onselect={select}
 		color={data.deck.color}
 		bind:tab
+		bind:stacked
+		caption={stacked ? undefined : caption}
 		{visible}
 		follow={live}
 		empty=""
 		shapes={tab === 'notes' && !asking && !view ? answer.shapes : []}
 		onmove={asking && !view && !saving ? onmove : undefined}
 	>
-		{#snippet caption()}
-			{#if view}Looking back. Press → to return to the card.
-			{:else if asking}{toPlay(item.path.length)} to play. What’s your move?
-			{:else}{toPlay(item.path.length)} played <San san={answer.san} />.{/if}
-		{/snippet}
-
 		{#snippet notes()}
 			{#if asking}<p class="muted">The note on the book move shows once you’ve answered.</p>
 			{:else if answer.comment}<p class="comment"><San san={answer.san} />: {answer.comment}</p>
@@ -151,63 +155,65 @@
 		{/snippet}
 
 		{#snippet actions()}
-			<div class="text" aria-live="polite">
-				{#if phase === 'ask'}
-					<p class="prompt">Play the book move on the board.</p>
-				{:else if phase === 'missed'}
-					<p class="verdict wrong" role="status">
-						<San san={played!} /> isn’t the book move. Try again.
-					</p>
-					<div>
-						<button disabled={saving} onclick={() => (phase = 'answered')}>
-							Show the book move
-						</button>
-					</div>
-					{#if saveError}
-						<p class="error" role="alert">The review wasn’t saved. Check the connection.</p>
-					{/if}
-				{:else}
-					<p class="verdict" role="status">
-						{#if phase === 'right'}Correct: <San san={answer.san} />.
-						{:else if phase === 'found'}<San san={answer.san} /> is the book move. Counted as a miss.
-						{:else}The book move is <San san={answer.san} />.{/if}
-					</p>
-
-					{#if saveError}
-						<p class="error" role="alert">
-							The review wasn’t saved. Check the connection and try again.
+			{#if !(stacked && phase === 'ask')}
+				<div class="text" aria-live="polite">
+					{#if phase === 'ask'}
+						<p class="prompt">Play the book move on the board.</p>
+					{:else if phase === 'missed'}
+						<p class="verdict wrong" role="status">
+							<San san={played!} /> isn’t the book move. Try again.
 						</p>
-					{/if}
-
-					{#if phase === 'right' && intervals}
-						<div class="grades" role="group" aria-label="How well did you know it?">
-							{#each grades as g (g.rating)}
-								<button
-									class:primary={g.rating === Rating.Good}
-									disabled={saving}
-									onclick={() => grade(g.rating)}
-								>
-									<span class="key">{g.rating}</span>
-									{g.label}
-									<span class="interval">{intervals[g.rating]}</span>
-								</button>
-							{/each}
-						</div>
-					{:else}
 						<div>
-							<button
-								class="primary"
-								disabled={saving}
-								onclick={() =>
-									saveError ? void submit(Rating.Again).then((ok) => ok && next()) : next()}
-							>
-								{saveError ? 'Try again' : 'Next card'}
+							<button disabled={saving} onclick={() => (phase = 'answered')}>
+								Show the book move
 							</button>
-							<span class="muted hint">or press Enter</span>
 						</div>
+						{#if saveError}
+							<p class="error" role="alert">The review wasn’t saved. Check the connection.</p>
+						{/if}
+					{:else}
+						<p class="verdict" role="status">
+							{#if phase === 'right'}Correct: <San san={answer.san} />.
+							{:else if phase === 'found'}<San san={answer.san} /> is the book move. Counted as a miss.
+							{:else}The book move is <San san={answer.san} />.{/if}
+						</p>
+
+						{#if saveError}
+							<p class="error" role="alert">
+								The review wasn’t saved. Check the connection and try again.
+							</p>
+						{/if}
+
+						{#if phase === 'right' && intervals}
+							<div class="grades" role="group" aria-label="How well did you know it?">
+								{#each grades as g (g.rating)}
+									<button
+										class:primary={g.rating === Rating.Good}
+										disabled={saving}
+										onclick={() => grade(g.rating)}
+									>
+										<span class="key">{g.rating}</span>
+										{g.label}
+										<span class="interval">{intervals[g.rating]}</span>
+									</button>
+								{/each}
+							</div>
+						{:else}
+							<div>
+								<button
+									class="primary"
+									disabled={saving}
+									onclick={() =>
+										saveError ? void submit(Rating.Again).then((ok) => ok && next()) : next()}
+								>
+									{saveError ? 'Try again' : 'Next card'}
+								</button>
+								<span class="muted hint">or press Enter</span>
+							</div>
+						{/if}
 					{/if}
-				{/if}
-			</div>
+				</div>
+			{/if}
 		{/snippet}
 	</Study>
 {:else}

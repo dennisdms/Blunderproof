@@ -17,12 +17,11 @@
 	// svelte-ignore state_referenced_locally
 	let queue = $state(data.queue);
 	let index = $state(0);
-	// ask → right (grade it) or missed (try again) → answered (shown after a miss).
-	let phase = $state<'ask' | 'missed' | 'right' | 'answered'>('ask');
+	// ask → right (grade it) or missed (try again) → found (played it after a miss) or answered
+	// (shown). Either way a miss stays a miss.
+	let phase = $state<'ask' | 'missed' | 'right' | 'found' | 'answered'>('ask');
 	/** Your latest wrong move on this card. */
 	let played = $state<string>();
-	/** Whether you found the book move yourself after a miss. */
-	let recovered = $state(false);
 	let tab = $state<Tab>('moves');
 	/** The position on the board while looking back; null follows the card. */
 	let view = $state<Path | null>(null);
@@ -74,8 +73,7 @@
 		if (phase === 'ask') answered++;
 		if (san === answer.san) {
 			if (phase === 'ask') correct++;
-			recovered = phase === 'missed';
-			phase = recovered ? 'answered' : 'right';
+			phase = phase === 'missed' ? 'found' : 'right';
 			return;
 		}
 		played = san;
@@ -89,7 +87,6 @@
 		index++;
 		phase = 'ask';
 		played = undefined;
-		recovered = false;
 		saveError = false;
 		view = null;
 	}
@@ -102,7 +99,10 @@
 		if (saving || asking || e.metaKey || e.ctrlKey || e.altKey) return;
 		if (phase === 'right' && ['1', '2', '3', '4'].includes(e.key)) {
 			void grade(Number(e.key) as Grade);
-		} else if ((e.key === 'Enter' || e.key === ' ') && phase === 'answered') {
+		} else if (
+			(e.key === 'Enter' || e.key === ' ') &&
+			(phase === 'found' || phase === 'answered')
+		) {
 			if (saveError) void submit(Rating.Again).then((ok) => ok && next());
 			else next();
 		} else return;
@@ -169,7 +169,7 @@
 				{:else}
 					<p class="verdict" role="status">
 						{#if phase === 'right'}Correct: <San san={answer.san} />.
-						{:else if recovered}Correct on a second try: <San san={answer.san} />.
+						{:else if phase === 'found'}<San san={answer.san} /> is the book move. Counted as a miss.
 						{:else}The book move is <San san={answer.san} />.{/if}
 					</p>
 

@@ -150,11 +150,18 @@
 		if (p !== path) onselect(p);
 	}
 
-	// Keep the selected move in view as the list scrolls.
+	// Keep the selected move in view as the list scrolls. Only the list: scrollIntoView would also
+	// scroll the page, which on a phone moves the board away after every move.
 	$effect(() => {
 		void path;
 		void tab;
-		list?.querySelector('.move.current')?.scrollIntoView({ block: 'nearest' });
+		const move = list?.querySelector('.move.current');
+		const box = list?.closest('.body');
+		if (!move || !box) return;
+		const m = move.getBoundingClientRect();
+		const b = box.getBoundingClientRect();
+		if (m.top < b.top) box.scrollTop += m.top - b.top;
+		else if (m.bottom > b.bottom) box.scrollTop += m.bottom - b.bottom;
 	});
 
 	function onkeydown(e: KeyboardEvent) {

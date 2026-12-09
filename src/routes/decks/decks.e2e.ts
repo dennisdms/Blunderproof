@@ -161,6 +161,7 @@ test('shapes imported from PGN show after answering a card', async ({ page }) =>
 		.fill('1. e4 { [%cal Gg1f3] [%csl Rf7] Aim at f7 } *');
 	await page.getByRole('button', { name: 'Create deck' }).click();
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
+	await expect(page).toHaveURL(/\/practice$/);
 	await expect(page.locator('cg-board')).toBeVisible();
 	await expect(shapes(page, GREEN)).toHaveCount(0);
 	await click(page, 'e2');

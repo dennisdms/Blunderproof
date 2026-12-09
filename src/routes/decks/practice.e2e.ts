@@ -33,6 +33,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await createDeck(page, name, '1. e4 { King pawn } e5 2. Nf3 *');
 	await expect(page.getByText('0 due, 2 new')).toBeVisible();
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
+	await expect(page).toHaveURL(/\/practice$/);
 	await expect(page.getByText('2 left')).toBeVisible();
 
 	// First card: miss it. The answer stays hidden until asked for, and the card comes back later.

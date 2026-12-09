@@ -233,6 +233,23 @@
 
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
 
+{#snippet steps()}
+	<div class="steps">
+		<button onclick={first} disabled={path.length === 0} aria-label="First move" title="Home">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7" /></svg>
+		</button>
+		<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+		</button>
+		<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+		</button>
+		<button onclick={last} disabled={!next} aria-label="Last move" title="End">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7" /></svg>
+		</button>
+	</div>
+{/snippet}
+
 <div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
 	{#if evalWidth > 0}
 		<div class="eval">
@@ -255,6 +272,8 @@
 			{onmove}
 		/>
 	</div>
+	<!-- On a phone, under the board, so they're in reach without scrolling to the panel. -->
+	{#if stacked}{@render steps()}{/if}
 	<div class="bar below">
 		{#if caption}<p class="caption">{@render caption()}</p>{/if}
 		{#if corner}<div class="corner">{@render corner()}</div>{/if}
@@ -307,20 +326,7 @@
 			{/if}
 		</div>
 		{#if actions}<div class="actions">{@render actions()}</div>{/if}
-		<div class="steps">
-			<button onclick={first} disabled={path.length === 0} aria-label="First move" title="Home">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7" /></svg>
-			</button>
-			<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-			</button>
-			<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-			</button>
-			<button onclick={last} disabled={!next} aria-label="Last move" title="End">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7" /></svg>
-			</button>
-		</div>
+		{#if !stacked}{@render steps()}{/if}
 	</div>
 </div>
 
@@ -493,8 +499,15 @@
 		.study {
 			--board-size: min(100%, 32rem);
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto auto auto auto;
-			grid-template-areas: 'above' 'board' 'below' 'panel';
+			grid-template-rows: auto auto auto auto auto;
+			grid-template-areas: 'above' 'board' 'steps' 'below' 'panel';
+		}
+		.study > .steps {
+			grid-area: steps;
+			border: 1px solid var(--border);
+			border-top: none;
+			border-radius: 0 0 var(--radius) var(--radius);
+			overflow: hidden;
 		}
 		.bar {
 			min-height: 48px;

@@ -10,9 +10,8 @@ async function createDeck(page: Page, name: string, pgn: string) {
 	await expect(page.locator('cg-board')).toBeVisible();
 }
 
-/** Plays `uci` once it's your move. */
+/** Plays `uci`. Call it once it's your move: after the line starts or the opponent replied. */
 async function play(page: Page, uci: string) {
-	await expect(page.getByText('Your move.')).toBeVisible();
 	await click(page, uci.slice(0, 2));
 	await click(page, uci.slice(2, 4));
 }
@@ -39,12 +38,12 @@ test('play through lines, returning to the branch, and go over misses', async ({
 
 	// Step back to 2.Bg5 to read its note, then return to play.
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
-	await expect(page.getByText(/Looking back at ♗g5/)).toBeVisible();
+	await expect(page.locator('.notation .move.current')).toHaveAttribute('data-san', 'Bg5');
 	await page.getByRole('tab', { name: 'Notes' }).click();
 	await expect(page.locator('.comment')).toContainText('Trompowsky');
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await page.getByRole('button', { name: 'Forward', exact: true }).click();
-	await expect(page.getByText('Your move.')).toBeVisible();
+	await replied(page, 'Ne4');
 
 	// Miss: the book move stays hidden until asked for, and must be played to continue.
 	await play(page, 'g5h4');

@@ -69,8 +69,6 @@
 		shownPath.length > 0 ? (nodeAt(tree, shownPath) as MoveNode) : undefined
 	);
 	const hasNotes = (node?: MoveNode) => Boolean(node?.comment || node?.shapes?.length);
-	const side = (white: boolean) => (white ? 'White' : 'Black');
-	const opponent = side(color === 'black');
 
 	/** Moves play on to `path`, adding it to the move list. */
 	function go(path: Path) {
@@ -168,6 +166,40 @@
 	</div>
 {/snippet}
 
+{#snippet actions()}
+	<div class="text" aria-live="polite">
+		{#if atBranch && !atEnd}
+			<p class="note">Back to where the lines branch.</p>
+		{/if}
+
+		{#if live && played && expected}
+			<p class="verdict wrong" role="status">
+				<San san={played} /> isn’t the book move. Try again.
+			</p>
+			{#if revealed}
+				<p>The book move is <strong><San san={expected.san} /></strong>.</p>
+			{:else}
+				<div><button onclick={() => (revealed = true)}>Show the book move</button></div>
+			{/if}
+		{:else if live && atEnd}
+			<p class="verdict" role="status">End of the line.</p>
+		{/if}
+
+		{#if saveError}
+			<p class="error" role="alert">Some reviews weren’t saved. Check the connection.</p>
+		{/if}
+
+		{#if atEnd}
+			<div>
+				<button class="primary" onclick={nextLine}>
+					{leg + 1 < legs.length || (misses.length > 0 && !retriesQueued) ? 'Next line' : 'Finish'}
+				</button>
+				<span class="muted hint">or press Enter</span>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 {#if current}
 	<Study
 		top={head}
@@ -176,6 +208,9 @@
 		onselect={select}
 		{color}
 		bind:tab
+		actions={(atBranch && !atEnd) || (live && ((played && expected) || atEnd)) || saveError
+			? actions
+			: undefined}
 		{visible}
 		follow={cur}
 		empty=""
@@ -183,8 +218,6 @@
 		shapes={tab === 'notes' ? shownMove?.shapes : []}
 		onmove={live && mine && !atEnd ? onmove : undefined}
 	>
-		{#snippet caption()}{side(shownPath.length % 2 === 0)} to play.{/snippet}
-
 		{#snippet notes()}
 			{#if shownMove?.comment}
 				<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
@@ -194,53 +227,6 @@
 			{#if live && revealed && expected?.comment}
 				<p class="comment"><San san={expected.san} />: {expected.comment}</p>
 			{/if}
-		{/snippet}
-
-		{#snippet actions()}
-			<div class="text" aria-live="polite">
-				{#if atBranch && !atEnd}
-					<p class="note">Back to where the lines branch.</p>
-				{/if}
-
-				{#if !live}
-					<p class="prompt muted">
-						{#if shownMove}Looking back at <San san={shownMove.san} />.
-						{:else}Looking back at the starting position.{/if}
-						Press → or
-						<button class="link" onclick={() => (view = null)}>return to the game</button>.
-					</p>
-				{:else if played && expected}
-					<p class="verdict wrong" role="status">
-						<San san={played} /> isn’t the book move. Try again.
-					</p>
-					{#if revealed}
-						<p>The book move is <strong><San san={expected.san} /></strong>.</p>
-					{:else}
-						<div><button onclick={() => (revealed = true)}>Show the book move</button></div>
-					{/if}
-				{:else if atEnd}
-					<p class="verdict" role="status">End of the line.</p>
-				{:else if mine}
-					<p class="prompt">Your move.</p>
-				{:else}
-					<p class="prompt muted">{opponent} is replying…</p>
-				{/if}
-
-				{#if saveError}
-					<p class="error" role="alert">Some reviews weren’t saved. Check the connection.</p>
-				{/if}
-
-				{#if atEnd}
-					<div>
-						<button class="primary" onclick={nextLine}>
-							{leg + 1 < legs.length || (misses.length > 0 && !retriesQueued)
-								? 'Next line'
-								: 'Finish'}
-						</button>
-						<span class="muted hint">or press Enter</span>
-					</div>
-				{/if}
-			</div>
 		{/snippet}
 	</Study>
 {:else}
@@ -313,7 +299,6 @@
 		color: var(--fg-muted);
 		font-style: italic;
 	}
-	.prompt,
 	.verdict {
 		font-size: var(--text-m);
 	}

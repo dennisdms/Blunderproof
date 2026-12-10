@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import type { Tab } from '#lib/study.js';
 	import San from '#lib/components/San.svelte';
@@ -67,6 +68,7 @@
 
 {#snippet head()}
 	<div class="head">
+		<Back href={resolve('/decks')} label="All decks" />
 		<h1>{data.deck.name}</h1>
 		<div class="meta">
 			<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
@@ -124,7 +126,7 @@
 		{#if selected}
 			{#key valid.join(',')}
 				<textarea
-					rows="6"
+					rows="4"
 					aria-label="Comment on {selected.san}"
 					placeholder="Comment on {selected.san}"
 					value={selected.comment ?? ''}
@@ -352,5 +354,29 @@
 	.hint {
 		font-size: var(--text-xs);
 		margin: 0;
+	}
+	@media (max-width: 760px) {
+		h1 {
+			font-size: var(--text-m);
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		h1 {
+			white-space: nowrap;
+			min-width: 0;
+		}
+		.head {
+			align-items: center;
+			gap: var(--space-3);
+			min-width: 0;
+		}
+		.meta {
+			gap: var(--space-3);
+			white-space: nowrap;
+		}
+		.more {
+			margin-top: var(--space-4);
+			padding: var(--space-4) var(--space-3) 0;
+		}
 	}
 </style>

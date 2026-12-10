@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Line from '#lib/components/Line.svelte';
 	import San from '#lib/components/San.svelte';
+	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import type { Tab } from '#lib/study.js';
 	import { branchBefore, lineStarts, planLines, yourTurn } from '#lib/lines.js';
@@ -148,6 +149,7 @@
 
 {#snippet head()}
 	<div class="head">
+		<Back href={resolve('/decks/[id]', { id: data.deck.id })} label="Back to the deck" />
 		<h1>{data.deck.name}</h1>
 		<p class="meta">
 			<span>
@@ -230,7 +232,7 @@
 		{/snippet}
 	</Study>
 {:else}
-	{@render head()}
+	<div class="bare">{@render head()}</div>
 	<div class="done">
 		{#if lines.length === 0}
 			<p>There are no lines to play here yet. Add your moves and the replies you expect first.</p>
@@ -340,5 +342,34 @@
 		flex-wrap: wrap;
 		gap: var(--space-6);
 		margin-bottom: 0;
+	}
+	@media (max-width: 760px) {
+		h1 {
+			font-size: var(--text-m);
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			min-width: 0;
+		}
+		/* One row: the title gives way to what's being practiced. */
+		.head {
+			flex-wrap: nowrap;
+			align-items: center;
+			gap: var(--space-3);
+			min-width: 0;
+		}
+		.meta {
+			flex-wrap: nowrap;
+			align-items: center;
+			gap: var(--space-3);
+			white-space: nowrap;
+		}
+		.bare {
+			padding: var(--space-3) var(--space-3) 0;
+		}
+		.done {
+			margin: var(--space-4) var(--space-3) 0;
+			padding: var(--space-3) var(--space-4);
+		}
 	}
 </style>

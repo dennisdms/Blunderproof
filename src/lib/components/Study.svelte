@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Color, Move } from 'chessops/types';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { Analysis } from '#lib/analysis.svelte.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { EngineRef, Tab } from '#lib/study.js';
@@ -112,7 +112,8 @@
 	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
-		if (stacked) return crisp(Math.min(room, vw - left - GUTTER));
+		// On a phone the board spans the screen, edge to edge.
+		if (stacked) return vw - 2 * left;
 		const tall = vh - top - 2 * BAR - BELOW;
 		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
@@ -175,6 +176,11 @@
 		else return;
 		e.preventDefault();
 	}
+
+	// A phone shows one tab under the board, and the notes are what's worth seeing there.
+	onMount(() => {
+		if (window.innerWidth < STACKED) tab = 'notes';
+	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
 		{ id: 'moves', label: 'Moves' },
@@ -506,32 +512,53 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	/* A phone: the board edge to edge, everything else full width and tight under it. */
 	@media (max-width: 760px) {
 		.study {
-			--board-size: min(100%, 32rem);
+			--board-size: 100%;
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: repeat(6, auto);
 			grid-template-areas: 'above' 'board' 'steps' 'below' 'actions' 'panel';
 		}
+		.board {
+			justify-self: center;
+			width: var(--board-size);
+		}
+		.board :global(cg-board) {
+			border-radius: 0;
+		}
 		.study > .actions {
 			grid-area: actions;
-			margin-top: var(--space-4);
-			border: 1px solid var(--border);
-			border-radius: var(--radius);
+			border-top: none;
+			border-bottom: 1px solid var(--border);
+			padding: var(--space-2) var(--space-3);
 		}
 		.study > .steps {
 			grid-area: steps;
-			border: 1px solid var(--border);
 			border-top: none;
-			border-radius: 0 0 var(--radius) var(--radius);
-			overflow: hidden;
+			border-bottom: 1px solid var(--border);
+		}
+		.steps button {
+			height: 2.25rem;
 		}
 		.bar {
-			min-height: 48px;
+			min-height: 40px;
 			flex-wrap: wrap;
+			gap: var(--space-1) var(--space-3);
+			padding: var(--space-1) var(--space-3);
+		}
+		.below {
+			border-bottom: 1px solid var(--border);
 		}
 		.panel {
-			margin-top: var(--space-4);
+			border: none;
+			border-radius: 0;
+		}
+		.tabs button {
+			padding: var(--space-2) var(--space-3);
+		}
+		.notes {
+			padding: var(--space-3);
 		}
 		.body {
 			max-height: 18rem;

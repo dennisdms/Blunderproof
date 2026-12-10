@@ -10,6 +10,9 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	// A deck's own pages give a phone's whole screen to the board, with a back button of their own.
+	const immersive = $derived(/^\/decks\/[^/]+/.test(page.url.pathname));
 </script>
 
 <svelte:head>
@@ -18,7 +21,7 @@
 </svelte:head>
 
 <!-- An editor's shell: an activity bar of icons on the left, the page beside it. -->
-<div class="shell">
+<div class="shell" class:immersive>
 	<header>
 		<a class="logo" href={resolve('/')} title="Blunderproof">
 			<img src={favicon} alt="Blunderproof" width="28" height="28" />
@@ -161,6 +164,18 @@
 		}
 		main {
 			padding: var(--space-4) var(--space-4) var(--space-12);
+		}
+	}
+	@media (max-width: 760px) {
+		.immersive {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: 1fr;
+		}
+		.immersive header {
+			display: none;
+		}
+		.immersive main {
+			padding: 0 0 var(--space-6);
 		}
 	}
 </style>

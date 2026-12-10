@@ -183,8 +183,8 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		{ id: 'moves', label: 'Moves' },
 		{ id: 'notes', label: 'Notes' },
+		{ id: 'moves', label: 'Moves' },
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 
@@ -420,7 +420,9 @@
 		background: var(--bg-deep);
 		border-bottom: 1px solid var(--border);
 	}
+	/* The tabs share the bar's full width. */
 	.tabs button {
+		flex: 1;
 		margin-bottom: -1px;
 		border: none;
 		border-right: 1px solid var(--border);
@@ -434,6 +436,9 @@
 		text-transform: uppercase;
 		color: var(--fg-faint);
 		box-shadow: inset 0 2px 0 transparent;
+	}
+	.tabs button:last-child {
+		border-right: none;
 	}
 	.tabs button:hover:not(:disabled) {
 		background: none;

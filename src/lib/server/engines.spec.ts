@@ -72,13 +72,14 @@ describe('engines', () => {
 			error: 'Fake Stockfish is already installed.'
 		});
 
-		expect(await events(engine, 2)).toEqual([
+		expect(await events(engine, 3)).toEqual([
 			{ type: 'ready', name: 'Fake Stockfish' },
 			{
 				type: 'info',
 				fen: START,
 				line: 'info depth 12 multipv 1 score cp 35 nodes 1 pv e2e4 e7e5 g1f3'
-			}
+			},
+			{ type: 'done', fen: START }
 		]);
 
 		await deleteEngine(dir, 'fake-stockfish');

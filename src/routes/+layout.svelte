@@ -39,16 +39,16 @@
 				<span class="label">Decks</span>
 			</a>
 			<a
-				href={resolve('/games')}
-				title="Games"
-				aria-current={page.url.pathname.startsWith('/games') ? 'page' : undefined}
+				href={resolve('/databases')}
+				title="Databases"
+				aria-current={page.url.pathname.startsWith('/databases') ? 'page' : undefined}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
-					<path d="M3.5 12h17M12 3.5v17" />
-					<path d="M7.75 7.75h.01M16.25 16.25h.01" stroke-width="3" />
+					<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
+					<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
+					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
 				</svg>
-				<span class="label">Games</span>
+				<span class="label">Databases</span>
 			</a>
 			<a
 				href={resolve('/engines')}

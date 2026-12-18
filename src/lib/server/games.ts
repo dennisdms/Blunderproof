@@ -1,41 +1,33 @@
 import { createHash } from 'node:crypto';
-import { and, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
-import { parseGames, type ParsedGame } from '../games';
-import { yourNames } from './accounts';
+import type { ParsedGame } from '../games';
 import type { Db } from './db/open';
-import { game, player, type GameRow } from './db/schema';
+import { databaseGame, game, type GameRow } from './db/schema';
 
 export const PAGE_SIZE = 100;
 
-export interface GamesImported {
-	imported: number;
-	/** Games already there. */
-	known: number;
-	errors: string[];
-}
-
-/** Stores every readable game in PGN text, skipping ones already imported. */
-export function importPgn(db: Db, text: string): GamesImported {
-	const { games, errors } = parseGames(text);
-	return { ...storeGames(db, games, { source: 'pgn' }), errors };
-}
-
-/** Stores games, skipping ones already imported. */
+/** Stores games in a database; a game already stored elsewhere is added to it, not stored again. */
 export function storeGames(
 	db: Db,
+	databaseId: string,
 	games: ParsedGame[],
-	from: Pick<GameRow, 'source'> & { playerId?: string }
+	source: GameRow['source']
 ) {
 	let imported = 0;
 	db.transaction((tx) => {
 		for (const g of games) {
-			const added = tx
-				.insert(game)
-				.values({ ...fields(g), ...from, key: gameKey(g) })
+			const key = gameKey(g);
+			tx.insert(game)
+				.values({ ...fields(g), source, key })
 				.onConflictDoNothing()
 				.run();
-			imported += added.changes;
+			const stored = tx.select({ id: game.id }).from(game).where(eq(game.key, key)).get()!;
+			imported += tx
+				.insert(databaseGame)
+				.values({ databaseId, gameId: stored.id })
+				.onConflictDoNothing()
+				.run().changes;
 		}
 	});
 	return { imported, known: games.length - imported };
@@ -54,51 +46,36 @@ const fields = (g: ParsedGame) => ({
 	pgn: g.pgn
 });
 
-/** The game's link where it has one, so the same game from a site and from its PGN is one game. */
+/** The game's link where it has one, so the same game from two databases is one game. */
 export function gameKey(g: ParsedGame): string {
 	if (g.link) return g.link;
 	const played = [g.white, g.black, g.playedAt?.toISOString() ?? '', g.result, g.moves.join(' ')];
 	return `pgn:${createHash('sha256').update(played.join('\n')).digest('hex')}`;
 }
 
-type Sided = Pick<GameRow, 'side' | 'white' | 'black'> & { player: string | null };
-
-/** The side a game is seen from: the one chosen, else yours, else the imported player's, else White. */
-export function sideOf(g: Sided, names: string[]): Color {
+/** The side a game is seen from: the one chosen, else the database player's, else White. */
+export function sideOf(g: Pick<GameRow, 'side' | 'white' | 'black'>, player: string): Color {
 	if (g.side) return g.side;
-	const played = (who: string[]) => {
-		const white = who.includes(g.white.toLowerCase());
-		const black = who.includes(g.black.toLowerCase());
-		return white !== black ? (white ? 'white' : 'black') : undefined;
-	};
-	return played(names) ?? played(g.player ? [g.player.toLowerCase()] : []) ?? 'white';
+	const name = player.toLowerCase();
+	return g.black.toLowerCase() === name && g.white.toLowerCase() !== name ? 'black' : 'white';
 }
 
 export interface GameFilter {
-	/** Only games you played. */
-	mine?: boolean;
-	/** Only games with a player whose name has this in it. */
-	player?: string;
+	/** Only games against an opponent whose name has this in it. */
+	opponent?: string;
 	page?: number;
 }
 
-/** Games newest first, a page at a time, each with the side it's seen from and whether it's yours. */
-export function listGames(db: Db, filter: GameFilter = {}) {
-	const names = yourNames(db);
-	const where: SQL[] = [];
-	if (filter.mine) {
-		if (names.length === 0) return { games: [], total: 0 };
+/** A database's games newest first, a page at a time, each seen from its player's side. */
+export function listGames(db: Db, databaseId: string, player: string, filter: GameFilter = {}) {
+	const where: SQL[] = [eq(databaseGame.databaseId, databaseId)];
+	if (filter.opponent) {
+		const pattern = `%${filter.opponent.replace(/[\\%_]/g, '\\$&')}%`;
+		const name = player.toLowerCase();
 		where.push(
-			or(inArray(sql`lower(${game.white})`, names), inArray(sql`lower(${game.black})`, names))!
+			sql`((lower(${game.white}) = ${name} and ${game.black} like ${pattern} escape '\\') or (lower(${game.black}) = ${name} and ${game.white} like ${pattern} escape '\\'))`
 		);
 	}
-	if (filter.player) {
-		const pattern = `%${filter.player.replace(/[\\%_]/g, '\\$&')}%`;
-		where.push(
-			sql`(${game.white} like ${pattern} escape '\\' or ${game.black} like ${pattern} escape '\\')`
-		);
-	}
-	const condition = where.length ? and(...where) : undefined;
 	const page = Math.max(1, filter.page ?? 1);
 	const rows = db
 		.select({
@@ -110,40 +87,33 @@ export function listGames(db: Db, filter: GameFilter = {}) {
 			result: game.result,
 			timeControl: game.timeControl,
 			playedAt: game.playedAt,
-			source: game.source,
-			side: game.side,
-			player: player.username
+			side: game.side
 		})
-		.from(game)
-		.leftJoin(player, eq(game.playerId, player.id))
-		.where(condition)
+		.from(databaseGame)
+		.innerJoin(game, eq(game.id, databaseGame.gameId))
+		.where(and(...where))
 		.orderBy(desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`))
 		.limit(PAGE_SIZE)
 		.offset((page - 1) * PAGE_SIZE)
 		.all();
-	const total = db.select({ n: count() }).from(game).where(condition).get()?.n ?? 0;
-	const mine = (name: string) => names.includes(name.toLowerCase());
-	return {
-		games: rows.map((g) => ({
-			...g,
-			side: sideOf(g, names),
-			mine: mine(g.white) || mine(g.black)
-		})),
-		total
-	};
+	const total =
+		db
+			.select({ n: count() })
+			.from(databaseGame)
+			.innerJoin(game, eq(game.id, databaseGame.gameId))
+			.where(and(...where))
+			.get()?.n ?? 0;
+	return { games: rows.map((g) => ({ ...g, side: sideOf(g, player) })), total };
 }
 
-export function getGame(db: Db, id: string) {
-	const row = db
-		.select({ game, player: player.username })
-		.from(game)
-		.leftJoin(player, eq(game.playerId, player.id))
-		.where(eq(game.id, id))
-		.get();
-	if (!row) return undefined;
-	const g = { ...row.game, player: row.player };
-	return { ...g, side: sideOf(g, yourNames(db)), link: g.key.startsWith('http') ? g.key : null };
+/** A game, seen from the side of `player`, the database's player it was opened from. */
+export function getGame(db: Db, id: string, player: string) {
+	const g = db.select().from(game).where(eq(game.id, id)).get();
+	return g && { ...g, side: sideOf(g, player), link: g.key.startsWith('http') ? g.key : null };
 }
 
 export const setSide = (db: Db, id: string, side: Color) =>
 	db.update(game).set({ side }).where(eq(game.id, id)).run();
+
+export const gameExists = (db: Db, id: string) =>
+	Boolean(db.select({ id: game.id }).from(game).where(eq(game.id, id)).get());

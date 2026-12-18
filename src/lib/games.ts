@@ -137,3 +137,11 @@ export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 	}
 	return { ucis, fens };
 }
+
+/** A month as `YYYY-MM`, the way people say it: `Mar 2024`. */
+export const formatMonth = (month: string) =>
+	new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+		month: 'short',
+		year: 'numeric',
+		timeZone: 'UTC'
+	});

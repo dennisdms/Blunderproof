@@ -154,6 +154,10 @@
 
 {#snippet head()}
 	<div class="head">
+		<span class="crumb">
+			<a href={resolve('/databases/[id]', { id: data.database.id })}>{data.database.name}</a>
+			<span aria-hidden="true">/</span>
+		</span>
 		<h1>
 			<span>
 				{g.white}{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
@@ -316,6 +320,12 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-4);
+	}
+	.crumb {
+		display: flex;
+		gap: var(--space-2);
+		font-size: var(--text-s);
+		color: var(--fg-faint);
 	}
 	h1 {
 		margin: 0;

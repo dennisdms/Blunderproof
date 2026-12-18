@@ -52,7 +52,15 @@ function fan(name) {
 						'2024.01.10',
 						'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]}'
 					),
-					game(name, 'gamma', 'blitz', '180', '2024.01.11', '1. e4 e5', 'chess960')
+					game(name, 'gamma', 'blitz', '180', '2024.01.11', '1. e4 e5', 'chess960'),
+					game(
+						name,
+						'mated',
+						'blitz',
+						'180',
+						'2024.01.12',
+						'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#'
+					)
 				],
 				'2024/02': [
 					game('beta', name, 'rapid', '600', '2024.02.10', '1. d4 d5 2. c4'),

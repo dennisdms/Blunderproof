@@ -1,18 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 test('analyse a game on the server and review it', async ({ page }) => {
 	await install(page, 'Fake Stockfish');
-	const n = test.info().repeatEachIndex;
-	await page.goto('/games?show=all');
-	await page
-		.getByLabel('PGN', { exact: true })
-		.fill(
-			`[White "Analysed ${n}"]\n[Black "Mated"]\n\n1. e4 {[%clk 0:03:00]} e5 {[%clk 0:02:58]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`
-		);
-	await page.getByRole('button', { name: 'Import PGN' }).click();
-	await page.goto(`/games?show=all&player=Analysed ${n}`);
-	await page.getByRole('row', { name: /Mated/ }).getByRole('link').click();
+	const fan = `E2E-Fan-review-${test.info().repeatEachIndex}`;
+	await createDatabase(page, fan, { until: '2024-01' });
+	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
 
 	await page.getByLabel('Analyse with').selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();

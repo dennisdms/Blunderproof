@@ -1,4 +1,12 @@
-import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	primaryKey,
+	real,
+	sqliteTable,
+	text,
+	unique
+} from 'drizzle-orm/sqlite-core';
 import type { Rating, State } from '../../srs';
 import type { PositionEval } from '../../review';
 import type { Tree } from '../../tree';
@@ -63,45 +71,30 @@ export const reviewLog = sqliteTable(
 	(t) => [index('review_log_card').on(t.cardId)]
 );
 
-/** A name you play under on a site; games where it played are yours. */
-export const account = sqliteTable(
-	'account',
-	{
-		id: integer('id').primaryKey({ autoIncrement: true }),
-		site: text('site', { enum: ['chesscom', 'lichess', 'otb'] }).notNull(),
-		name: text('name').notNull()
-	},
-	(t) => [unique().on(t.site, t.name)]
-);
+/** A collection of games from a source: for now, one Chess.com player's games. */
+export const database = sqliteTable('database', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	source: text('source', { enum: ['chesscom'] }).notNull(),
+	/** The player on the source whose games these are. */
+	username: text('username').notNull(),
+	/** The time classes imported, e.g. `blitz`. */
+	timeClasses: text('time_classes', { mode: 'json' }).$type<string[]>().notNull(),
+	/** The first month imported, as `YYYY-MM`. */
+	since: text('since').notNull(),
+	/** The last month imported, as `YYYY-MM`; Sync starts again from it. */
+	syncedThrough: text('synced_through'),
+	syncedAt: integer('synced_at', { mode: 'timestamp' }),
+	createdAt: integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
 
-export type Account = typeof account.$inferSelect;
+export type Database = typeof database.$inferSelect;
 
-/** Someone whose games are imported from a site, yours or anyone else's. */
-export const player = sqliteTable(
-	'player',
-	{
-		id: text('id')
-			.primaryKey()
-			.$defaultFn(() => crypto.randomUUID()),
-		site: text('site', { enum: ['chesscom'] }).notNull(),
-		username: text('username').notNull(),
-		/** The time classes imported, e.g. `blitz`. */
-		timeClasses: text('time_classes', { mode: 'json' }).$type<string[]>().notNull(),
-		/** The first month imported, as `YYYY-MM`. */
-		since: text('since').notNull(),
-		/** The last month imported, as `YYYY-MM`; Sync starts again from it. */
-		syncedThrough: text('synced_through'),
-		syncedAt: integer('synced_at', { mode: 'timestamp' }),
-		createdAt: integer('created_at', { mode: 'timestamp' })
-			.notNull()
-			.$defaultFn(() => new Date())
-	},
-	(t) => [unique().on(t.site, t.username)]
-);
-
-export type Player = typeof player.$inferSelect;
-
-/** A played game, anyone's: imported from PGN or a site. */
+/** A played game, stored once however many databases have it. */
 export const game = sqliteTable(
 	'game',
 	{
@@ -109,8 +102,6 @@ export const game = sqliteTable(
 			.primaryKey()
 			.$defaultFn(() => crypto.randomUUID()),
 		source: text('source', { enum: ['pgn', 'chesscom'] }).notNull(),
-		/** The player whose import brought the game in. */
-		playerId: text('player_id').references(() => player.id, { onDelete: 'set null' }),
 		/** What makes a game the same one when it's imported again: its link, or a hash of it. */
 		key: text('key').notNull().unique(),
 		white: text('white').notNull(),
@@ -137,6 +128,23 @@ export const game = sqliteTable(
 );
 
 export type GameRow = typeof game.$inferSelect;
+
+/** Which databases have which games. */
+export const databaseGame = sqliteTable(
+	'database_game',
+	{
+		databaseId: text('database_id')
+			.notNull()
+			.references(() => database.id, { onDelete: 'cascade' }),
+		gameId: text('game_id')
+			.notNull()
+			.references(() => game.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.databaseId, t.gameId] }),
+		index('database_game_game').on(t.gameId)
+	]
+);
 
 /** App settings, one value per key. */
 export const setting = sqliteTable('setting', {

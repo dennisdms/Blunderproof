@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addAccount } from './accounts';
 import { openDb } from './db/open';
-import { getGame, importPgn, listGames, setSide } from './games';
+import { getGame, importPgn, listGames, setSide, sideOf } from './games';
 
 const pgn = (white: string, black: string, moves = '1. e4 e5 *') =>
 	`[White "${white}"]\n[Black "${black}"]\n[Date "2024.01.0${white.length}"]\n\n${moves}`;
@@ -43,5 +43,16 @@ describe('games', () => {
 		expect(listGames(db, { player: 'DAVE' }).games.map((g) => g.white)).toEqual(['carol']);
 		expect(listGames(db, { player: '_' }).games.map((g) => g.white)).toEqual(['carol']);
 		expect(listGames(db, { player: '%' }).games).toEqual([]);
+	});
+});
+
+describe('sideOf', () => {
+	const g = { side: null, white: 'Hikaru', black: 'Magnus', player: null };
+	it('sees your games from your side, then the imported player’s, then White’s', () => {
+		expect(sideOf({ ...g, black: 'me' }, ['me'])).toBe('black');
+		expect(sideOf({ ...g, player: 'magnus' }, ['me'])).toBe('black');
+		expect(sideOf({ ...g, white: 'me', player: 'magnus' }, ['me'])).toBe('white');
+		expect(sideOf(g, [])).toBe('white');
+		expect(sideOf({ ...g, side: 'black' }, [])).toBe('black');
 	});
 });

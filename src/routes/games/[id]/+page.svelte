@@ -23,6 +23,10 @@
 		path = result.path;
 	}
 
+	const siteOf = (link: string) =>
+		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
+		new URL(link).hostname;
+
 	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 	const date = $derived(
 		g.playedAt?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
@@ -46,6 +50,10 @@
 			<span>{results[g.result] ?? g.result}</span>
 			{#if g.timeControl}<span>{formatTimeControl(g.timeControl)}</span>{/if}
 			{#if date}<span>{date}</span>{/if}
+			{#if g.link}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
+				<a href={g.link} target="_blank" rel="noreferrer">View on {siteOf(g.link)}</a>
+			{/if}
 		</div>
 	</div>
 {/snippet}

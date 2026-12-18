@@ -1,8 +1,10 @@
 import { fail } from '@sveltejs/kit';
-import { listAccounts } from '#lib/server/accounts.js';
+import { listAccounts, yourNames } from '#lib/server/accounts.js';
 import { db } from '#lib/server/db/index.js';
 import { pgnFromForm } from '#lib/server/form.js';
 import { importPgn, listGames, PAGE_SIZE } from '#lib/server/games.js';
+import { listPlayers } from '#lib/server/players.js';
+import { site } from '#lib/server/sites/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {
@@ -12,7 +14,19 @@ export const load: PageServerLoad = ({ url }) => {
 	const player = url.searchParams.get('player')?.trim() ?? '';
 	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
 	const { games, total } = listGames(db(), { mine: show === 'mine', player, page });
-	return { games, total, page, pages: Math.ceil(total / PAGE_SIZE), show, player, accounts };
+	const sites = (['chesscom'] as const).map((id) => ({ id, ...site(id) }));
+	return {
+		games,
+		total,
+		page,
+		pages: Math.ceil(total / PAGE_SIZE),
+		show,
+		player,
+		accounts,
+		players: listPlayers(db()),
+		sites: sites.map(({ id, name, timeClasses }) => ({ id, name, timeClasses })),
+		yours: yourNames(db())
+	};
 };
 
 export const actions: Actions = {

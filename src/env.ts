@@ -23,6 +23,10 @@ export const variables = defineEnvVars({
 		description: 'Hash table size for each engine, in MB. Defaults to 256.',
 		schema: (value) => count('ENGINE_HASH', value, 256)
 	},
+	CHESSCOM_API: {
+		description: 'Where Chess.com’s public API is. Tests point it at a stand-in.',
+		schema: (value) => value || 'https://api.chess.com/pub'
+	},
 	MCP_TOKEN: {
 		description:
 			'When set, the MCP endpoint at /mcp requires `Authorization: Bearer <token>`. Unset leaves it open.',

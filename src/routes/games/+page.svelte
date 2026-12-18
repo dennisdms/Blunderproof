@@ -3,10 +3,11 @@
 	import { resolve } from '$app/paths';
 	import { formatTimeControl } from '#lib/games.js';
 	import type { PageProps } from './$types';
+	import Players from './Players.svelte';
 
 	let { data, form }: PageProps = $props();
 
-	const sources: Record<string, string> = { pgn: 'PGN' };
+	const sources: Record<string, string> = { pgn: 'PGN', chesscom: 'Chess.com' };
 	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 	const date = (d: Date | null) =>
 		d ? d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
@@ -47,7 +48,7 @@
 	{:else if data.games.length === 0}
 		<p class="muted">
 			{data.total === 0 && !data.player && data.show === 'all'
-				? 'No games yet. Import some below.'
+				? 'No games yet. Import a player’s games or paste PGN below.'
 				: 'No games match.'}
 		</p>
 	{:else}
@@ -92,6 +93,8 @@
 		{/if}
 	{/if}
 
+	<Players players={data.players} sites={data.sites} yours={data.yours} />
+
 	<section aria-labelledby="import">
 		<h2 id="import">Import PGN</h2>
 		<form
@@ -106,7 +109,7 @@
 			</p>
 			<textarea name="pgn" rows="6" aria-label="PGN" placeholder="1. e4 e5 2. Nf3 Nc6 *"></textarea>
 			<input type="file" name="file" accept=".pgn,text/plain" aria-label="PGN file" />
-			<div><button class="primary">Import</button></div>
+			<div><button class="primary">Import PGN</button></div>
 		</form>
 
 		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}

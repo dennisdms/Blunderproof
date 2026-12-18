@@ -4,7 +4,7 @@ import type { Color } from 'chessops/types';
 import { parseGames, type ParsedGame } from '../games';
 import { yourNames } from './accounts';
 import type { Db } from './db/open';
-import { game, type GameRow } from './db/schema';
+import { game, player, type GameRow } from './db/schema';
 
 export const PAGE_SIZE = 100;
 
@@ -18,16 +18,27 @@ export interface GamesImported {
 /** Stores every readable game in PGN text, skipping ones already imported. */
 export function importPgn(db: Db, text: string): GamesImported {
 	const { games, errors } = parseGames(text);
+	return { ...storeGames(db, games, { source: 'pgn' }), errors };
+}
+
+/** Stores games, skipping ones already imported. */
+export function storeGames(
+	db: Db,
+	games: ParsedGame[],
+	from: Pick<GameRow, 'source'> & { playerId?: string }
+) {
 	let imported = 0;
-	for (const g of games) {
-		const added = db
-			.insert(game)
-			.values({ ...fields(g), source: 'pgn', key: gameKey(g) })
-			.onConflictDoNothing()
-			.run();
-		imported += added.changes;
-	}
-	return { imported, known: games.length - imported, errors };
+	db.transaction((tx) => {
+		for (const g of games) {
+			const added = tx
+				.insert(game)
+				.values({ ...fields(g), ...from, key: gameKey(g) })
+				.onConflictDoNothing()
+				.run();
+			imported += added.changes;
+		}
+	});
+	return { imported, known: games.length - imported };
 }
 
 const fields = (g: ParsedGame) => ({
@@ -50,12 +61,17 @@ export function gameKey(g: ParsedGame): string {
 	return `pgn:${createHash('sha256').update(played.join('\n')).digest('hex')}`;
 }
 
-/** The side a game is seen from: the one chosen, else yours, else White. */
-export function sideOf(g: Pick<GameRow, 'side' | 'white' | 'black'>, names: string[]): Color {
+type Sided = Pick<GameRow, 'side' | 'white' | 'black'> & { player: string | null };
+
+/** The side a game is seen from: the one chosen, else yours, else the imported player's, else White. */
+export function sideOf(g: Sided, names: string[]): Color {
 	if (g.side) return g.side;
-	const white = names.includes(g.white.toLowerCase());
-	const black = names.includes(g.black.toLowerCase());
-	return black && !white ? 'black' : 'white';
+	const played = (who: string[]) => {
+		const white = who.includes(g.white.toLowerCase());
+		const black = who.includes(g.black.toLowerCase());
+		return white !== black ? (white ? 'white' : 'black') : undefined;
+	};
+	return played(names) ?? played(g.player ? [g.player.toLowerCase()] : []) ?? 'white';
 }
 
 export interface GameFilter {
@@ -95,9 +111,11 @@ export function listGames(db: Db, filter: GameFilter = {}) {
 			timeControl: game.timeControl,
 			playedAt: game.playedAt,
 			source: game.source,
-			side: game.side
+			side: game.side,
+			player: player.username
 		})
 		.from(game)
+		.leftJoin(player, eq(game.playerId, player.id))
 		.where(condition)
 		.orderBy(desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`))
 		.limit(PAGE_SIZE)
@@ -116,8 +134,15 @@ export function listGames(db: Db, filter: GameFilter = {}) {
 }
 
 export function getGame(db: Db, id: string) {
-	const row = db.select().from(game).where(eq(game.id, id)).get();
-	return row && { ...row, side: sideOf(row, yourNames(db)), sideChosen: row.side };
+	const row = db
+		.select({ game, player: player.username })
+		.from(game)
+		.leftJoin(player, eq(game.playerId, player.id))
+		.where(eq(game.id, id))
+		.get();
+	if (!row) return undefined;
+	const g = { ...row.game, player: row.player };
+	return { ...g, side: sideOf(g, yourNames(db)), link: g.key.startsWith('http') ? g.key : null };
 }
 
 export const setSide = (db: Db, id: string, side: Color) =>

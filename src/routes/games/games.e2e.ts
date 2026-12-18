@@ -12,13 +12,13 @@ test('import PGN, see your games from your side, explore a game', async ({ page 
 		'[White "Bad"]\n[Black "Game"]\n\n1. e4 Ke7 *'
 	].join('\n\n');
 	await page.getByLabel('PGN', { exact: true }).fill(games);
-	await page.getByRole('button', { name: 'Import' }).click();
+	await page.getByRole('button', { name: 'Import PGN' }).click();
 	await expect(page.getByRole('status')).toHaveText('Imported 3 games.');
 	await expect(page.getByRole('alert')).toContainText('Game 4 (Bad vs Game): illegal move Ke7');
 
 	// Importing again adds nothing.
 	await page.getByLabel('PGN', { exact: true }).fill(games);
-	await page.getByRole('button', { name: 'Import' }).click();
+	await page.getByRole('button', { name: 'Import PGN' }).click();
 	await expect(page.getByRole('status')).toHaveText('Imported 0 games; 3 already here.');
 
 	await page.goto('/settings');

@@ -38,7 +38,11 @@ export default defineConfig(
 	},
 	{
 		// Test fixtures stand in for files users upload, so they aren't part of the TypeScript project.
-		files: ['tests/fixtures/fake-engine', 'tests/fixtures/fake-lc0'],
+		files: [
+			'tests/fixtures/fake-engine',
+			'tests/fixtures/fake-lc0',
+			'tests/fixtures/fake-chesscom'
+		],
 		extends: [ts.configs.disableTypeChecked],
 		languageOptions: { parserOptions: { projectService: false } }
 	},

@@ -39,6 +39,18 @@
 				<span class="label">Decks</span>
 			</a>
 			<a
+				href={resolve('/games')}
+				title="Games"
+				aria-current={page.url.pathname.startsWith('/games') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+					<path d="M3.5 12h17M12 3.5v17" />
+					<path d="M7.75 7.75h.01M16.25 16.25h.01" stroke-width="3" />
+				</svg>
+				<span class="label">Games</span>
+			</a>
+			<a
 				href={resolve('/engines')}
 				title="Engines"
 				aria-current={page.url.pathname.startsWith('/engines') ? 'page' : undefined}
@@ -49,6 +61,21 @@
 					<path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" />
 				</svg>
 				<span class="label">Engines</span>
+			</a>
+		</nav>
+		<nav class="end" aria-label="Settings">
+			<a
+				href={resolve('/settings')}
+				title="Settings"
+				aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="12" cy="12" r="3" />
+					<path
+						d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"
+					/>
+				</svg>
+				<span class="label">Settings</span>
 			</a>
 		</nav>
 	</header>
@@ -90,6 +117,9 @@
 		display: flex;
 		flex-direction: column;
 		align-self: stretch;
+	}
+	nav.end {
+		margin-top: auto;
 	}
 	nav a {
 		position: relative;
@@ -150,6 +180,9 @@
 		nav {
 			flex-direction: row;
 			gap: var(--space-2);
+		}
+		nav.end {
+			margin: 0 0 0 auto;
 		}
 		nav a {
 			padding: var(--space-2) var(--space-3);

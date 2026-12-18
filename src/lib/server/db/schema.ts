@@ -61,3 +61,51 @@ export const reviewLog = sqliteTable(
 	},
 	(t) => [index('review_log_card').on(t.cardId)]
 );
+
+/** A name you play under on a site; games where it played are yours. */
+export const account = sqliteTable(
+	'account',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		site: text('site', { enum: ['chesscom', 'lichess', 'otb'] }).notNull(),
+		name: text('name').notNull()
+	},
+	(t) => [unique().on(t.site, t.name)]
+);
+
+export type Account = typeof account.$inferSelect;
+
+/** A played game, anyone's: imported from PGN or a site. */
+export const game = sqliteTable(
+	'game',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		source: text('source', { enum: ['pgn'] }).notNull(),
+		/** What makes a game the same one when it's imported again: its link, or a hash of it. */
+		key: text('key').notNull().unique(),
+		white: text('white').notNull(),
+		black: text('black').notNull(),
+		whiteElo: integer('white_elo'),
+		blackElo: integer('black_elo'),
+		/** `1-0`, `0-1`, `1/2-1/2` or `*`. */
+		result: text('result').notNull(),
+		/** As PGN gives it, e.g. `600+5`. */
+		timeControl: text('time_control'),
+		playedAt: integer('played_at', { mode: 'timestamp_ms' }),
+		/** The main line, as SAN. */
+		moves: text('moves', { mode: 'json' }).$type<string[]>().notNull(),
+		/** Seconds left on the mover's clock after each move, where the PGN has `%clk`. */
+		clocks: text('clocks', { mode: 'json' }).$type<(number | null)[]>(),
+		pgn: text('pgn').notNull(),
+		/** The side it's viewed from, when chosen; otherwise worked out from who played. */
+		side: text('side', { enum: ['white', 'black'] }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('game_played_at').on(t.playedAt)]
+);
+
+export type GameRow = typeof game.$inferSelect;

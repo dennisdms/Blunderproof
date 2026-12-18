@@ -1,0 +1,121 @@
+import { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
+import { emptyHeaders, makePgn, parseComment, parsePgn, startingPosition } from 'chessops/pgn';
+import { makeSan, parseSan } from 'chessops/san';
+import type { MoveNode, Tree } from './tree';
+
+/** A game read from PGN: its players, result and main line. */
+export interface ParsedGame {
+	white: string;
+	black: string;
+	whiteElo: number | null;
+	blackElo: number | null;
+	result: string;
+	timeControl: string | null;
+	playedAt: Date | null;
+	/** The game's page on the site it was played on, when the PGN links to one. */
+	link: string | null;
+	moves: string[];
+	clocks: (number | null)[] | null;
+	pgn: string;
+}
+
+export interface GamesImport {
+	games: ParsedGame[];
+	errors: string[];
+}
+
+const START = makeFen(Chess.default().toSetup());
+
+/** Reads every game in PGN text; games that can't be read are listed in `errors`. */
+export function parseGames(text: string): GamesImport {
+	const games: ParsedGame[] = [];
+	const errors: string[] = [];
+	const parsed = parsePgn(text, emptyHeaders);
+	parsed.forEach((game, g) => {
+		const h = game.headers;
+		const white = h.get('White') || '?';
+		const black = h.get('Black') || '?';
+		const name = `Game ${g + 1} (${white} vs ${black})`;
+		const start = startingPosition(h);
+		if (start.isErr || start.value.rules !== 'chess' || makeFen(start.value.toSetup()) !== START) {
+			errors.push(`${name}: only standard chess from the usual starting position is supported`);
+			return;
+		}
+		const pos = start.value;
+		const moves: string[] = [];
+		const clocks: (number | null)[] = [];
+		for (const node of game.moves.mainlineNodes()) {
+			const move = parseSan(pos, node.data.san);
+			if (!move) {
+				errors.push(`${name}: illegal move ${node.data.san} at ply ${moves.length + 1}`);
+				return;
+			}
+			moves.push(makeSan(pos, move));
+			pos.play(move);
+			const clock = (node.data.comments ?? []).map(parseComment).find((c) => c.clock !== undefined);
+			clocks.push(clock?.clock ?? null);
+		}
+		if (moves.length === 0) {
+			errors.push(`${name}: no moves`);
+			return;
+		}
+		const site = h.get('Site');
+		games.push({
+			white,
+			black,
+			whiteElo: elo(h.get('WhiteElo')),
+			blackElo: elo(h.get('BlackElo')),
+			result: h.get('Result') || '*',
+			timeControl: h.get('TimeControl') || null,
+			playedAt: playedAt(h),
+			link: h.get('Link') || (site && /^https?:\/\//.test(site) ? site : null),
+			moves,
+			clocks: clocks.some((c) => c !== null) ? clocks : null,
+			pgn: makePgn(game)
+		});
+	});
+	if (parsed.length === 0) errors.push('No games found in PGN');
+	return { games, errors };
+}
+
+function elo(value: string | undefined): number | null {
+	const n = Number(value);
+	return value && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** When the game was played, from `UTCDate`/`UTCTime` or `Date`/`Time`; null unless the date is complete. */
+function playedAt(h: Map<string, string>): Date | null {
+	const utc = h.has('UTCDate');
+	const date = h.get(utc ? 'UTCDate' : 'Date')?.match(/^(\d{4})\.(\d{2})\.(\d{2})$/);
+	if (!date) return null;
+	const time = h.get(utc ? 'UTCTime' : 'Time')?.match(/^(\d{2}):(\d{2}):(\d{2})$/);
+	const [, y, m, d] = date.map(Number);
+	const [, hh, mm, ss] = time ? time.map(Number) : [0, 0, 0, 0];
+	const at = new Date(Date.UTC(y, m - 1, d, hh, mm, ss));
+	return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** A game's moves as a one-line tree, for the move list and board. */
+export function gameTree(moves: string[]): Tree {
+	const root: Tree = { children: [] };
+	let at: Tree | MoveNode = root;
+	for (const san of moves) {
+		const node: MoveNode = { san, children: [] };
+		at.children.push(node);
+		at = node;
+	}
+	return root;
+}
+
+/** A PGN time control, e.g. `600+5`, as people say it: `10+5`; daily games as days per move. */
+export function formatTimeControl(tc: string | null): string {
+	if (!tc || tc === '-' || tc === '?') return '—';
+	const daily = tc.match(/^1\/(\d+)$/);
+	if (daily) return `${Number(daily[1]) / 86400}d`;
+	const live = tc.match(/^(\d+)(?:\+(\d+))?$/);
+	if (!live) return tc;
+	const base = Number(live[1]);
+	const minutes = base >= 60 ? String(base / 60).replace(/\.(\d)\d+$/, '.$1') : `${base}s`;
+	return live[2] && live[2] !== '0' ? `${minutes}+${live[2]}` : minutes;
+}

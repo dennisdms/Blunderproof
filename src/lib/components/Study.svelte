@@ -44,8 +44,8 @@
 		caption?: Snippet;
 		/** The right end of the bar below the board. */
 		corner?: Snippet;
-		/** The Notes tab. */
-		notes: Snippet;
+		/** The Notes tab; without it there's no such tab. */
+		notes?: Snippet;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
@@ -179,11 +179,11 @@
 
 	// A phone shows one tab under the board, and the notes are what's worth seeing there.
 	onMount(() => {
-		if (window.innerWidth < STACKED) tab = 'notes';
+		if (window.innerWidth < STACKED && notes) tab = 'notes';
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		{ id: 'notes', label: 'Notes' },
+		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
 		{ id: 'moves', label: 'Moves' },
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
@@ -339,7 +339,7 @@
 					}}
 				/>
 			{:else}
-				<div class="notes">{@render notes()}</div>
+				<div class="notes">{@render notes?.()}</div>
 			{/if}
 		</div>
 		{#if actions && !stacked}<div class="actions">{@render actions()}</div>{/if}

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { formatTimeControl, gameTree, parseGames } from './games';
+
+const CHESSCOM = `[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2024.03.05"]
+[White "alice"]
+[Black "bob"]
+[Result "1-0"]
+[WhiteElo "1500"]
+[BlackElo "1480"]
+[TimeControl "180+2"]
+[UTCDate "2024.03.05"]
+[UTCTime "18:30:00"]
+[Link "https://www.chess.com/game/live/123"]
+
+1. e4 {[%clk 0:03:01.5]} 1... e5 {[%clk 0:02:59]} 2. Qh5 {[%clk 0:03:00]} 2... Nc6 {[%clk 0:02:58]} 3. Bc4 Nf6 4. Qxf7# 1-0`;
+
+describe('parseGames', () => {
+	it('reads players, ratings, time, link, moves and clocks', () => {
+		const { games, errors } = parseGames(CHESSCOM);
+		expect(errors).toEqual([]);
+		expect(games[0]).toMatchObject({
+			white: 'alice',
+			black: 'bob',
+			whiteElo: 1500,
+			blackElo: 1480,
+			result: '1-0',
+			timeControl: '180+2',
+			playedAt: new Date('2024-03-05T18:30:00Z'),
+			link: 'https://www.chess.com/game/live/123',
+			moves: ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#']
+		});
+		expect(games[0].clocks).toEqual([181.5, 179, 180, 178, null, null, null]);
+	});
+
+	it('takes a Lichess-style Site URL as the link and leaves out missing headers', () => {
+		const { games } = parseGames('[Site "https://lichess.org/abcd1234"]\n\n1. d4 d5 *');
+		expect(games[0]).toMatchObject({
+			white: '?',
+			whiteElo: null,
+			result: '*',
+			playedAt: null,
+			link: 'https://lichess.org/abcd1234',
+			clocks: null
+		});
+	});
+
+	it('names the games it skips and keeps the rest', () => {
+		const pgn = [
+			'[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Ke3 *',
+			'[White "C"]\n[Black "D"]\n[Variant "Chess960"]\n[SetUp "1"]\n[FEN "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1"]\n\n1. e4 *',
+			'[White "E"]\n[Black "F"]\n[Variant "Crazyhouse"]\n\n1. e4 *',
+			'[White "G"]\n[Black "H"]\n\n*',
+			'[White "I"]\n[Black "J"]\n\n1. c4 *'
+		].join('\n\n');
+		const { games, errors } = parseGames(pgn);
+		expect(games.map((g) => g.white)).toEqual(['I']);
+		expect(errors).toEqual([
+			'Game 1 (A vs B): illegal move Ke3 at ply 3',
+			'Game 2 (C vs D): only standard chess from the usual starting position is supported',
+			'Game 3 (E vs F): only standard chess from the usual starting position is supported',
+			'Game 4 (G vs H): no moves'
+		]);
+	});
+});
+
+describe('gameTree', () => {
+	it('is one line of moves', () => {
+		expect(gameTree(['e4', 'e5'])).toEqual({
+			children: [{ san: 'e4', children: [{ san: 'e5', children: [] }] }]
+		});
+	});
+});
+
+describe('formatTimeControl', () => {
+	it.each([
+		['180+2', '3+2'],
+		['600', '10'],
+		['90+0', '1.5'],
+		['30', '30s'],
+		['1/86400', '1d'],
+		['-', '—'],
+		[null, '—']
+	])('%s → %s', (tc, shown) => expect(formatTimeControl(tc)).toBe(shown));
+});

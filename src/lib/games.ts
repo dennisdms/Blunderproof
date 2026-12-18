@@ -109,7 +109,7 @@ export function gameTree(moves: string[]): Tree {
 	return root;
 }
 
-/** A PGN time control, e.g. `600+5`, as people say it: `10+5`; daily games as days per move. */
+/** A PGN time control, e.g. `600+5`, as people say it: `10+5`, `3 min`; daily games as days per move. */
 export function formatTimeControl(tc: string | null): string {
 	if (!tc || tc === '-' || tc === '?') return '—';
 	const daily = tc.match(/^1\/(\d+)$/);
@@ -117,8 +117,10 @@ export function formatTimeControl(tc: string | null): string {
 	const live = tc.match(/^(\d+)(?:\+(\d+))?$/);
 	if (!live) return tc;
 	const base = Number(live[1]);
+	const increment = live[2] && live[2] !== '0' ? live[2] : undefined;
 	const minutes = base >= 60 ? String(base / 60).replace(/\.(\d)\d+$/, '.$1') : `${base}s`;
-	return live[2] && live[2] !== '0' ? `${minutes}+${live[2]}` : minutes;
+	if (increment) return `${minutes}+${increment}`;
+	return base >= 60 ? `${minutes} min` : minutes;
 }
 
 /** A game's moves as UCI, and the position before each move and after the last, as FEN. */

@@ -50,6 +50,12 @@
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
+		/** The Notes tab's name, for pages whose notes are something else. */
+		notesLabel?: string;
+		/** An eval to show in the eval bar while the live engine is off, e.g. a stored one. */
+		evaluation?: { win: number; label: string };
+		/** A mark after a move in the move list. */
+		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 	}
 
 	let {
@@ -70,7 +76,10 @@
 		corner,
 		notes,
 		actions,
-		engines
+		engines,
+		notesLabel = 'Notes',
+		evaluation: stored,
+		mark
 	}: Props = $props();
 
 	const GUTTER = 16;
@@ -108,7 +117,7 @@
 	});
 
 	const stacked = $derived(vw > 0 && vw < STACKED);
-	const evalWidth = $derived(engines?.length && !stacked ? EVAL : 0);
+	const evalWidth = $derived((engines?.length || stored) && !stacked ? EVAL : 0);
 	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
@@ -183,7 +192,7 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
+		...(notes ? [{ id: 'notes' as const, label: notesLabel }] : []),
 		{ id: 'moves', label: 'Moves' },
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
@@ -234,8 +243,9 @@
 		}
 	});
 	const best = $derived(analysis?.lines[0]?.score);
+	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
 	const evaluation = $derived.by(() => {
-		if (!analysis || engine?.kind !== 'search') return undefined;
+		if (!live) return stored;
 		if (outcome) {
 			const win = outcome.winner === 'white' ? 100 : outcome.winner === 'black' ? 0 : 50;
 			return { win, label: outcome.winner === 'white' ? '1–0' : outcome.winner ? '0–1' : '½–½' };
@@ -266,7 +276,7 @@
 <div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
 	{#if evalWidth > 0}
 		<div class="eval">
-			{#if analysis && engine?.kind === 'search'}<EvalBar
+			{#if live || stored}<EvalBar
 					win={evaluation?.win}
 					label={evaluation?.label}
 					orientation={color}
@@ -313,7 +323,16 @@
 		<div class="body" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 			{#if tab === 'moves'}
 				<div class="notation" bind:this={list}>
-					<MoveTree {tree} current={path} {color} {onselect} {visible} comments={false} {empty} />
+					<MoveTree
+						{tree}
+						current={path}
+						{color}
+						{onselect}
+						{visible}
+						comments={false}
+						{empty}
+						{mark}
+					/>
 				</div>
 			{:else if tab === 'analysis' && engines}
 				<AnalysisTab

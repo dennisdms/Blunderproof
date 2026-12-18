@@ -7,8 +7,10 @@ export const preset = (page: Page, name: string) =>
 export async function install(page: Page, name: string) {
 	await page.goto('/engines');
 	const installed = preset(page, name).getByText('Installed', { exact: true });
-	if (!(await installed.isVisible())) {
-		await preset(page, name).getByRole('button', { name: 'Install' }).click();
+	const button = preset(page, name).getByRole('button', { name: 'Install' });
+	// Another test may be installing it already; then there's no button and this waits for it.
+	if (!(await installed.isVisible()) && (await button.isVisible())) {
+		await button.click();
 		await expect(
 			preset(page, name).getByRole('status').or(preset(page, name).getByRole('alert'))
 		).toBeVisible();

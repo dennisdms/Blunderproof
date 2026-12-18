@@ -14,6 +14,8 @@
 		comments?: boolean;
 		/** Shown while there are no moves. */
 		empty?: string;
+		/** A mark after a move, like its class in a game review. */
+		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 	}
 
 	let {
@@ -23,7 +25,8 @@
 		onselect,
 		visible = () => true,
 		comments = true,
-		empty = 'No moves yet. Play the first move on the board.'
+		empty = 'No moves yet. Play the first move on the board.',
+		mark
 	}: Props = $props();
 
 	/** Children that are shown, with their index in the tree; the first one is drawn as the main line. */
@@ -94,6 +97,10 @@
 		onclick={() => onselect(path)}
 	>
 		<San san={node.san} />
+		{#if mark?.(path)}
+			{@const m = mark(path)!}
+			<span class="mark {m.id}" title={m.label} aria-label={m.label}>{m.symbol}</span>
+		{/if}
 	</button>
 {/snippet}
 
@@ -168,6 +175,21 @@
 </div>
 
 <style>
+	.mark {
+		margin-left: 0.3em;
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
+	.mark.inaccuracy {
+		color: var(--yellow);
+	}
+	.mark.mistake {
+		color: var(--accent);
+	}
+	.mark.blunder {
+		color: var(--danger);
+		font-weight: 700;
+	}
 	.moves {
 		font-family: var(--mono);
 		font-size: var(--text-s);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// A stand-in for Chess.com's public API, for tests. `e2e-fan` has games in three months of 2024;
-// March gains a game after it's first fetched, as if it was played since. `slowpoke` is rate limited.
+// A stand-in for Chess.com's public API, for tests. Each `e2e-fan…` player has games in three
+// months of 2024; March gains a game after it's first fetched, as if it was played since.
+// `slowpoke` is rate limited.
 import { createServer } from 'node:http';
 
 const port = Number(process.argv[2] ?? 4175);
@@ -33,26 +34,36 @@ function game(white, black, timeClass, tc, date, moves, rules = 'chess') {
 	};
 }
 
-const months = {
-	'2024/01': [
-		game(
-			'E2E-Fan',
-			'alpha',
-			'blitz',
-			'180+2',
-			'2024.01.10',
-			'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]}'
-		),
-		game('E2E-Fan', 'gamma', 'blitz', '180', '2024.01.11', '1. e4 e5', 'chess960')
-	],
-	'2024/02': [
-		game('beta', 'E2E-Fan', 'rapid', '600', '2024.02.10', '1. d4 d5 2. c4'),
-		game('E2E-Fan', 'delta', 'bullet', '60', '2024.02.11', '1. c4 c5')
-	],
-	'2024/03': [game('E2E-Fan', 'epsilon', 'daily', '1/86400', '2024.03.01', '1. Nf3 Nf6')]
-};
-const later = game('zeta', 'E2E-Fan', 'daily', '1/86400', '2024.03.20', '1. g3 g6');
-let marchFetched = false;
+/** A fan's games by month, made on first request; `name` is how they spell it. */
+const fans = new Map();
+function fan(name) {
+	const key = name.toLowerCase();
+	if (!fans.has(key)) {
+		fans.set(key, {
+			marchFetched: false,
+			later: game('zeta', name, 'daily', '1/86400', '2024.03.20', '1. g3 g6'),
+			months: {
+				'2024/01': [
+					game(
+						name,
+						'alpha',
+						'blitz',
+						'180+2',
+						'2024.01.10',
+						'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]}'
+					),
+					game(name, 'gamma', 'blitz', '180', '2024.01.11', '1. e4 e5', 'chess960')
+				],
+				'2024/02': [
+					game('beta', name, 'rapid', '600', '2024.02.10', '1. d4 d5 2. c4'),
+					game(name, 'delta', 'bullet', '60', '2024.02.11', '1. c4 c5')
+				],
+				'2024/03': [game(name, 'epsilon', 'daily', '1/86400', '2024.03.01', '1. Nf3 Nf6')]
+			}
+		});
+	}
+	return fans.get(key);
+}
 
 createServer((req, res) => {
 	const send = (status, body) => {
@@ -60,21 +71,25 @@ createServer((req, res) => {
 		res.end(JSON.stringify(body));
 	};
 	const m = req.url.match(/^\/pub\/player\/([^/]+)(\/games\/(archives|(\d{4}\/\d{2})))?$/);
-	if (!m || !['e2e-fan', 'slowpoke'].includes(m[1]))
+	const user = m && decodeURIComponent(m[1]);
+	if (!m || !(user.startsWith('e2e-fan') || user === 'slowpoke')) {
 		return send(404, { code: 0, message: 'not found' });
-	if (m[1] === 'slowpoke' && m[2]) return send(429, { message: 'slow down' });
-	if (!m[2]) return send(200, { username: m[1] });
+	}
+	if (user === 'slowpoke' && m[2]) return send(429, { message: 'slow down' });
+	if (!m[2]) return send(200, { username: user });
+	// The fan's name as the test spells it comes from the games, made the first time it's asked.
+	const f = fan(user.replace('e2e-fan', 'E2E-Fan'));
 	if (m[3] === 'archives') {
 		return send(200, {
-			archives: Object.keys(months).map(
+			archives: Object.keys(f.months).map(
 				(k) => `http://localhost:${port}/pub/player/${m[1]}/games/${k}`
 			)
 		});
 	}
-	const games = [...(months[m[4]] ?? [])];
+	const games = [...(f.months[m[4]] ?? [])];
 	if (m[4] === '2024/03') {
-		if (marchFetched) games.push(later);
-		marchFetched = true;
+		if (f.marchFetched) games.push(f.later);
+		f.marchFetched = true;
 	}
 	send(200, { games });
 }).listen(port);

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('import a Chess.com player’s games, then sync newer ones', async ({ page }) => {
-	await page.goto('/games?show=all');
-	await page.getByLabel('Chess.com username').fill('E2E-Fan');
+	// Repeated runs share the server, so each imports its own player and lists only their games.
+	const fan = `E2E-Fan-${test.info().repeatEachIndex}`;
+	await page.goto(`/games?show=all&player=${fan}`);
+	await page.getByLabel('Chess.com username').fill(fan);
 	await page.getByLabel('This is me').check();
 	await page.getByLabel('bullet').uncheck();
 	await page.getByLabel('From').fill('2024-01');
@@ -10,23 +12,23 @@ test('import a Chess.com player’s games, then sync newer ones', async ({ page 
 	await page.getByRole('button', { name: 'Import games' }).click();
 
 	// Blitz and rapid come in; Chess960 and bullet don't.
-	await expect(page.getByRole('status')).toHaveText('Imported 2 new games for E2E-Fan.');
+	await expect(page.getByRole('status')).toHaveText(`Imported 2 new games for ${fan}.`);
 	await expect(page.getByRole('row', { name: /alpha/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /beta/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /gamma|delta/ })).toHaveCount(0);
-	const player = page.getByRole('listitem').filter({ hasText: 'E2E-Fan' });
+	const player = page.getByRole('listitem').filter({ hasText: fan });
 	await expect(player).toContainText('you');
 	await expect(player).toContainText('Through Feb 2024');
 
 	// Sync fetches February again and everything since.
-	await page.getByRole('button', { name: 'Sync E2E-Fan' }).click();
+	await page.getByRole('button', { name: `Sync ${fan}` }).click();
 	await expect(page.getByRole('status')).toHaveText(
-		'Imported 1 new game for E2E-Fan; 1 already here.'
+		`Imported 1 new game for ${fan}; 1 already here.`
 	);
 	await expect(page.getByRole('row', { name: /epsilon/ })).toBeVisible();
-	await page.getByRole('button', { name: 'Sync E2E-Fan' }).click();
+	await page.getByRole('button', { name: `Sync ${fan}` }).click();
 	await expect(page.getByRole('status')).toHaveText(
-		'Imported 1 new game for E2E-Fan; 1 already here.'
+		`Imported 1 new game for ${fan}; 1 already here.`
 	);
 	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
 

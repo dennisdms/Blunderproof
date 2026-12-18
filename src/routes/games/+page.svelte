@@ -24,7 +24,9 @@
 		<!-- One form, so the player filter is kept when switching between Mine and All. -->
 		<form method="GET" role="search">
 			<!-- Enter in the search box submits the first button: this one, keeping the current view. -->
-			<button hidden name="show" value={data.show} tabindex="-1">Filter</button>
+			<button class="default" name="show" value={data.show} tabindex="-1" aria-hidden="true">
+				Filter
+			</button>
 			<div class="show" role="group" aria-label="Show">
 				<button name="show" value="mine" aria-pressed={data.show === 'mine'}>Mine</button>
 				<button name="show" value="all" aria-pressed={data.show === 'all'}>All</button>
@@ -148,6 +150,16 @@
 		border-radius: var(--radius);
 		overflow: hidden;
 		font-size: var(--text-s);
+	}
+	/* Not shown, but still the form's default button. */
+	.default {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		border: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 	form[role='search'] {
 		display: flex;

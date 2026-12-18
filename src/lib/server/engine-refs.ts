@@ -1,5 +1,6 @@
-import { ENGINE_CATALOG, ENGINES_DIR } from '$app/env/private';
+import { ENGINE_CATALOG, ENGINE_HASH, ENGINE_THREADS, ENGINES_DIR } from '$app/env/private';
 import type { EngineRef } from '../study';
+import type { AnalysisSetup } from './analyses';
 import { loadCatalog } from './catalog';
 import { findEngines, probeEngine } from './engines';
 
@@ -23,3 +24,9 @@ export async function engineRefs(): Promise<EngineRef[]> {
 		)
 	).flat();
 }
+
+/** Game analysis runs installed search engines with the server's engine settings. */
+export const analysisSetup: AnalysisSetup = {
+	engine: (id) => findEngines(ENGINES_DIR).find((e) => e.id === id && e.kind === 'search'),
+	options: { threads: ENGINE_THREADS, hash: ENGINE_HASH }
+};

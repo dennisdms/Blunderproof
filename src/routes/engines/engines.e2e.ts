@@ -1,27 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { click } from '../board.helpers';
+import { install, preset } from '../engines.helpers';
 
 // The test server offers local stand-ins (tests/fixtures/catalog.ts) and starts with none installed.
 // Repeated runs share it: they install the same Stockfish and Maia, and each has its own to break
 // and delete.
-
-const preset = (page: Page, name: string) => page.getByRole('listitem', { name, exact: true });
-
-/** Installs the engine, or waits while another run does. */
-async function install(page: Page, name: string) {
-	await page.goto('/engines');
-	const installed = preset(page, name).getByText('Installed', { exact: true });
-	if (!(await installed.isVisible())) {
-		await preset(page, name).getByRole('button', { name: 'Install' }).click();
-		await expect(
-			preset(page, name).getByRole('status').or(preset(page, name).getByRole('alert'))
-		).toBeVisible();
-	}
-	await expect(async () => {
-		await page.reload();
-		await expect(installed).toBeVisible({ timeout: 500 });
-	}).toPass();
-}
 
 /** Chooses the engine, when there's more than one to choose from. */
 async function pick(page: Page, name: string) {

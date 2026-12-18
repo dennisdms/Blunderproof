@@ -1,5 +1,6 @@
 import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 import type { Rating, State } from '../../srs';
+import type { PositionEval } from '../../review';
 import type { Tree } from '../../tree';
 
 export const deck = sqliteTable('deck', {
@@ -136,3 +137,33 @@ export const game = sqliteTable(
 );
 
 export type GameRow = typeof game.$inferSelect;
+
+/** App settings, one value per key. */
+export const setting = sqliteTable('setting', {
+	key: text('key').primaryKey(),
+	value: text('value', { mode: 'json' }).notNull()
+});
+
+/** An engine's evals of every position in a game; one per game and engine. */
+export const analysis = sqliteTable(
+	'analysis',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: text('game_id')
+			.notNull()
+			.references(() => game.id, { onDelete: 'cascade' }),
+		engineId: text('engine_id').notNull(),
+		engineName: text('engine_name').notNull(),
+		depth: integer('depth').notNull(),
+		status: text('status', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
+		error: text('error'),
+		/** One per position analysed so far, from the starting position on. */
+		evals: text('evals', { mode: 'json' }).$type<PositionEval[]>().notNull().default([]),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [unique().on(t.gameId, t.engineId)]
+);
+
+export type AnalysisRow = typeof analysis.$inferSelect;

@@ -2,6 +2,7 @@ import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { emptyHeaders, makePgn, parseComment, parsePgn, startingPosition } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
+import { makeUci } from 'chessops/util';
 import type { MoveNode, Tree } from './tree';
 
 /** A game read from PGN: its players, result and main line. */
@@ -118,4 +119,19 @@ export function formatTimeControl(tc: string | null): string {
 	const base = Number(live[1]);
 	const minutes = base >= 60 ? String(base / 60).replace(/\.(\d)\d+$/, '.$1') : `${base}s`;
 	return live[2] && live[2] !== '0' ? `${minutes}+${live[2]}` : minutes;
+}
+
+/** A game's moves as UCI, and the position before each move and after the last, as FEN. */
+export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
+	const pos = Chess.default();
+	const ucis: string[] = [];
+	const fens = [makeFen(pos.toSetup())];
+	for (const san of sans) {
+		const move = parseSan(pos, san);
+		if (!move) break;
+		ucis.push(makeUci(move));
+		pos.play(move);
+		fens.push(makeFen(pos.toSetup()));
+	}
+	return { ucis, fens };
 }

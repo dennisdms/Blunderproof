@@ -41,14 +41,55 @@
 		</div>
 		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 	</section>
+
+	<section aria-labelledby="analysis">
+		<h2 id="analysis">Game analysis</h2>
+		<form
+			class="panel depth"
+			method="POST"
+			action="?/depth"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+		>
+			<label>
+				Depth
+				<input name="depth" type="number" min="8" max="40" value={data.depth} required />
+			</label>
+			<button>Save</button>
+			<span class="muted">
+				How deep the engine searches each position of a game. Deeper is slower and surer.
+			</span>
+		</form>
+		{#if form?.depthError}<p class="error" role="alert">{form.depthError}</p>{/if}
+		{#if form?.depthSaved}<p role="status">Saved.</p>{/if}
+	</section>
 </div>
 
 <style>
 	.page {
 		max-width: 40rem;
 	}
+	section + section {
+		margin-top: var(--space-8);
+	}
 	h2 {
 		margin-top: 0;
+	}
+	.depth {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3) var(--space-4);
+		padding: var(--space-4);
+	}
+	.depth input {
+		width: 5rem;
+		margin-left: var(--space-2);
+	}
+	.depth .muted {
+		font-size: var(--text-s);
+		flex: 1 1 16rem;
 	}
 	.panel {
 		border: 1px solid var(--border);

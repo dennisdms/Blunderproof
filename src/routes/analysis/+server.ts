@@ -53,7 +53,7 @@ export const GET: RequestHandler = ({ url, request }) => {
 				(e) => {
 					if (e.type === 'ready') send('ready', { session: s.id, name: e.name });
 					else if (e.type === 'info') send('info', { fen: e.fen, line: e.line });
-					else {
+					else if (e.type === 'failed') {
 						send('failed', { error: e.error });
 						end();
 					}

@@ -3,6 +3,15 @@
 import { createInterface } from 'node:readline';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w';
+// For reviews: after 1. e4 e5 2. Nf3, Black hangs the queen with 2...Qh4 (or 2...Qg5).
+// Scores are from the side to move, as engines give them.
+const SCRIPT = {
+	'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b': [0, 'b8c6 f1c4'],
+	'rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w': [900, 'f3h4 b8c6'],
+	'rnb1kbnr/pppp1ppp/8/4p1q1/4P3/5N2/PPPP1PPP/RNBQKB1R w': [900, 'f3g5 b8c6'],
+	'rnb1kbnr/pppp1ppp/8/4p3/4P2N/8/PPPP1PPP/RNBQKB1R b': [-900, 'b8c6 f1c4'],
+	'r1b1kbnr/pppp1ppp/2n5/4p3/4P2N/8/PPPP1PPP/RNBQKB1R w': [900, 'f1c4']
+};
 let fen = '';
 const say = (line) => process.stdout.write(`${line}\n`);
 
@@ -14,8 +23,10 @@ createInterface({ input: process.stdin }).on('line', (command) => {
 	else if (command.startsWith('position fen ')) fen = command.slice('position fen '.length);
 	else if (command.startsWith('go')) {
 		const start = fen.startsWith(START);
-		const pv = start ? 'e2e4 e7e5 g1f3' : '0000';
-		say(`info depth 12 multipv 1 score cp ${start ? 35 : -120} nodes 1 pv ${pv}`);
+		const [score, pv] =
+			SCRIPT[fen.split(' ').slice(0, 2).join(' ')] ??
+			(start ? [35, 'e2e4 e7e5 g1f3'] : [-120, '0000']);
+		say(`info depth 12 multipv 1 score cp ${score} nodes 1 pv ${pv}`);
 		say(`bestmove ${pv.split(' ')[0]}`);
 	} else if (command === 'quit') process.exit(0);
 });

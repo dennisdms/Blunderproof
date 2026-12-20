@@ -8,7 +8,8 @@ import {
 	unique
 } from 'drizzle-orm/sqlite-core';
 import type { Rating, State } from '../../srs';
-import type { PositionEval } from '../../review';
+import type { MoveClass, PositionEval } from '../../review';
+import type { Cause } from '../../targets';
 import type { Tree } from '../../tree';
 
 export const deck = sqliteTable('deck', {
@@ -191,3 +192,119 @@ export const analysis = sqliteTable(
 );
 
 export type AnalysisRow = typeof analysis.$inferSelect;
+
+/** A game in Review: in the inbox until reviewed or archived. */
+export const review = sqliteTable(
+	'review',
+	{
+		gameId: text('game_id')
+			.primaryKey()
+			.references(() => game.id, { onDelete: 'cascade' }),
+		/** The database whose sync brought the game in. */
+		databaseId: text('database_id').references(() => database.id, { onDelete: 'set null' }),
+		/** The analysis the critical moments come from, and the engine that checks your moves. */
+		engineId: text('engine_id').notNull(),
+		/** The side you played. */
+		side: text('side', { enum: ['white', 'black'] }).notNull(),
+		status: text('status', { enum: ['inbox', 'reviewed', 'archived'] }).notNull(),
+		/** What you were thinking, by ply. */
+		notes: text('notes', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
+		/** Critical moments you found before being told how many there were. */
+		found: integer('found'),
+		/** Moves you marked that weren't critical. */
+		wrongMarks: integer('wrong_marks'),
+		addedAt: integer('added_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [index('review_status').on(t.status, t.addedAt)]
+);
+
+export type ReviewRow = typeof review.$inferSelect;
+
+/** How a step of a review went. */
+export type Outcome = 'solved' | 'hinted' | 'missed';
+
+/** A critical moment in a reviewed game: a mistake of yours, or a chance you missed. */
+export const reviewTarget = sqliteTable(
+	'review_target',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		gameId: text('game_id')
+			.notNull()
+			.references(() => review.gameId, { onDelete: 'cascade' }),
+		/** The ply of your move, from 1. */
+		ply: integer('ply').notNull(),
+		kind: text('kind', { enum: ['mistake', 'missed'] }).notNull(),
+		class: text('class').$type<MoveClass>().notNull(),
+		/** How much of your winning chances the move gave away. */
+		loss: real('loss').notNull(),
+		/** When you found it: on your first look, on the second, or not at all. */
+		found: text('found', { enum: ['first', 'second', 'revealed'] }),
+		refutation: text('refutation').$type<Outcome>(),
+		better: text('better').$type<Outcome>(),
+		cause: text('cause').$type<Cause>(),
+		lesson: text('lesson')
+	},
+	(t) => [unique().on(t.gameId, t.ply)]
+);
+
+export type TargetRow = typeof reviewTarget.$inferSelect;
+
+/** A position from a reviewed game to find the move in, on an FSRS schedule. */
+export const puzzle = sqliteTable(
+	'puzzle',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		gameId: text('game_id')
+			.notNull()
+			.references(() => game.id, { onDelete: 'cascade' }),
+		targetId: integer('target_id').references(() => reviewTarget.id, { onDelete: 'set null' }),
+		/** `better`: the move you should have played; `refutation`: how to punish your mistake. */
+		kind: text('kind', { enum: ['better', 'refutation'] }).notNull(),
+		/** The position, as the number of the game's moves played to reach it. */
+		at: integer('at').notNull(),
+		/** The engine's move, as UCI, and White's winning chances after it. */
+		solution: text('solution').notNull(),
+		bestWin: real('best_win').notNull(),
+		/** The engine that judges other moves. */
+		engineId: text('engine_id').notNull(),
+		due: integer('due', { mode: 'timestamp_ms' }).notNull(),
+		stability: real('stability').notNull(),
+		difficulty: real('difficulty').notNull(),
+		scheduledDays: integer('scheduled_days').notNull(),
+		learningSteps: integer('learning_steps').notNull(),
+		reps: integer('reps').notNull(),
+		lapses: integer('lapses').notNull(),
+		state: integer('state').$type<State>().notNull(),
+		lastReview: integer('last_review', { mode: 'timestamp_ms' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [unique().on(t.gameId, t.at, t.kind)]
+);
+
+export type PuzzleRow = typeof puzzle.$inferSelect;
+
+export const puzzleLog = sqliteTable(
+	'puzzle_log',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		puzzleId: text('puzzle_id')
+			.notNull()
+			.references(() => puzzle.id, { onDelete: 'cascade' }),
+		rating: integer('rating').$type<Rating>().notNull(),
+		state: integer('state').$type<State>().notNull(),
+		due: integer('due', { mode: 'timestamp_ms' }).notNull(),
+		stability: real('stability').notNull(),
+		difficulty: real('difficulty').notNull(),
+		scheduledDays: integer('scheduled_days').notNull(),
+		learningSteps: integer('learning_steps').notNull(),
+		review: integer('review', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('puzzle_log_puzzle').on(t.puzzleId)]
+);

@@ -186,6 +186,13 @@
 	.mark.mistake {
 		color: var(--accent);
 	}
+	.mark.flag,
+	.mark.found {
+		color: var(--accent);
+	}
+	.mark.wrong {
+		color: var(--fg-faint);
+	}
 	.mark.blunder {
 		color: var(--danger);
 		font-weight: 700;

@@ -10,6 +10,7 @@
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
 	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
+	import { CAUSES } from '#lib/targets.js';
 	import type { Tab } from '#lib/study.js';
 	import { formatScore, pvSans } from '#lib/uci.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
@@ -20,8 +21,8 @@
 	const g = $derived(data.game);
 	// The game's moves; moves played on the board are explored as side lines, not saved.
 	let tree = $derived<Tree>(gameTree(data.game.moves));
-	// Back to the start when another game opens.
-	let path = $derived<Path>(data.game.id ? [] : []);
+	// Back to the start when another game opens, or to the ply asked for.
+	let path = $derived<Path>(data.game.moves.slice(0, data.ply).map(() => 0));
 	let tab = $state<Tab>('moves');
 	/** The Analysis tab's switch: with it off, nothing of the analysis shows. */
 	let on = $state(false);
@@ -147,6 +148,17 @@
 		new URL(link).hostname;
 
 	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
+	const moveName = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
+	const causeLabel = (id: string | null) => CAUSES.find((c) => c.id === id)?.label;
+	/** Your review's notes and critical moments, in the order played. */
+	const reviewed = $derived.by(() => {
+		const r = data.review;
+		if (!r) return [];
+		const plies = new Set([...Object.keys(r.notes).map(Number), ...r.targets.map((t) => t.ply)]);
+		return [...plies]
+			.sort((a, b) => a - b)
+			.map((p) => ({ ply: p, note: r.notes[p], target: r.targets.find((t) => t.ply === p) }));
+	});
 	const date = $derived(
 		g.playedAt?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
 	);
@@ -289,6 +301,27 @@
 						Analyse the game for a graph of who was winning, each move’s class and each side’s
 						accuracy.
 					</p>
+				{/if}
+				{#if reviewed.length}
+					<h3>Your review</h3>
+					<ul class="reviewed">
+						{#each reviewed as r (r.ply)}
+							<li class:here={ply === r.ply}>
+								<button class="link" onclick={() => (path = mainLine.slice(0, r.ply))}>
+									{moveName(r.ply)}
+								</button>
+								{#if r.target}
+									<span class="verdict {r.target.class}">
+										{r.target.kind === 'missed' ? 'missed chance' : r.target.class}
+									</span>{#if causeLabel(r.target.cause)}<span class="cause">
+											{` · ${causeLabel(r.target.cause)}`}
+										</span>{/if}
+									{#if r.target.lesson}<p class="lesson">{r.target.lesson}</p>{/if}
+								{/if}
+								{#if r.note}<p class="note">You thought: “{r.note}”</p>{/if}
+							</li>
+						{/each}
+					</ul>
 				{/if}
 			{/if}
 		</div>
@@ -439,6 +472,34 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
+	}
+	.reviewed {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: var(--space-2);
+	}
+	.reviewed li {
+		padding-left: var(--space-2);
+		border-left: 2px solid transparent;
+	}
+	.reviewed li.here {
+		border-left-color: var(--accent);
+	}
+	.reviewed button {
+		font-family: var(--mono);
+		margin-right: var(--space-2);
+	}
+	.cause {
+		color: var(--fg-muted);
+	}
+	.lesson {
+		font-weight: 600;
+	}
+	.note {
+		font-style: italic;
+		color: var(--fg-muted);
 	}
 	.row select {
 		flex: 1 1 8rem;

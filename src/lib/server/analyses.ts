@@ -7,6 +7,7 @@ import { parseInfo } from '../uci';
 import type { Db } from './db/open';
 import { analysis, database, databaseGame, game, type AnalysisRow } from './db/schema';
 import { MAX_SESSIONS, Session, sessions, type Engine, type EngineOptions } from './engines';
+import { addToInbox } from './reviews';
 
 /*
  * Whole-game analysis on the server: one game at a time, queued, each position searched to the
@@ -225,11 +226,44 @@ async function analyse(db: Db, setup: AnalysisSetup, id: number) {
 				.set({ status: 'done', ...accuracyOf(evals) })
 				.where(eq(analysis.id, id))
 				.run();
+			// A game a sync brought in goes to Review.
+			if (row.databaseId) addToInbox(db, row.gameId, row.databaseId, row.engineId, evals);
 		}
 	} catch (e) {
 		if (!stopped) fail((e as Error).message);
 	} finally {
 		current = undefined;
+		runner.close();
+	}
+}
+
+/**
+ * One position searched to `depth` with an installed engine: what it makes of it, from White's
+ * side, and its best line. Waits a while for a free engine slot.
+ */
+export async function evaluate(
+	setup: AnalysisSetup,
+	engineId: string,
+	fen: string,
+	depth: number
+): Promise<PositionEval> {
+	const engine = setup.engine(engineId);
+	if (!engine) throw new Error('That engine isn’t installed any more.');
+	const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
+	if (pos.isEnd()) return { end: pos.outcome()?.winner ?? 'draw' };
+	for (let tries = 0; sessions.size >= MAX_SESSIONS; tries++) {
+		if (tries >= 10) throw new Error('The server’s engines are all busy. Try again shortly.');
+		await new Promise((r) => setTimeout(r, WAIT_FOR_SLOT_MS / 2));
+	}
+	const runner = new Runner(engine, { ...setup.options, depth, lines: 1 });
+	try {
+		await runner.ready;
+		const best = (await runner.search(fen))
+			.map((l) => parseInfo(l, pos.turn))
+			.filter((l) => l?.rank === 1)
+			.at(-1);
+		return best ? { score: best.score, pv: best.pv, depth: best.depth } : {};
+	} finally {
 		runner.close();
 	}
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for Chess.com's public API, for tests. Each `e2e-fan…` player has games in three
 // months of 2024; March gains a game after it's first fetched, as if it was played since.
+// An `e2e-fan-inbox…` player also loses a game in February by hanging the queen, to review.
 // `slowpoke` is rate limited.
 import { createServer } from 'node:http';
 
@@ -69,6 +70,13 @@ function fan(name) {
 				'2024/03': [game(name, 'epsilon', 'daily', '1/86400', '2024.03.01', '1. Nf3 Nf6')]
 			}
 		});
+		if (key.includes('inbox')) {
+			fans
+				.get(key)
+				.months['2024/02'].push(
+					game('omega', name, 'blitz', '180', '2024.02.12', '1. e4 e5 2. Nf3 Qh4 3. Nxh4')
+				);
+		}
 	}
 	return fans.get(key);
 }

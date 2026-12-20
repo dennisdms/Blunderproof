@@ -39,6 +39,33 @@
 				<span class="label">Decks</span>
 			</a>
 			<a
+				href={resolve('/review')}
+				title="Review"
+				aria-current={page.url.pathname.startsWith('/review') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="10.5" cy="10.5" r="6.5" />
+					<path d="M15.5 15.5 20.5 20.5M8 10.5l2 2 3.5-4" />
+				</svg>
+				<span class="label">Review</span>
+				{#if data.inbox > 0}<span class="count" aria-label="{data.inbox} to review">
+						{data.inbox}
+					</span>{/if}
+			</a>
+			<a
+				href={resolve('/puzzles')}
+				title="Puzzles"
+				aria-current={page.url.pathname.startsWith('/puzzles') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M5 8h3.5a2 2 0 1 1 4 0H16v3.5a2 2 0 1 1 0 4V19H5v-3.5a2 2 0 1 0 0-4z" />
+				</svg>
+				<span class="label">Puzzles</span>
+				{#if data.puzzles > 0}<span class="count" aria-label="{data.puzzles} to do">
+						{data.puzzles}
+					</span>{/if}
+			</a>
+			<a
 				href={resolve('/databases')}
 				title="Databases"
 				aria-current={page.url.pathname.startsWith('/databases') ? 'page' : undefined}

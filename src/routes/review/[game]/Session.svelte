@@ -1,0 +1,710 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import type { Move } from 'chessops/types';
+	import { makeSan } from 'chessops/san';
+	import { makeUci, parseUci } from 'chessops/util';
+	import San from '#lib/components/San.svelte';
+	import Study from '#lib/components/Study.svelte';
+	import { evaluate, judgeMove } from '#lib/evaluate.js';
+	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
+	import type { PositionEval } from '#lib/review.js';
+	import type { Shape } from '#lib/shapes.js';
+	import type { Tab } from '#lib/study.js';
+	import { CAUSES, REFUTATION_PLIES, refutationOver, type Cause } from '#lib/targets.js';
+	import { addMove, positionAt, type Path, type Tree } from '#lib/tree.js';
+	import { pvSans } from '#lib/uci.js';
+	import type { PageData } from './$types';
+
+	/** One game's review; the page starts a new one for each game. */
+	let { data }: { data: PageData } = $props();
+
+	type Outcome = 'solved' | 'hinted' | 'missed';
+	type Step = 'hunt' | 'refute' | 'better' | 'diagnose' | 'done';
+
+	// svelte-ignore state_referenced_locally
+	const { game: g, review, engine, nothing } = data;
+	const side = review.side;
+	const opponent = side === 'white' ? 'black' : 'white';
+	const evals: PositionEval[] = review.evals ?? [];
+	const mainLine = g.moves.map(() => 0);
+	const { ucis } = replay(g.moves);
+	const line = (plies: number): Path => mainLine.slice(0, plies);
+	const targets = $state(review.targets.map((t) => ({ ...t })));
+	const isTarget = (ply: number) => targets.some((t) => t.ply === ply);
+	/** Whose move a ply is. */
+	const mine = (ply: number) => (ply % 2 === 1) === (side === 'white');
+	const moveName = (ply: number) =>
+		`${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'} ${g.moves[ply - 1]}`;
+
+	// Replaced, never changed in place: addMove clones it.
+	let tree = $state.raw<Tree>(gameTree(g.moves));
+	let path = $state<Path>([]);
+	let tab = $state<Tab>('moves');
+
+	// Where the review starts: the hunt, else the first moment not done, else it's done.
+	const resumeAt = review.targets.findIndex((t) => !t.cause);
+	const resume: Step =
+		nothing || !review.evals
+			? 'done'
+			: review.targets.every((t) => !t.found)
+				? 'hunt'
+				: resumeAt === -1
+					? 'done'
+					: 'refute';
+	let step = $state<Step>(resume);
+	let index = $state(Math.max(0, resumeAt));
+	const target = $derived(targets[index]);
+
+	// The hunt: your marks on the first look and the second, and how far it's got.
+	let first = $state<number[]>([]);
+	let second = $state<number[]>([]);
+	let pass = $state<1 | 2 | 'revealed'>(1);
+	const marked = $derived(pass === 1 ? first : second);
+	const found = $derived(targets.filter((t) => first.includes(t.ply) || second.includes(t.ply)));
+	const foundFirst = $derived(targets.filter((t) => first.includes(t.ply)).length);
+	const wrong = $derived([...first, ...second].filter((p) => !isTarget(p)));
+	const ply = $derived(path.every((i) => i === 0) ? path.length : undefined);
+	const markable = $derived(
+		step === 'hunt' &&
+			pass !== 'revealed' &&
+			ply !== undefined &&
+			ply > 0 &&
+			mine(ply) &&
+			!(pass === 2 && first.includes(ply))
+	);
+
+	function toggleMark() {
+		if (!markable || ply === undefined) return;
+		const list = pass === 1 ? first : second;
+		const at = list.indexOf(ply);
+		if (at === -1) list.push(ply);
+		else list.splice(at, 1);
+	}
+
+	let saving = $state(false);
+	let saveError = $state<string>();
+
+	async function post(url: string, body: unknown, method = 'POST') {
+		saving = true;
+		saveError = undefined;
+		try {
+			const res = await fetch(url, {
+				method,
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(body)
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			return res.status === 204 ? undefined : ((await res.json()) as unknown);
+		} catch {
+			saveError = 'That wasn’t saved. Check the connection and try again.';
+			throw new Error('not saved');
+		} finally {
+			saving = false;
+		}
+	}
+
+	function submitMarks() {
+		if (pass === 1 && found.length < targets.length) pass = 2;
+		else pass = 'revealed';
+	}
+
+	async function startMoments() {
+		await post(`/review/${g.id}/hunt`, { first, second });
+		for (const t of targets) {
+			t.found = first.includes(t.ply) ? 'first' : second.includes(t.ply) ? 'second' : 'revealed';
+		}
+		begin(0);
+	}
+
+	// Notes on what you were thinking, saved a moment after you stop typing.
+	let notes = $state<Record<string, string>>({ ...review.notes });
+	let noteTimer: ReturnType<typeof setTimeout> | undefined;
+	function setNote(at: number, text: string) {
+		notes[at] = text;
+		clearTimeout(noteTimer);
+		noteTimer = setTimeout(
+			() => void post(`/review/${g.id}/notes`, notes, 'PUT').catch(() => {}),
+			500
+		);
+	}
+
+	// Solving a moment: the refutation (you play the opponent's side after your mistake), then
+	// the move you should have played. `at` is where the board is while solving.
+	let at = $state<Path>([]);
+	let best = $state<PositionEval>({});
+	let played = $state(0);
+	let hints = $state(0);
+	let tries = $state(0);
+	let checking = $state(false);
+	let solved = $state<Outcome>();
+	let message = $state<string>();
+	let reveal = $state<Move>();
+	const outcomes = $state<{ refutation: Outcome | null; better?: Outcome }>({ refutation: null });
+	let cause = $state<Cause>();
+	let lesson = $state('');
+
+	function begin(i: number) {
+		index = i;
+		outcomes.refutation = null;
+		outcomes.better = undefined;
+		cause = undefined;
+		lesson = '';
+		start(targets[i].kind === 'mistake' ? 'refute' : 'better');
+	}
+
+	function start(s: 'refute' | 'better') {
+		step = s;
+		tree = gameTree(g.moves);
+		const plies = s === 'refute' ? target.ply : target.ply - 1;
+		at = line(plies);
+		path = at;
+		best = evals[plies] ?? {};
+		played = 0;
+		hints = 0;
+		tries = 0;
+		solved = undefined;
+		message = undefined;
+		reveal = undefined;
+	}
+	if (resume === 'refute') begin(resumeAt);
+
+	const position = $derived(positionAt(tree, at).pos);
+	const bestMove = $derived(best.pv?.[0] ? parseUci(best.pv[0]) : undefined);
+	const bestSan = $derived(best.pv?.[0] ? pvSans(position, best.pv.slice(0, 1))[0] : undefined);
+	const hintShapes = $derived.by((): Shape[] => {
+		if (solved || !bestMove || !('from' in bestMove)) return [];
+		const sq = (s: number) => 'abcdefgh'[s % 8] + (Math.floor(s / 8) + 1);
+		return [
+			...(hints >= 1 ? [`Y${sq(bestMove.from)}`] : []),
+			...(hints >= 2 ? [`Y${sq(bestMove.to)}`] : [])
+		];
+	});
+
+	function play(move: Move) {
+		const result = addMove(tree, at, move);
+		tree = result.tree;
+		at = result.path;
+		path = at;
+	}
+
+	async function onmove(move: Move) {
+		if (checking || solved) return;
+		const pos = position;
+		const san = makeSan(pos, move);
+		if (step === 'better' && makeUci(move) === ucis[target.ply - 1]) {
+			message = `${san} is what you played. Look for something better.`;
+			tries++;
+			return;
+		}
+		// A move that isn't taken comes off the board again, and out of the move list.
+		const from = { tree, at };
+		play(move);
+		checking = true;
+		message = undefined;
+		try {
+			const { ok, after } = await judgeMove(engine.id, pos, best, move);
+			if (!ok) {
+				tries++;
+				message = `${san} isn’t good enough. Try again.`;
+				({ tree, at } = from);
+				path = at;
+				return;
+			}
+			played++;
+			if (step === 'better') {
+				message =
+					bestSan && bestSan !== san
+						? `${san} works. The engine’s choice was ${bestSan}.`
+						: `${san} is the move.`;
+				return finishStep(tries || hints ? 'hinted' : 'solved');
+			}
+			await answer(after ?? (await evaluate(engine.id, positionAt(tree, at).pos)), san);
+		} catch (e) {
+			({ tree, at } = from);
+			path = at;
+			message = (e as Error).message;
+		} finally {
+			checking = false;
+		}
+	}
+
+	/** The opponent's side of a refutation: the engine answers, and it goes on while it's forcing. */
+	async function answer(after: PositionEval, san: string) {
+		const reply = after.pv?.[0] && parseUci(after.pv[0]);
+		const pos = positionAt(tree, at).pos;
+		if (!reply || pos.isEnd() || !pos.isLegal(reply)) {
+			message = `${san}: that’s the refutation.`;
+			return finishStep(tries || hints ? 'hinted' : 'solved');
+		}
+		const replySan = makeSan(pos, reply);
+		play(reply);
+		played++;
+		const next = await evaluate(engine.id, positionAt(tree, at).pos);
+		const nextSan = next.pv?.[0]
+			? pvSans(positionAt(tree, at).pos, next.pv.slice(0, 1))[0]
+			: undefined;
+		if (refutationOver(played, replySan, nextSan) || positionAt(tree, at).pos.isEnd()) {
+			message = `${san}, and after ${replySan} the point is made.`;
+			return finishStep(tries || hints ? 'hinted' : 'solved');
+		}
+		best = next;
+		hints = 0;
+		message = `Good. After ${replySan}, keep going.`;
+	}
+
+	function finishStep(outcome: Outcome) {
+		solved = outcome;
+		if (step === 'refute') outcomes.refutation = outcome;
+		else outcomes.better = outcome;
+	}
+
+	function giveUp() {
+		if (!bestMove || checking) return;
+		reveal = bestMove;
+		const limit = step === 'refute' ? REFUTATION_PLIES - played : REFUTATION_PLIES;
+		message = `The move was ${bestSan}. The engine’s line follows.`;
+		for (const uci of best.pv!.slice(0, limit)) {
+			const move = parseUci(uci);
+			if (!move || !positionAt(tree, at).pos.isLegal(move)) break;
+			play(move);
+		}
+		finishStep('missed');
+	}
+
+	function nextStep() {
+		if (step === 'refute') start('better');
+		else {
+			step = 'diagnose';
+			tree = gameTree(g.moves);
+			path = line(target.ply);
+		}
+	}
+
+	async function saveMoment() {
+		if (!cause || !outcomes.better) return;
+		const { left } = (await post(`/review/${g.id}/targets/${target.id}`, {
+			refutation: outcomes.refutation,
+			better: outcomes.better,
+			cause,
+			lesson
+		})) as { left: number };
+		Object.assign(target, { ...outcomes, cause, lesson: lesson.trim() || null });
+		if (left === 0 || index + 1 >= targets.length) {
+			step = 'done';
+			path = [];
+		} else begin(index + 1);
+	}
+
+	const SYMBOLS: Record<string, string> = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+	function mark(p: Path) {
+		if (p.length === 0 || p.some((i) => i !== 0)) return undefined;
+		const n = p.length;
+		const target = targets.find((t) => t.ply === n);
+		const flagged = first.includes(n) || second.includes(n);
+		if (step === 'hunt' && pass !== 'revealed') {
+			if (first.includes(n) && pass === 2) {
+				return target
+					? { id: 'found', label: 'Found', symbol: '✓' }
+					: { id: 'wrong', label: 'Not here', symbol: '✗' };
+			}
+			return flagged ? { id: 'flag', label: 'Marked', symbol: '⚑' } : undefined;
+		}
+		if (target) {
+			return target.found === 'revealed' || (!target.found && !flagged)
+				? {
+						id: target.class,
+						label: target.kind === 'missed' ? 'Missed chance' : 'Missed',
+						symbol: SYMBOLS[target.class] ?? '?'
+					}
+				: { id: 'found', label: 'Found', symbol: '✓' };
+		}
+		if (step === 'hunt' && flagged) return { id: 'wrong', label: 'Not here', symbol: '✗' };
+		return undefined;
+	}
+
+	const CLASS_NAMES: Record<string, string> = {
+		inaccuracy: 'an inaccuracy',
+		mistake: 'a mistake',
+		blunder: 'a blunder'
+	};
+	const puzzlesMade = $derived(
+		targets.reduce(
+			(n, t) =>
+				n +
+				(t.better && t.better !== 'solved' ? 1 : 0) +
+				(t.refutation && t.refutation !== 'solved' ? 1 : 0),
+			0
+		)
+	);
+
+	function onkeydown(e: KeyboardEvent) {
+		const el = e.target as HTMLElement | null;
+		if (el?.closest('input, textarea, select, [contenteditable]')) return;
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		if (step === 'hunt' && e.key === 'm') toggleMark();
+		else if (step === 'diagnose' && /^[1-7]$/.test(e.key)) cause = CAUSES[Number(e.key) - 1].id;
+		else return;
+		e.preventDefault();
+	}
+
+	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
+	const gameHref = $derived(
+		review.databaseId
+			? resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })
+			: undefined
+	);
+</script>
+
+<svelte:window {onkeydown} />
+<svelte:head><title>Review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
+
+{#snippet head()}
+	<div class="head">
+		<span class="crumb">
+			<a href={resolve('/review')}>Review</a> <span aria-hidden="true">/</span>
+		</span>
+		<h1>{g.white} <span class="vs">–</span> {g.black}</h1>
+		<span class="meta">
+			{[results[g.result], g.timeControl && formatTimeControl(g.timeControl)]
+				.filter(Boolean)
+				.join(' · ')}
+		</span>
+		{#if step === 'refute' || step === 'better' || step === 'diagnose'}
+			<span class="progress">Moment {index + 1} of {targets.length}</span>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet caption()}
+	{#if step === 'hunt'}
+		{#if ply === undefined}Exploring.{:else if ply === 0}Start of the game.{:else}
+			{moveName(ply)}{#if mine(ply)}<span class="yours">· your move</span>{/if}
+		{/if}
+	{:else if step === 'refute'}
+		You play {opponent}: punish {moveName(target.ply)}.
+	{:else if step === 'better'}
+		You play {side}: find a better move than {g.moves[target.ply - 1]}.
+	{:else if step === 'diagnose'}
+		{moveName(target.ply)}
+	{:else}
+		{g.white} – {g.black}
+	{/if}
+{/snippet}
+
+{#snippet corner()}
+	{#if step !== 'done' && review.status === 'inbox'}
+		<div class="corner">
+			{#if data.next}<a href={resolve('/review/[game]', { game: data.next })}>Skip</a>{/if}
+			<form method="POST" action="?/archive" use:enhance>
+				<button class="link">Archive</button>
+			</form>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet notesTab()}
+	{#if ply && ply > 0 && mine(ply)}
+		<label class="note">
+			<span>What were you thinking at <San san={g.moves[ply - 1]} />?</span>
+			<textarea
+				rows="4"
+				value={notes[ply] ?? ''}
+				oninput={(e) => setNote(ply, e.currentTarget.value)}
+				placeholder="Before the engine says anything: what did you see, fear, plan?"></textarea>
+		</label>
+	{:else}
+		<p class="muted">Go to one of your moves to note what you were thinking.</p>
+	{/if}
+	{@const noted = Object.keys(notes)
+		.filter((p) => notes[p]?.trim())
+		.map(Number)
+		.sort((a, b) => a - b)}
+	{#if noted.length}
+		<ul class="noted">
+			{#each noted as p (p)}
+				<li>
+					<button class="link" onclick={() => (path = line(p))}>{moveName(p)}</button>
+					{notes[p]}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+{#snippet actions()}
+	<div class="text" aria-live="polite">
+		{#if !review.evals}
+			<p class="error" role="alert">
+				The analysis this review needs is gone. Analyse the game again with {engine.name}.
+			</p>
+		{:else if step === 'hunt'}
+			{#if pass === 1}
+				<p>
+					Step through the game before the engine says anything. Mark the moves where you think you
+					went wrong: mistakes, and chances to punish theirs that you missed. Note what you were
+					thinking as you go.
+				</p>
+			{:else if pass === 2}
+				<p class="verdict" role="status">
+					You found {foundFirst} of {targets.length}.{#if wrong.length}
+						{wrong.length} marked move{wrong.length === 1 ? ' isn’t' : 's aren’t'} critical.{/if}
+					Look again: {targets.length - found.length} left.
+				</p>
+			{:else}
+				<p class="verdict" role="status">
+					{#if found.length === targets.length}
+						You found {found.length === 1 ? 'it' : `all ${found.length}`}{foundFirst < found.length
+							? `, ${foundFirst} on the first look`
+							: ''}.
+					{:else}
+						You found {found.length} of {targets.length}. The rest are marked in the move list.
+					{/if}
+					{#if wrong.length}
+						{wrong.length} marked move{wrong.length === 1 ? ' wasn’t' : 's weren’t'} critical.{/if}
+				</p>
+			{/if}
+			<div class="buttons">
+				{#if pass !== 'revealed'}
+					<button
+						onclick={toggleMark}
+						disabled={!markable}
+						aria-pressed={ply !== undefined && marked.includes(ply)}
+					>
+						<span class="key">M</span>
+						{ply !== undefined && marked.includes(ply) ? 'Unmark' : 'Mark'} this move
+					</button>
+					<button class="primary" onclick={submitMarks} disabled={pass === 1 && first.length === 0}>
+						{pass === 1 ? `Done marking (${first.length})` : 'Done'}
+					</button>
+				{:else}
+					<button class="primary" disabled={saving} onclick={() => startMoments().catch(() => {})}>
+						Go through {targets.length === 1 ? 'it' : 'them'}
+					</button>
+				{/if}
+			</div>
+		{:else if step === 'refute' || step === 'better'}
+			<p>
+				{#if step === 'refute'}
+					<strong><San san={g.moves[target.ply - 1]} /></strong> was {CLASS_NAMES[target.class]}.
+					Play {opponent}’s side and show why: the engine answers for you.
+				{:else if target.kind === 'missed'}
+					After {moveName(target.ply - 1)}, you had a chance:
+					<strong><San san={g.moves[target.ply - 1]} /></strong> let it go. Find what you should have
+					played.
+				{:else}
+					Now find what you should have played instead of
+					<strong><San san={g.moves[target.ply - 1]} /></strong>.
+				{/if}
+			</p>
+			{#if notes[target.ply]}<p class="thought">You thought: “{notes[target.ply]}”</p>{/if}
+			{#if checking}<p class="muted" role="status">Checking with {engine.name}…</p>{/if}
+			{#if message}<p class="verdict" class:good={solved && solved !== 'missed'} role="status">
+					{message}
+				</p>{/if}
+			<div class="buttons">
+				{#if solved}
+					<button class="primary" onclick={nextStep}>
+						{step === 'refute' ? 'Find the better move' : 'Why did it happen?'}
+					</button>
+				{:else}
+					<button onclick={() => hints++} disabled={checking || hints >= 2 || !bestMove}>
+						{hints === 0 ? 'Hint: the piece' : 'Hint: the square'}
+					</button>
+					<button onclick={giveUp} disabled={checking || !bestMove}>Give up</button>
+				{/if}
+			</div>
+		{:else if step === 'diagnose'}
+			<p>
+				Why did you play <strong><San san={g.moves[target.ply - 1]} /></strong>?
+			</p>
+			{#if notes[target.ply]}<p class="thought">You thought: “{notes[target.ply]}”</p>{/if}
+			<div class="causes" role="radiogroup" aria-label="Cause">
+				{#each CAUSES as c, i (c.id)}
+					<button
+						role="radio"
+						aria-checked={cause === c.id}
+						class:chosen={cause === c.id}
+						onclick={() => (cause = c.id)}
+					>
+						<span class="key">{i + 1}</span>
+						{c.label}
+					</button>
+				{/each}
+			</div>
+			<label class="lesson">
+				<span>Lesson <span class="muted">(optional)</span></span>
+				<input bind:value={lesson} maxlength="500" placeholder="Next time, I’ll…" />
+			</label>
+			<div class="buttons">
+				<button
+					class="primary"
+					disabled={!cause || saving}
+					onclick={() => saveMoment().catch(() => {})}
+				>
+					{index + 1 < targets.length ? 'Next moment' : 'Finish'}
+				</button>
+			</div>
+		{:else}
+			{#if nothing}
+				<p class="verdict" role="status">
+					Nothing to review: no mistakes or missed chances while the game was still open.
+				</p>
+			{:else}
+				<p class="verdict" role="status">Reviewed.</p>
+				<p>
+					{#if review.found !== null || targets.some((t) => t.found)}
+						You found {targets.filter((t) => t.found === 'first').length} of {targets.length} on your
+						first look.
+					{/if}
+					{puzzlesMade === 0
+						? 'You solved every moment cleanly, so no puzzles were added.'
+						: `${puzzlesMade} puzzle${puzzlesMade === 1 ? '' : 's'} added.`}
+				</p>
+			{/if}
+			<div class="buttons links">
+				{#if data.next}
+					<a class="button primary" href={resolve('/review/[game]', { game: data.next })}>
+						Next game
+					</a>
+				{:else}
+					<a class="button primary" href={resolve('/review')}>Back to Review</a>
+				{/if}
+				{#if gameHref}<a href={gameHref}>See the analysis</a>{/if}
+				<a href={resolve('/puzzles')}>Puzzles</a>
+			</div>
+		{/if}
+		{#if saveError}<p class="error" role="alert">{saveError}</p>{/if}
+	</div>
+{/snippet}
+
+<Study
+	top={head}
+	{tree}
+	{path}
+	onselect={(p: Path) => (path = p)}
+	color={step === 'refute' ? opponent : side}
+	follow={step === 'hunt' || step === 'done' ? mainLine : at}
+	bind:tab
+	onmove={(step === 'refute' || step === 'better') && !solved && path.join() === at.join()
+		? onmove
+		: undefined}
+	hint={reveal}
+	shapes={hintShapes}
+	mark={step === 'done' && nothing ? undefined : mark}
+	{caption}
+	{corner}
+	notes={notesTab}
+	{actions}
+/>
+
+<style>
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-4);
+	}
+	.crumb {
+		display: flex;
+		gap: var(--space-2);
+		font-size: var(--text-s);
+		color: var(--fg-faint);
+	}
+	h1 {
+		margin: 0;
+		font-size: var(--text-l);
+	}
+	.vs {
+		color: var(--fg-faint);
+	}
+	.meta {
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.progress {
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		padding: 0 var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
+		color: var(--fg-muted);
+	}
+	.yours {
+		margin-left: 0.3em;
+		color: var(--fg-muted);
+	}
+	.corner {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-4);
+		font-size: var(--text-s);
+	}
+	.text {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.text p {
+		margin: 0;
+	}
+	.verdict {
+		font-weight: 600;
+	}
+	.verdict.good {
+		color: var(--accent);
+	}
+	.thought {
+		font-style: italic;
+		color: var(--fg-muted);
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
+	}
+	.links {
+		font-size: var(--text-s);
+	}
+	.key {
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		opacity: 0.65;
+		margin-right: var(--space-1);
+	}
+	.causes {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		gap: var(--space-2);
+	}
+	.causes button {
+		text-align: left;
+	}
+	.causes button.chosen {
+		border-color: var(--accent);
+		background: var(--accent-wash);
+		color: var(--fg);
+	}
+	.lesson,
+	.note {
+		display: grid;
+		gap: var(--space-1);
+		font-size: var(--text-s);
+	}
+	.note textarea {
+		width: 100%;
+		resize: vertical;
+	}
+	.noted {
+		margin: var(--space-4) 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: var(--space-2);
+		font-size: var(--text-s);
+	}
+	.noted button {
+		font-family: var(--mono);
+		margin-right: var(--space-2);
+	}
+</style>

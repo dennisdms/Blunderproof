@@ -1,17 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { formatMonth, formatTimeControl } from '#lib/games.js';
+	import { formatAgo } from '#lib/srs.js';
 	import type { PageProps } from './$types';
 	import Sync from './Sync.svelte';
 
 	let { data }: PageProps = $props();
 
 	const d = $derived(data.database);
-	// Just created: import the first games up to the month asked for.
-	const start = page.url.searchParams.get('sync') ?? undefined;
 	let confirming = $state(false);
 
 	/** The game's result for the database's player. */
@@ -39,14 +36,36 @@
 			<span>{d.sourceName} · {d.username}</span>
 			<span class="classes">{d.timeClasses.join(', ')}</span>
 			<span>
-				{d.syncedThrough ? `Synced through ${formatMonth(d.syncedThrough)}` : 'Not synced yet'}
+				{d.syncedThrough
+					? `Through ${formatMonth(d.syncedThrough)}`
+					: 'Not synced yet'}{#if d.syncedAt}, synced {formatAgo(d.syncedAt)}{/if}
 			</span>
 		</p>
-		<Sync
-			id={d.id}
-			{start}
-			onstarted={() => replaceState(resolve('/databases/[id]', { id: d.id }), {})}
-		/>
+		{#if d.syncError && d.syncErrorAt}
+			<p class="error sync-error" role="alert">
+				Last sync failed {formatAgo(d.syncErrorAt)}: {d.syncError}
+			</p>
+		{/if}
+		<div class="controls">
+			<Sync id={d.id} status={data.sync} />
+			<form method="POST" action="?/autoSync" use:enhance>
+				<label class="switch">
+					<input
+						type="checkbox"
+						name="autoSync"
+						checked={d.autoSync}
+						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+					/>
+					Sync automatically{#if d.autoSync && data.nextSync}<span class="muted">
+							· next {data.nextSync.toLocaleTimeString(undefined, {
+								hour: 'numeric',
+								minute: '2-digit'
+							})}
+						</span>{/if}
+				</label>
+				<noscript><button>Save</button></noscript>
+			</form>
+		</div>
 	</div>
 
 	<div class="filters">
@@ -154,6 +173,20 @@
 	}
 	.classes {
 		text-transform: capitalize;
+	}
+	.sync-error {
+		margin: 0;
+		font-size: var(--text-s);
+	}
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-6);
+	}
+	.switch {
+		font-size: var(--text-s);
 	}
 	.filters {
 		display: flex;

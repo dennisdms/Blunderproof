@@ -44,3 +44,9 @@ export function shuffle<T>(items: T[]): T[] {
 	}
 	return out;
 }
+
+/** How long ago `at` was, e.g. "12 min ago" or "just now". */
+export const formatAgo = (at: Date, now = new Date()) =>
+	now.getTime() - at.getTime() < 60_000
+		? 'just now'
+		: `${formatInterval(now.getTime() - at.getTime())} ago`;

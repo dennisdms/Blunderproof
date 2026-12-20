@@ -32,12 +32,16 @@ function setup() {
 describe('databases', () => {
 	it('stores a game once, however many databases have it', () => {
 		const { db, store } = setup();
-		expect(store('h', pgn('Hikaru', 'Magnus', 'L1'), pgn('X', 'Hikaru', 'L2'))).toEqual({
+		expect(store('h', pgn('Hikaru', 'Magnus', 'L1'), pgn('X', 'Hikaru', 'L2'))).toMatchObject({
 			imported: 2,
 			known: 0
 		});
-		expect(store('h', pgn('Hikaru', 'Magnus', 'L1'))).toEqual({ imported: 0, known: 1 });
-		expect(store('m', pgn('Hikaru', 'Magnus', 'L1'))).toEqual({ imported: 1, known: 0 });
+		expect(store('h', pgn('Hikaru', 'Magnus', 'L1'))).toMatchObject({
+			imported: 0,
+			known: 1,
+			added: []
+		});
+		expect(store('m', pgn('Hikaru', 'Magnus', 'L1'))).toMatchObject({ imported: 1, known: 0 });
 		expect(db.select().from(game).all()).toHaveLength(2);
 		expect(listDatabases(db).map((d) => [d.name, d.games])).toEqual([
 			['Hikaru', 2],

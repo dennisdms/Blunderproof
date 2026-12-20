@@ -75,6 +75,10 @@
 					/>
 				</label>
 			</div>
+			<label class="check">
+				<input type="checkbox" name="autoSync" checked />
+				Sync automatically <span class="muted">every hour, for new games</span>
+			</label>
 			<div>
 				<button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Create and import'}</button>
 			</div>
@@ -166,6 +170,9 @@
 	}
 	.classes label {
 		text-transform: capitalize;
+	}
+	.check {
+		font-size: var(--text-s);
 	}
 	.months {
 		display: flex;

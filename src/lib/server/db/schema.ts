@@ -86,7 +86,13 @@ export const database = sqliteTable('database', {
 	since: text('since').notNull(),
 	/** The last month imported, as `YYYY-MM`; Sync starts again from it. */
 	syncedThrough: text('synced_through'),
+	/** When the last sync finished without error. */
 	syncedAt: integer('synced_at', { mode: 'timestamp' }),
+	/** Synced on the server every hour. */
+	autoSync: integer('auto_sync', { mode: 'boolean' }).notNull().default(false),
+	/** Why the last sync failed, until one succeeds. */
+	syncError: text('sync_error'),
+	syncErrorAt: integer('sync_error_at', { mode: 'timestamp' }),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

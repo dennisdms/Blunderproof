@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
 export async function createDatabase(
 	page: Page,
 	username: string,
-	{ skip = [] as string[], since = '2024-01', until = '2024-02' } = {}
+	{ skip = [] as string[], since = '2024-01', until = '2024-02', auto = false } = {}
 ) {
 	await page.goto('/databases');
 	await page.getByRole('link', { name: 'New database' }).click();
@@ -15,7 +15,11 @@ export async function createDatabase(
 	for (const c of skip) await page.getByLabel(c).uncheck();
 	await page.getByLabel('From').fill(since);
 	await page.getByLabel('to', { exact: true }).fill(until);
+	// Off unless asked for, so an hourly sync can't change what a test sees.
+	await page.getByLabel('Sync automatically').setChecked(auto);
 	await page.getByRole('button', { name: 'Create and import' }).click();
 	await expect(page.getByRole('heading', { name: username, level: 1 })).toBeVisible();
-	await expect(page.getByRole('status')).toContainText(/new games?/);
+	await expect(page.getByRole('status').or(page.getByRole('alert'))).toContainText(
+		/new games?|failed/
+	);
 }

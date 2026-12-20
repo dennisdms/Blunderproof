@@ -14,7 +14,8 @@ export function storeGames(
 	games: ParsedGame[],
 	source: GameRow['source']
 ) {
-	let imported = 0;
+	/** Games new to the database. */
+	const added: string[] = [];
 	db.transaction((tx) => {
 		for (const g of games) {
 			const key = gameKey(g);
@@ -23,14 +24,15 @@ export function storeGames(
 				.onConflictDoNothing()
 				.run();
 			const stored = tx.select({ id: game.id }).from(game).where(eq(game.key, key)).get()!;
-			imported += tx
+			const link = tx
 				.insert(databaseGame)
 				.values({ databaseId, gameId: stored.id })
 				.onConflictDoNothing()
-				.run().changes;
+				.run();
+			if (link.changes) added.push(stored.id);
 		}
 	});
-	return { imported, known: games.length - imported };
+	return { imported: added.length, known: games.length - added.length, added };
 }
 
 const fields = (g: ParsedGame) => ({

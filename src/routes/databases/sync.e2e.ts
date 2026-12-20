@@ -7,7 +7,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 
 	// Blitz and rapid come in; Chess960 and bullet don't. Each is seen from the fan's side.
 	await expect(page.getByRole('status')).toHaveText('3 new games.');
-	await expect(page.getByText('Synced through Feb 2024')).toBeVisible();
+	await expect(page.getByText(/Through Feb 2024, synced just now/)).toBeVisible();
 	await expect(page).not.toHaveURL(/sync=/);
 	const row = (opponent: string) => page.getByRole('row', { name: new RegExp(opponent) });
 	await expect(row('alpha')).toContainText('White');
@@ -60,9 +60,33 @@ test('unknown players are reported before anything is created; rate limits when 
 	await page.getByRole('button', { name: 'Create and import' }).click();
 	await expect(page.getByRole('heading', { name: 'slowpoke', level: 1 })).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveText(
-		'Chess.com is limiting requests right now. Try again in a minute.'
+		'Last sync failed just now: Chess.com is limiting requests right now. Try again in a minute.'
 	);
+	await page.goto('/databases');
+	await expect(page.getByRole('link', { name: /^slowpoke/ })).toContainText('sync failed');
+	await page.getByRole('link', { name: /^slowpoke/ }).click();
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
+});
+
+test('turning on automatic sync syncs right away, and new databases can sync automatically', async ({
+	page
+}) => {
+	const fan = `E2E-Fan-auto-${test.info().repeatEachIndex}`;
+	await createDatabase(page, fan, { until: '2024-01' });
+	await expect(page.getByRole('row', { name: /alpha/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: /epsilon/ })).toHaveCount(0);
+
+	await page.getByLabel('Sync automatically').check();
+	await expect(page.getByRole('row', { name: /epsilon/ })).toBeVisible();
+	await expect(page.getByText(/next \d/)).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('Sync automatically')).toBeChecked();
+	await page.goto('/databases');
+	await expect(page.getByRole('link', { name: new RegExp(`^${fan}\\b`) })).toContainText('auto');
+
+	const other = `E2E-Fan-auto2-${test.info().repeatEachIndex}`;
+	await createDatabase(page, other, { auto: true });
+	await expect(page.getByLabel('Sync automatically')).toBeChecked();
 });

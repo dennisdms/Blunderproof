@@ -7,7 +7,7 @@ import { source, type SourceId } from './sources';
 
 /*
  * Databases: each a collection of games from a source, for now one Chess.com player's. Syncing
- * fetches a month at a time, so the page can show progress and the source gets one request at once.
+ * (see syncs.ts) fetches a month at a time.
  */
 
 export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -37,6 +37,7 @@ export interface NewDatabase {
 	timeClasses: string[];
 	/** The first month to import, `YYYY-MM`. */
 	since: string;
+	autoSync: boolean;
 }
 
 /** Creates a database after checking the source knows the player. */
@@ -47,6 +48,9 @@ export async function createDatabase(db: Db, d: NewDatabase): Promise<Database> 
 
 export const renameDatabase = (db: Db, id: string, name: string) =>
 	db.update(database).set({ name }).where(eq(database.id, id)).run();
+
+export const setAutoSync = (db: Db, id: string, autoSync: boolean) =>
+	db.update(database).set({ autoSync }).where(eq(database.id, id)).run();
 
 /** Deletes a database and the games no other database has. */
 export function deleteDatabase(db: Db, id: string) {
@@ -83,10 +87,7 @@ export async function syncMonth(db: Db, d: Database, month: string) {
 	const parsed = parseGames(games.map((g) => g.pgn).join('\n\n'));
 	const stored = storeGames(db, d.id, parsed.games, d.source);
 	db.update(database)
-		.set({
-			syncedThrough: d.syncedThrough && d.syncedThrough > month ? d.syncedThrough : month,
-			syncedAt: new Date()
-		})
+		.set({ syncedThrough: d.syncedThrough && d.syncedThrough > month ? d.syncedThrough : month })
 		.where(eq(database.id, d.id))
 		.run();
 	return { ...stored, errors: games.length ? parsed.errors : [] };

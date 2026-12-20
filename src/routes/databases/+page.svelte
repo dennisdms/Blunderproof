@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatMonth } from '#lib/games.js';
+	import { formatAgo } from '#lib/srs.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -24,6 +25,13 @@
 						<span>
 							{d.syncedThrough ? `through ${formatMonth(d.syncedThrough)}` : 'not synced'}
 						</span>
+					</span>
+					<span class="synced">
+						{#if d.syncError}<span class="failed">sync failed</span>
+						{:else if d.syncedAt}<span>synced {formatAgo(d.syncedAt)}</span>{/if}
+						{#if d.autoSync}<span class="auto" title="Syncs automatically every hour">
+								auto
+							</span>{/if}
 					</span>
 				</a>
 			</li>
@@ -85,6 +93,20 @@
 		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
+	}
+	.synced {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-2);
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
+	.failed {
+		color: var(--danger);
+	}
+	.auto {
+		margin-left: auto;
 	}
 	.new {
 		align-items: center;

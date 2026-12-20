@@ -4,6 +4,7 @@ import { db } from '#lib/server/db/index.js';
 import { formText } from '#lib/server/form.js';
 import { isSourceId, source, SOURCES } from '#lib/server/sources/index.js';
 import { SourceError } from '#lib/server/sources/source.js';
+import { requestSync } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({
@@ -39,13 +40,14 @@ export const actions: Actions = {
 				source: sourceId,
 				username,
 				timeClasses,
-				since
+				since,
+				autoSync: data.get('autoSync') === 'on'
 			}));
 		} catch (e) {
 			if (e instanceof SourceError) return fail(400, { ...values, error: e.message });
 			throw e;
 		}
-		// The database page imports its first games as it opens.
-		redirect(303, `/databases/${id}?sync=${until}`);
+		requestSync(db(), id, until);
+		redirect(303, `/databases/${id}`);
 	}
 };

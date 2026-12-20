@@ -103,7 +103,7 @@
 					</form>
 				{:else}
 					<span class="muted switch">
-						<a href={resolve('/engines')}>Install an engine</a> to analyse new games.
+						<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
 					</span>
 				{/if}
 			</div>

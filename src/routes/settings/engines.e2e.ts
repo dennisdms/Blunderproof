@@ -22,9 +22,12 @@ async function newDeck(page: Page) {
 }
 
 test('engines that are tampered with or don’t run aren’t installed', async ({ page }) => {
+	// Engines are in Settings; the old address still leads there.
+	await page.goto('/engines');
+	await expect(page).toHaveURL(/\/settings#engines$/);
 	await page.goto('/decks');
-	await page.getByRole('link', { name: 'Engines' }).click();
-	await expect(page.getByRole('heading', { name: 'Engines', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Settings' }).click();
+	await expect(page.getByRole('heading', { name: 'Engines', level: 2 })).toBeVisible();
 
 	const n = test.info().repeatEachIndex;
 	const tampered = preset(page, `Tampered ${n}`);

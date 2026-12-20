@@ -5,7 +5,7 @@ export const preset = (page: Page, name: string) =>
 
 /** Installs the engine from the Engines page, or waits while another run does. */
 export async function install(page: Page, name: string) {
-	await page.goto('/engines');
+	await page.goto('/settings');
 	const installed = preset(page, name).getByText('Installed', { exact: true });
 	const button = preset(page, name).getByRole('button', { name: 'Install' });
 	// Another test may be installing it already; then there's no button and this waits for it.

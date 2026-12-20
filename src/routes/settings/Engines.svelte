@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { PageProps } from './$types';
+	import type { PageData, ActionData } from './$types';
 
-	let { data, form }: PageProps = $props();
+	/*
+	 * The engines the server can install, by family: install one, or delete one installed.
+	 */
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	/** Presets this page is installing, while their downloads run. */
 	const pending = new SvelteSet<string>();
@@ -26,8 +30,8 @@
 		bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
 </script>
 
-<div class="page">
-	<h1>Engines</h1>
+<section aria-labelledby="engines">
+	<h2 id="engines">Engines</h2>
 
 	<p class="intro">
 		Install engines to analyse positions while you build a deck. They download to the server, which
@@ -36,8 +40,8 @@
 	</p>
 
 	{#each families as { family, presets } (family)}
-		<section aria-labelledby="family-{family}">
-			<h2 id="family-{family}">{family}</h2>
+		<div class="family" aria-labelledby="family-{family}" role="group">
+			<h3 id="family-{family}">{family}</h3>
 			{#if ABOUT[family]}<p class="family-about">{ABOUT[family]}</p>{/if}
 			<ul class="presets">
 				{#each presets as p (p.id)}
@@ -91,13 +95,20 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</div>
 	{/each}
-</div>
+</section>
 
 <style>
-	.page {
-		max-width: 52rem;
+	h2 {
+		margin-top: 0;
+	}
+	.family + .family {
+		margin-top: var(--space-6);
+	}
+	h3 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-m);
 	}
 	.intro {
 		color: var(--fg-muted);

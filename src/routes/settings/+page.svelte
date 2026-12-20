@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
+	import Engines from './Engines.svelte';
 
 	let { data, form }: PageProps = $props();
 </script>
@@ -30,14 +31,24 @@
 		{#if form?.depthError}<p class="error" role="alert">{form.depthError}</p>{/if}
 		{#if form?.depthSaved}<p role="status">Saved.</p>{/if}
 	</section>
+
+	<Engines {data} {form} />
 </div>
 
 <style>
 	.page {
-		max-width: 40rem;
+		max-width: 52rem;
+		display: grid;
+		gap: var(--space-8);
+	}
+	h1 {
+		margin-bottom: 0;
 	}
 	h2 {
 		margin-top: 0;
+	}
+	.depth {
+		max-width: 40rem;
 	}
 	.depth {
 		display: flex;

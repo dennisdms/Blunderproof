@@ -227,7 +227,7 @@
 			<h3>This game</h3>
 			{#if data.searchers.length === 0}
 				<p class="muted">
-					<a href={resolve('/engines')}>Install an engine</a> to analyse the game.
+					<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
 				</p>
 			{:else}
 				<div class="row">

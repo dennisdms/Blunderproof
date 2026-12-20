@@ -53,18 +53,6 @@
 						{data.queued}
 					</span>{/if}
 			</a>
-			<a
-				href={resolve('/engines')}
-				title="Engines"
-				aria-current={page.url.pathname.startsWith('/engines') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<rect x="6" y="6" width="12" height="12" rx="1.5" />
-					<rect x="9.5" y="9.5" width="5" height="5" />
-					<path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" />
-				</svg>
-				<span class="label">Engines</span>
-			</a>
 		</nav>
 		<nav class="end" aria-label="Settings">
 			<a

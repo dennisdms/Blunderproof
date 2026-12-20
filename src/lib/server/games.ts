@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import type { ParsedGame } from '../games';
 import type { Db } from './db/open';
-import { databaseGame, game, type GameRow } from './db/schema';
+import { analysis, databaseGame, game, type GameRow } from './db/schema';
 
 export const PAGE_SIZE = 100;
 
@@ -66,6 +66,8 @@ export interface GameFilter {
 	/** Only games against an opponent whose name has this in it. */
 	opponent?: string;
 	page?: number;
+	/** The engine whose analysis to show, when a game has several. */
+	engine?: string | null;
 }
 
 /** A database's games newest first, a page at a time, each seen from its player's side. */
@@ -105,7 +107,53 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			.innerJoin(game, eq(game.id, databaseGame.gameId))
 			.where(and(...where))
 			.get()?.n ?? 0;
-	return { games: rows.map((g) => ({ ...g, side: sideOf(g, player) })), total };
+	const shown = analysesShown(
+		db,
+		rows.map((g) => g.id),
+		filter.engine
+	);
+	return {
+		games: rows.map((g) => {
+			const side = sideOf(g, player);
+			const a = shown.get(g.id);
+			return {
+				...g,
+				side,
+				analysis: a && {
+					status: a.status,
+					accuracy: side === 'white' ? a.accuracyWhite : a.accuracyBlack
+				}
+			};
+		}),
+		total
+	};
+}
+
+/**
+ * The analysis to show for each game: the one with `engine` if there is one, else the latest
+ * finished one, else the latest.
+ */
+function analysesShown(db: Db, gameIds: string[], engine: string | null | undefined) {
+	const rows = db
+		.select({
+			gameId: analysis.gameId,
+			engineId: analysis.engineId,
+			status: analysis.status,
+			accuracyWhite: analysis.accuracyWhite,
+			accuracyBlack: analysis.accuracyBlack
+		})
+		.from(analysis)
+		.where(inArray(analysis.gameId, gameIds))
+		.orderBy(asc(analysis.createdAt))
+		.all();
+	const rank = (r: (typeof rows)[number]) =>
+		r.engineId === engine ? 2 : r.status === 'done' ? 1 : 0;
+	const shown = new Map<string, (typeof rows)[number]>();
+	for (const r of rows) {
+		const had = shown.get(r.gameId);
+		if (!had || rank(r) >= rank(had)) shown.set(r.gameId, r);
+	}
+	return shown;
 }
 
 /** A game, seen from the side of `player`, the database's player it was opened from. */

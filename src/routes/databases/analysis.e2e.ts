@@ -46,3 +46,35 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.getByRole('button', { name: 'Analyse again' }).click();
 	await expect(page.locator('.accuracy')).toBeVisible();
 });
+
+test('games a sync brings in are analysed automatically; the first import isn’t', async ({
+	page
+}) => {
+	await install(page, 'Fake Stockfish');
+	const fan = `E2E-Fan-autoan-${test.info().repeatEachIndex}`;
+	await page.goto('/databases/new');
+	await page.getByLabel('Analyse new games').check();
+	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
+	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
+
+	const analysis = (opponent: string) =>
+		page
+			.getByRole('row', { name: new RegExp(opponent) })
+			.getByRole('cell')
+			.last();
+	await expect(analysis('alpha')).toHaveText('—');
+	await expect(page.getByLabel('Analyse new games with')).toBeChecked();
+
+	await page.getByRole('button', { name: 'Sync' }).click();
+	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/);
+	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/);
+	await expect(analysis('alpha')).toHaveText('—');
+
+	// Off, a sync's new games aren't analysed.
+	await page.getByLabel('Analyse new games with').uncheck();
+	await page.reload();
+	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
+	await page.getByRole('button', { name: 'Sync' }).click();
+	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
+	await expect(analysis('zeta')).toHaveText('—');
+});

@@ -1,7 +1,7 @@
-import { and, asc, count, eq, notExists, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { parseGames } from '../games';
 import type { Db } from './db/open';
-import { database, databaseGame, game, type Database } from './db/schema';
+import { analysis, database, databaseGame, game, type Database } from './db/schema';
 import { storeGames } from './games';
 import { source, type SourceId } from './sources';
 
@@ -38,12 +38,18 @@ export interface NewDatabase {
 	/** The first month to import, `YYYY-MM`. */
 	since: string;
 	autoSync: boolean;
+	/** Analyse games later syncs add with this engine. */
+	analysisEngine?: string;
 }
 
 /** Creates a database after checking the source knows the player. */
 export async function createDatabase(db: Db, d: NewDatabase): Promise<Database> {
 	await source(d.source).profile(d.username);
-	return db.insert(database).values(d).returning().get();
+	return db
+		.insert(database)
+		.values({ ...d, autoAnalyze: Boolean(d.analysisEngine) })
+		.returning()
+		.get();
 }
 
 export const renameDatabase = (db: Db, id: string, name: string) =>
@@ -51,6 +57,14 @@ export const renameDatabase = (db: Db, id: string, name: string) =>
 
 export const setAutoSync = (db: Db, id: string, autoSync: boolean) =>
 	db.update(database).set({ autoSync }).where(eq(database.id, id)).run();
+
+/** Analyses games syncs add with `engine`, or stops when it's null; the engine is kept for next time. */
+export function setAutoAnalyze(db: Db, id: string, engine: string | null) {
+	db.update(database)
+		.set(engine ? { autoAnalyze: true, analysisEngine: engine } : { autoAnalyze: false })
+		.where(eq(database.id, id))
+		.run();
+}
 
 /** Deletes a database and the games no other database has. */
 export function deleteDatabase(db: Db, id: string) {
@@ -102,3 +116,11 @@ export const hasGame = (db: Db, databaseId: string, gameId: string) =>
 			.where(and(eq(databaseGame.databaseId, databaseId), eq(databaseGame.gameId, gameId)))
 			.get()
 	);
+
+/** How many analyses the database queued are waiting or running. */
+export const queuedAnalyses = (db: Db, id: string) =>
+	db
+		.select({ n: count() })
+		.from(analysis)
+		.where(and(eq(analysis.databaseId, id), inArray(analysis.status, ['queued', 'running'])))
+		.get()?.n ?? 0;

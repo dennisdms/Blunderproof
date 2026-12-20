@@ -15,9 +15,13 @@
 
 	let sourceId = $state('chesscom');
 	const source = $derived(data.sources.find((s) => s.id === sourceId) ?? data.sources[0]);
+	// Kept as typed, and as sent when the server sends the form back with an error.
+	let username = $derived(form?.username ?? '');
+	let name = $derived(form?.name ?? '');
 	let since = $derived(form?.since ?? month(-2));
 	let until = $derived(form?.until ?? thisMonth);
 	let busy = $state(false);
+	let analyse = $state(false);
 </script>
 
 <div class="page">
@@ -48,11 +52,11 @@
 		<div class="panel">
 			<label class="field">
 				<span>{source.name} username</span>
-				<input name="username" value={form?.username ?? ''} required autocomplete="off" />
+				<input name="username" bind:value={username} required autocomplete="off" />
 			</label>
 			<label class="field">
 				<span>Name <span class="muted">(optional)</span></span>
-				<input name="name" value={form?.name ?? ''} placeholder="The username" />
+				<input name="name" bind:value={name} placeholder="The username" />
 			</label>
 			<fieldset class="classes">
 				<legend>Time controls</legend>
@@ -79,6 +83,19 @@
 				<input type="checkbox" name="autoSync" checked />
 				Sync automatically <span class="muted">every hour, for new games</span>
 			</label>
+			{#if data.searchers.length > 0}
+				<div class="analyse">
+					<label class="check">
+						<input type="checkbox" name="autoAnalyze" bind:checked={analyse} />
+						Analyse new games <span class="muted">as syncs bring them in</span>
+					</label>
+					{#if analyse}
+						<select name="engine" aria-label="Engine for new games">
+							{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+						</select>
+					{/if}
+				</div>
+			{/if}
 			<div>
 				<button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Create and import'}</button>
 			</div>
@@ -171,8 +188,15 @@
 	.classes label {
 		text-transform: capitalize;
 	}
-	.check {
+	.check,
+	.analyse select {
 		font-size: var(--text-s);
+	}
+	.analyse {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-2) var(--space-3);
 	}
 	.months {
 		display: flex;

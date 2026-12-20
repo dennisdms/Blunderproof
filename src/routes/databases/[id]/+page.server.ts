@@ -1,17 +1,25 @@
-import { error, redirect } from '@sveltejs/kit';
-import { deleteDatabase, getDatabase, setAutoSync } from '#lib/server/databases.js';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
+import { deleteDatabase, getDatabase, queuedAnalyses, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
+import { engineRefs } from '#lib/server/engine-refs.js';
+import { formText } from '#lib/server/form.js';
 import { listGames, PAGE_SIZE } from '#lib/server/games.js';
 import { source } from '#lib/server/sources/index.js';
 import { nextSync, requestSync, syncStatus } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
 	const database = getDatabase(db(), params.id);
 	if (!database) error(404, 'Database not found');
 	const opponent = url.searchParams.get('opponent')?.trim() ?? '';
 	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
-	const { games, total } = listGames(db(), database.id, database.username, { opponent, page });
+	const { games, total } = listGames(db(), database.id, database.username, {
+		opponent,
+		page,
+		engine: database.analysisEngine
+	});
+	const searchers = (await engineRefs()).filter((e) => e.kind === 'search');
 	return {
 		database: { ...database, sourceName: source(database.source).name },
 		games,
@@ -20,11 +28,25 @@ export const load: PageServerLoad = ({ params, url }) => {
 		pages: Math.ceil(total / PAGE_SIZE),
 		opponent,
 		sync: syncStatus(database.id),
+		searchers,
+		/** Analysing new games with an engine that isn't installed any more. */
+		engineMissing: database.autoAnalyze && !searchers.some((e) => e.id === database.analysisEngine),
+		queued: queuedAnalyses(db(), database.id),
 		nextSync: database.autoSync ? nextSync() : undefined
 	};
 };
 
 export const actions: Actions = {
+	autoAnalyze: async ({ params, request }) => {
+		const data = await request.formData();
+		const engine = formText(data, 'engine');
+		if (data.get('autoAnalyze') === 'on') {
+			if (!(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')) {
+				return fail(400, { analyzeError: 'Pick an installed engine.' });
+			}
+			setAutomaticAnalysis(db(), params.id, engine);
+		} else setAutomaticAnalysis(db(), params.id, null);
+	},
 	autoSync: async ({ params, request }) => {
 		const on = (await request.formData()).get('autoSync') === 'on';
 		setAutoSync(db(), params.id, on);

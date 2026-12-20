@@ -29,8 +29,8 @@ export interface SyncResult {
 	at: Date;
 }
 
-/** What a sync of new games hands on, e.g. to analyse them. */
-export type OnImported = (databaseId: string, gameIds: string[]) => void;
+/** Hears of games a sync added to a database; `initial` for its first import. */
+export type OnImported = (databaseId: string, gameIds: string[], initial: boolean) => void;
 
 interface Request {
 	id: string;
@@ -76,6 +76,8 @@ async function work(db: Db) {
 async function sync(db: Db, { id, until }: Request) {
 	let d = getDatabase(db, id);
 	if (!d) return;
+	// The first import is the database's backlog, not new games.
+	const initial = d.syncedThrough === null && d.syncedAt === null;
 	const progress: SyncProgress = { done: 0, total: 0, imported: 0, known: 0 };
 	running = { id, progress };
 	let months: string[] = [];
@@ -90,7 +92,7 @@ async function sync(db: Db, { id, until }: Request) {
 			progress.imported += r.imported;
 			progress.known += r.known;
 			progress.done++;
-			if (r.added.length) onImported(id, r.added);
+			if (r.added.length) onImported(id, r.added, initial);
 		}
 		db.update(database)
 			.set({ syncedAt: new Date(), syncError: null, syncErrorAt: null })

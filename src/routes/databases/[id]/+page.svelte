@@ -6,7 +6,7 @@
 	import type { PageProps } from './$types';
 	import Sync from './Sync.svelte';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const d = $derived(data.database);
 	let confirming = $state(false);
@@ -48,25 +48,70 @@
 		{/if}
 		<div class="controls">
 			<Sync id={d.id} status={data.sync} />
-			<form method="POST" action="?/autoSync" use:enhance>
-				<label class="switch">
-					<input
-						type="checkbox"
-						name="autoSync"
-						checked={d.autoSync}
-						onchange={(e) => e.currentTarget.form?.requestSubmit()}
-					/>
-					Sync automatically{#if d.autoSync && data.nextSync}<span class="muted">
-							· next {data.nextSync.toLocaleTimeString(undefined, {
-								hour: 'numeric',
-								minute: '2-digit'
-							})}
-						</span>{/if}
-				</label>
-				<noscript><button>Save</button></noscript>
-			</form>
+			<div class="switches">
+				<form method="POST" action="?/autoSync" use:enhance>
+					<label class="switch">
+						<input
+							type="checkbox"
+							name="autoSync"
+							checked={d.autoSync}
+							onchange={(e) => e.currentTarget.form?.requestSubmit()}
+						/>
+						Sync automatically{#if d.autoSync && data.nextSync}<span class="muted">
+								· next {data.nextSync.toLocaleTimeString(undefined, {
+									hour: 'numeric',
+									minute: '2-digit'
+								})}
+							</span>{/if}
+					</label>
+					<noscript><button>Save</button></noscript>
+				</form>
+				{#if data.searchers.length > 0}
+					<form method="POST" action="?/autoAnalyze" use:enhance>
+						<label class="switch">
+							<input
+								type="checkbox"
+								name="autoAnalyze"
+								checked={d.autoAnalyze}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
+							Analyse new games with
+						</label>
+						<select
+							name="engine"
+							aria-label="Engine for new games"
+							value={d.analysisEngine ?? data.searchers[0].id}
+							onchange={(e) => d.autoAnalyze && e.currentTarget.form?.requestSubmit()}
+						>
+							{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
+								<option value={d.analysisEngine} disabled>
+									{d.analysisEngine} (not installed)
+								</option>
+							{/if}
+							{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+						</select>
+						<noscript><button>Save</button></noscript>
+					</form>
+				{:else}
+					<span class="muted switch">
+						<a href={resolve('/engines')}>Install an engine</a> to analyse new games.
+					</span>
+				{/if}
+			</div>
 		</div>
 	</div>
+
+	{#if data.engineMissing}
+		<p class="error notice" role="alert">
+			The engine for new games isn’t installed any more. Pick another engine.
+		</p>
+	{/if}
+	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
+	{#if data.queued > 0}
+		<p class="muted notice">
+			{data.queued} game{data.queued === 1 ? '' : 's'} waiting for analysis.
+		</p>
+	{/if}
 
 	<div class="filters">
 		<form method="GET" role="search">
@@ -93,6 +138,7 @@
 						<th scope="col">Color</th>
 						<th scope="col">Result</th>
 						<th scope="col">Time</th>
+						<th scope="col" class="n">Analysis</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -115,6 +161,15 @@
 							</td>
 							<td class="result {o.kind}">{o.text}</td>
 							<td class="mono">{formatTimeControl(g.timeControl)}</td>
+							<td class="n analysis {g.analysis?.status}">
+								{#if !g.analysis}
+									<span class="muted">—</span>
+								{:else if g.analysis.status === 'done'}
+									{g.analysis.accuracy?.toFixed(1) ?? '—'}
+								{:else}
+									{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[g.analysis.status]}
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -185,8 +240,39 @@
 		justify-content: space-between;
 		gap: var(--space-2) var(--space-6);
 	}
-	.switch {
+	.switches {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+	}
+	.switches form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+	.switch,
+	.switches select {
 		font-size: var(--text-s);
+	}
+	.notice {
+		margin: 0 0 var(--space-3);
+		font-size: var(--text-s);
+	}
+	th.n,
+	td.n {
+		text-align: right;
+	}
+	.analysis {
+		font-family: var(--mono);
+		font-size: var(--text-s);
+	}
+	.analysis.queued,
+	.analysis.running {
+		color: var(--fg-faint);
+	}
+	.analysis.failed {
+		color: var(--danger);
 	}
 	.filters {
 		display: flex;

@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { replay } from '../games';
-import type { PositionEval } from '../review';
+import { gameAccuracy, type PositionEval } from '../review';
 import { parseInfo } from '../uci';
 import type { Db } from './db/open';
 import { analysis, game, type AnalysisRow } from './db/schema';
@@ -10,8 +10,9 @@ import { MAX_SESSIONS, Session, sessions, type Engine, type EngineOptions } from
 
 /*
  * Whole-game analysis on the server: one game at a time, queued, each position searched to the
- * set depth by the engine picked. Evals are saved as they come, so progress survives a reload
- * and a restart picks up where it stopped.
+ * set depth by the engine picked. Analyses asked for by hand go ahead of those a database asked
+ * for when it synced new games; otherwise first come, first served. Evals are saved as they
+ * come, so progress survives a reload and a restart picks up where it stopped.
  */
 
 const WAIT_FOR_SLOT_MS = 2000;
@@ -22,8 +23,14 @@ export interface AnalysisSetup {
 	options: Omit<EngineOptions, 'depth' | 'lines'>;
 }
 
-const queue: number[] = [];
+/** Waiting analyses, by hand and automatic, each first come, first served. */
+const queue = { manual: [] as number[], auto: [] as number[] };
 let working = false;
+const next = () => queue.manual.shift() ?? queue.auto.shift();
+const unqueue = (ids: number[]) => {
+	queue.manual = queue.manual.filter((id) => !ids.includes(id));
+	queue.auto = queue.auto.filter((id) => !ids.includes(id));
+};
 /** The analysis running now and how to stop it. */
 let current: { id: number; stop: () => void } | undefined;
 
@@ -55,9 +62,63 @@ export function startAnalysis(
 		})
 		.returning()
 		.get();
-	queue.push(row.id);
+	queue.manual.push(row.id);
 	void work(db, setup);
 	return row;
+}
+
+/**
+ * Queues games a database's sync added, newest first, unless they're analysed or queued with
+ * the engine already.
+ */
+export function queueAutomatic(
+	db: Db,
+	setup: AnalysisSetup,
+	databaseId: string,
+	gameIds: string[],
+	engine: { id: string; name: string },
+	depth: number
+) {
+	const games = db
+		.select({ id: game.id })
+		.from(game)
+		.where(inArray(game.id, gameIds))
+		.orderBy(desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`))
+		.all();
+	for (const g of games) {
+		const row = db
+			.insert(analysis)
+			.values({
+				gameId: g.id,
+				engineId: engine.id,
+				engineName: engine.name,
+				depth,
+				status: 'queued',
+				manual: false,
+				databaseId
+			})
+			.onConflictDoNothing()
+			.returning()
+			.get();
+		if (row) queue.auto.push(row.id);
+	}
+	void work(db, setup);
+}
+
+/** Drops the analyses a database queued that haven't started; the one running finishes. */
+export function dropAutomatic(db: Db, databaseId: string) {
+	const dropped = db
+		.delete(analysis)
+		.where(
+			and(
+				eq(analysis.databaseId, databaseId),
+				eq(analysis.manual, false),
+				eq(analysis.status, 'queued')
+			)
+		)
+		.returning({ id: analysis.id })
+		.all();
+	unqueue(dropped.map((d) => d.id));
 }
 
 /** Stops and forgets a game's analysis with an engine. */
@@ -67,18 +128,30 @@ export function cancelAnalysis(db: Db, gameId: string, engineId: string) {
 		.where(and(eq(analysis.gameId, gameId), eq(analysis.engineId, engineId)))
 		.returning()
 		.get();
+	if (row) unqueue([row.id]);
 	if (row && current?.id === row.id) current.stop();
 }
 
 /** Queues analyses that were waiting or running when the server stopped. */
 export function resumeAnalyses(db: Db, setup: AnalysisSetup) {
 	const waiting = db
-		.select({ id: analysis.id })
+		.select({ id: analysis.id, manual: analysis.manual })
 		.from(analysis)
 		.where(inArray(analysis.status, ['queued', 'running']))
 		.orderBy(asc(analysis.createdAt))
 		.all();
-	queue.push(...waiting.map((w) => w.id).filter((id) => !queue.includes(id)));
+	for (const w of waiting) {
+		const list = w.manual ? queue.manual : queue.auto;
+		if (!list.includes(w.id)) list.push(w.id);
+	}
+	// Analyses finished before accuracy was kept with them.
+	for (const row of db
+		.select()
+		.from(analysis)
+		.where(and(eq(analysis.status, 'done'), isNull(analysis.accuracyWhite)))
+		.all()) {
+		db.update(analysis).set(accuracyOf(row.evals)).where(eq(analysis.id, row.id)).run();
+	}
 	void work(db, setup);
 }
 
@@ -86,12 +159,17 @@ async function work(db: Db, setup: AnalysisSetup) {
 	if (working) return;
 	working = true;
 	try {
-		for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+		for (let id = next(); id !== undefined; id = next()) {
 			await analyse(db, setup, id);
 		}
 	} finally {
 		working = false;
 	}
+}
+
+function accuracyOf(evals: PositionEval[]) {
+	const a = gameAccuracy(evals);
+	return { accuracyWhite: a?.white ?? null, accuracyBlack: a?.black ?? null };
 }
 
 const getRow = (db: Db, id: number) => db.select().from(analysis).where(eq(analysis.id, id)).get();
@@ -142,7 +220,12 @@ async function analyse(db: Db, setup: AnalysisSetup, id: number) {
 			}
 			if (!stopped) db.update(analysis).set({ evals }).where(eq(analysis.id, id)).run();
 		}
-		if (!stopped) db.update(analysis).set({ status: 'done' }).where(eq(analysis.id, id)).run();
+		if (!stopped) {
+			db.update(analysis)
+				.set({ status: 'done', ...accuracyOf(evals) })
+				.where(eq(analysis.id, id))
+				.run();
+		}
 	} catch (e) {
 		if (!stopped) fail((e as Error).message);
 	} finally {

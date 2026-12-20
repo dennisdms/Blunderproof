@@ -7,10 +7,19 @@ import { expect, type Page } from '@playwright/test';
 export async function createDatabase(
 	page: Page,
 	username: string,
-	{ skip = [] as string[], since = '2024-01', until = '2024-02', auto = false } = {}
+	{
+		skip = [] as string[],
+		since = '2024-01',
+		until = '2024-02',
+		auto = false,
+		keepForm = false
+	} = {}
 ) {
-	await page.goto('/databases');
-	await page.getByRole('link', { name: 'New database' }).click();
+	// `keepForm` fills in the New database form already open, with other choices made on it.
+	if (!keepForm) {
+		await page.goto('/databases');
+		await page.getByRole('link', { name: 'New database' }).click();
+	}
 	await page.getByLabel('Chess.com username').fill(username);
 	for (const c of skip) await page.getByLabel(c).uncheck();
 	await page.getByLabel('From').fill(since);

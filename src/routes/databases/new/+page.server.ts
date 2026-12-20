@@ -1,14 +1,20 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { createDatabase, MONTH, monthOf } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
+import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
 import { isSourceId, source, SOURCES } from '#lib/server/sources/index.js';
 import { SourceError } from '#lib/server/sources/source.js';
 import { requestSync } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = () => ({
-	sources: SOURCES.map((id) => ({ id, name: source(id).name, timeClasses: source(id).timeClasses }))
+export const load: PageServerLoad = async () => ({
+	sources: SOURCES.map((id) => ({
+		id,
+		name: source(id).name,
+		timeClasses: source(id).timeClasses
+	})),
+	searchers: (await engineRefs()).filter((e) => e.kind === 'search')
 });
 
 export const actions: Actions = {
@@ -33,6 +39,11 @@ export const actions: Actions = {
 			return fail(400, { ...values, error: 'Pick the months to import.' });
 		}
 		if (since > until) return fail(400, { ...values, error: 'The first month is after the last.' });
+		const engine = formText(data, 'engine');
+		const analyse = data.get('autoAnalyze') === 'on';
+		if (analyse && !(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')) {
+			return fail(400, { ...values, error: 'Pick an installed engine to analyse new games.' });
+		}
 		let id: string;
 		try {
 			({ id } = await createDatabase(db(), {
@@ -41,7 +52,8 @@ export const actions: Actions = {
 				username,
 				timeClasses,
 				since,
-				autoSync: data.get('autoSync') === 'on'
+				autoSync: data.get('autoSync') === 'on',
+				analysisEngine: analyse ? engine : undefined
 			}));
 		} catch (e) {
 			if (e instanceof SourceError) return fail(400, { ...values, error: e.message });

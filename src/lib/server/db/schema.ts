@@ -93,6 +93,9 @@ export const database = sqliteTable('database', {
 	/** Why the last sync failed, until one succeeds. */
 	syncError: text('sync_error'),
 	syncErrorAt: integer('sync_error_at', { mode: 'timestamp' }),
+	/** Games a sync adds are analysed with `analysisEngine`. */
+	autoAnalyze: integer('auto_analyze', { mode: 'boolean' }).notNull().default(false),
+	analysisEngine: text('analysis_engine'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
@@ -171,6 +174,13 @@ export const analysis = sqliteTable(
 		depth: integer('depth').notNull(),
 		status: text('status', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
 		error: text('error'),
+		/** Asked for by hand, ahead of analyses a database asked for. */
+		manual: integer('manual', { mode: 'boolean' }).notNull().default(true),
+		/** The database that asked for it, when it wasn't by hand. */
+		databaseId: text('database_id').references(() => database.id, { onDelete: 'set null' }),
+		/** Each side's accuracy, once done. */
+		accuracyWhite: real('accuracy_white'),
+		accuracyBlack: real('accuracy_black'),
 		/** One per position analysed so far, from the starting position on. */
 		evals: text('evals', { mode: 'json' }).$type<PositionEval[]>().notNull().default([]),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' })

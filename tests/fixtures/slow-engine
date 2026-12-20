@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// A stand-in UCI engine for tests that takes a second over each position, so a queue of
+// analyses stays long enough to see. Otherwise it answers like fake-engine.
+import { createInterface } from 'node:readline';
+
+let pending;
+const say = (line) => process.stdout.write(`${line}\n`);
+
+createInterface({ input: process.stdin }).on('line', (command) => {
+	if (command === 'uci') {
+		say('id name Slow Engine 1');
+		say('uciok');
+	} else if (command === 'isready') say('readyok');
+	else if (command.startsWith('go')) {
+		pending = setTimeout(() => {
+			say('info depth 12 multipv 1 score cp 20 nodes 1 pv 0000');
+			say('bestmove 0000');
+		}, 1000);
+	} else if (command === 'stop') {
+		clearTimeout(pending);
+		say('bestmove 0000');
+	} else if (command === 'quit') process.exit(0);
+});

@@ -49,6 +49,14 @@ export function makeCatalog(): string {
 				builds: everywhere(file(join(dir, 'fake.tar.gz'), 'stockfish/stockfish-fake'))
 			},
 			{
+				id: 'slow-stockfish',
+				name: 'Slow Stockfish',
+				family: 'Stockfish',
+				kind: 'search',
+				about: 'A stand-in that takes a second per position.',
+				builds: everywhere(file(fixture('slow-engine')))
+			},
+			{
 				id: 'fake-maia',
 				name: 'Fake Maia',
 				family: 'Maia',

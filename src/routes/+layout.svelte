@@ -9,7 +9,7 @@
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
 
 	// A deck's own pages give a phone's whole screen to the board, with a back button of their own.
 	const immersive = $derived(/^\/decks\/[^/]+/.test(page.url.pathname));
@@ -49,6 +49,20 @@
 					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
 				</svg>
 				<span class="label">Databases</span>
+			</a>
+			<a
+				href={resolve('/queue')}
+				title="Queue"
+				aria-current={page.url.pathname.startsWith('/queue') ? 'page' : undefined}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M4 6h11M4 12h11M4 18h7" />
+					<path d="M18 14v7M15 18l3 3 3-3" />
+				</svg>
+				<span class="label">Queue</span>
+				{#if data.queued > 0}<span class="count" aria-label="{data.queued} analysing or waiting">
+						{data.queued}
+					</span>{/if}
 			</a>
 			<a
 				href={resolve('/engines')}
@@ -154,6 +168,21 @@
 		stroke-width: 1.6;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	.count {
+		position: absolute;
+		top: 2px;
+		right: 8px;
+		min-width: 1.1rem;
+		padding: 0 3px;
+		border-radius: 0.55rem;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-family: var(--mono);
+		font-size: 0.625rem;
+		font-weight: 700;
+		line-height: 1.1rem;
+		text-align: center;
 	}
 	.label {
 		font-family: var(--mono);

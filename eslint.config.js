@@ -41,7 +41,8 @@ export default defineConfig(
 		files: [
 			'tests/fixtures/fake-engine',
 			'tests/fixtures/fake-lc0',
-			'tests/fixtures/fake-chesscom'
+			'tests/fixtures/fake-chesscom',
+			'tests/fixtures/slow-engine'
 		],
 		extends: [ts.configs.disableTypeChecked],
 		languageOptions: { parserOptions: { projectService: false } }

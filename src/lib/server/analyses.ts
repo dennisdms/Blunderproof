@@ -5,7 +5,7 @@ import { replay } from '../games';
 import { gameAccuracy, type PositionEval } from '../review';
 import { parseInfo } from '../uci';
 import type { Db } from './db/open';
-import { analysis, game, type AnalysisRow } from './db/schema';
+import { analysis, database, databaseGame, game, type AnalysisRow } from './db/schema';
 import { MAX_SESSIONS, Session, sessions, type Engine, type EngineOptions } from './engines';
 
 /*
@@ -281,4 +281,78 @@ class Runner {
 	close() {
 		this.#session.close();
 	}
+}
+
+/**
+ * The analysis running and those waiting, in the order they'll run, with what the Queue page
+ * shows of each: the game's players, a database it's in, the engine, and progress.
+ */
+export function analysisQueue(db: Db) {
+	const order = [...(current ? [current.id] : []), ...queue.manual, ...queue.auto];
+	if (order.length === 0) return [];
+	const rows = db
+		.select({
+			id: analysis.id,
+			manual: analysis.manual,
+			engineName: analysis.engineName,
+			evals: sql<number>`json_array_length(${analysis.evals})`,
+			gameId: game.id,
+			white: game.white,
+			black: game.black,
+			moves: sql<number>`json_array_length(${game.moves})`,
+			databaseId: database.id,
+			databaseName: database.name
+		})
+		.from(analysis)
+		.innerJoin(game, eq(game.id, analysis.gameId))
+		.leftJoin(database, eq(database.id, analysis.databaseId))
+		.where(inArray(analysis.id, order))
+		.all();
+	// Analyses asked for by hand open the game in a database that has it.
+	const homes = new Map(
+		db
+			.select({ gameId: databaseGame.gameId, id: database.id, name: database.name })
+			.from(databaseGame)
+			.innerJoin(database, eq(database.id, databaseGame.databaseId))
+			.where(
+				inArray(
+					databaseGame.gameId,
+					rows.filter((r) => !r.databaseId).map((r) => r.gameId)
+				)
+			)
+			.all()
+			.map((h) => [h.gameId, h])
+	);
+	for (const r of rows) {
+		const home = r.databaseId ? undefined : homes.get(r.gameId);
+		if (home) Object.assign(r, { databaseId: home.id, databaseName: home.name });
+	}
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	return order.flatMap((id) => {
+		const r = byId.get(id);
+		return r ? [{ ...r, running: id === current?.id, analysed: Math.max(0, r.evals - 1) }] : [];
+	});
+}
+
+/** How many analyses are running or waiting. */
+export const queuedCount = () => (current ? 1 : 0) + queue.manual.length + queue.auto.length;
+
+/** Removes a waiting analysis; the one running isn't affected. */
+export function removeQueued(db: Db, id: number) {
+	if (current?.id === id) return;
+	db.delete(analysis)
+		.where(and(eq(analysis.id, id), eq(analysis.status, 'queued')))
+		.run();
+	unqueue([id]);
+}
+
+/** Removes every waiting analysis; the one running finishes. */
+export function clearQueued(db: Db) {
+	const ids = [...queue.manual, ...queue.auto];
+	if (ids.length) {
+		db.delete(analysis)
+			.where(and(inArray(analysis.id, ids), eq(analysis.status, 'queued')))
+			.run();
+	}
+	unqueue(ids);
 }

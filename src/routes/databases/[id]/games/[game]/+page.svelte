@@ -11,6 +11,7 @@
 	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
 	import { CAUSES } from '#lib/targets.js';
+	import { moveTips } from '#lib/tips.js';
 	import type { Tab } from '#lib/study.js';
 	import { formatScore, pvSans } from '#lib/uci.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
@@ -40,6 +41,13 @@
 	const ucis = $derived(replayed.ucis);
 	const evals = $derived(current?.evals ?? []);
 	const verdicts = $derived(judge(ucis, evals, data.bookPlies));
+	const tips = $derived(
+		moveTips(
+			{ ucis, fens: replayed.fens, clocks: g.clocks, timeControl: g.timeControl, result: g.result },
+			evals,
+			data.bookPlies
+		)
+	);
 	const positions = $derived(Array.from({ length: g.moves.length + 1 }, (_, i) => evals[i]));
 	const wins = $derived(positions.map((e) => e && whiteWin(e)));
 	const labels = $derived(
@@ -56,6 +64,8 @@
 	const ply = $derived(
 		path.length <= g.moves.length && path.every((i) => i === 0) ? path.length : undefined
 	);
+	/** The move on the board's phase and tips, while analysis is on. */
+	const here = $derived(on && ply ? tips[ply - 1] : undefined);
 	const classOf = (id: MoveClass) => CLASSES.find((c) => c.id === id)!;
 	const SYMBOLS: Record<MoveClass, string> = {
 		book: '≡',
@@ -194,6 +204,11 @@
 	</div>
 {/snippet}
 
+{#snippet tipped()}
+	{#each here?.tips ?? [] as t (t.kind)}<span class="tip" title={t.detail}>{t.label}</span>{/each}
+	{#if here}<span class="phase">{here.phase}</span>{/if}
+{/snippet}
+
 <Study
 	top={head}
 	engines={data.engines}
@@ -217,10 +232,12 @@
 				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}
 			</span>; best was
 			<span class="san">{bestSan}</span>.
+			{@render tipped()}
 		{:else if on && verdict}
 			<span class="verdict {verdict.class}">
 				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}.
 			</span>
+			{@render tipped()}
 		{:else}
 			{ply === 0
 				? 'Start of the game.'
@@ -395,6 +412,20 @@
 		margin-left: var(--space-3);
 		font-family: var(--mono);
 		color: var(--fg-muted);
+	}
+	.tip {
+		margin-left: var(--space-2);
+		padding: 0 var(--space-1);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
+		font-size: var(--text-xs);
+		color: var(--fg);
+		cursor: help;
+	}
+	.phase {
+		margin-left: var(--space-2);
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
 	}
 	.verdict.inaccuracy {
 		color: var(--yellow);

@@ -2,6 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { getGame } from '#lib/server/games.js';
+import { openingOf } from '#lib/server/openings/index.js';
 import { archive, finish, getReview, nextInInbox } from '#lib/server/reviews.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,6 +17,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	return {
 		game: { ...game, side: review.side },
 		review,
+		bookPlies: openingOf(game.moves).bookPlies,
 		nothing,
 		engine: engine ?? { id: review.engineId, name: review.engineId, missing: true },
 		next: nextInInbox(db(), review.gameId)

@@ -12,6 +12,7 @@
 	import type { Shape } from '#lib/shapes.js';
 	import type { Tab } from '#lib/study.js';
 	import { CAUSES, REFUTATION_PLIES, refutationOver, type Cause } from '#lib/targets.js';
+	import { causeOf, moveTips } from '#lib/tips.js';
 	import { addMove, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { pvSans } from '#lib/uci.js';
 	import type { PageData } from './$types';
@@ -23,12 +24,14 @@
 	type Step = 'hunt' | 'refute' | 'better' | 'diagnose' | 'done';
 
 	// svelte-ignore state_referenced_locally
-	const { game: g, review, engine, nothing } = data;
+	const { game: g, review, engine, nothing, bookPlies } = data;
 	const side = review.side;
 	const opponent = side === 'white' ? 'black' : 'white';
 	const evals: PositionEval[] = review.evals ?? [];
 	const mainLine = g.moves.map(() => 0);
-	const { ucis } = replay(g.moves);
+	const { ucis, fens } = replay(g.moves);
+	/** Rules of thumb on why each move went wrong. */
+	const tips = moveTips({ ucis, fens, ...g }, evals, bookPlies);
 	const line = (plies: number): Path => mainLine.slice(0, plies);
 	const targets = $state(review.targets.map((t) => ({ ...t })));
 	const isTarget = (ply: number) => targets.some((t) => t.ply === ply);
@@ -278,6 +281,7 @@
 			step = 'diagnose';
 			tree = gameTree(g.moves);
 			path = line(target.ply);
+			cause ??= causeOf(tips[target.ply - 1].tips);
 		}
 	}
 
@@ -519,6 +523,13 @@
 				Why did you play <strong><San san={g.moves[target.ply - 1]} /></strong>?
 			</p>
 			{#if notes[target.ply]}<p class="thought">You thought: “{notes[target.ply]}”</p>{/if}
+			{#if tips[target.ply - 1].tips.length}
+				<ul class="tips" aria-label="Tips">
+					{#each tips[target.ply - 1].tips as t (t.kind)}
+						<li><strong>{t.label}:</strong> {t.detail}</li>
+					{/each}
+				</ul>
+			{/if}
 			<div class="causes" role="radiogroup" aria-label="Cause">
 				{#each CAUSES as c, i (c.id)}
 					<button
@@ -671,6 +682,15 @@
 		font-size: var(--text-xs);
 		opacity: 0.65;
 		margin-right: var(--space-1);
+	}
+	.tips {
+		margin: 0;
+		padding-left: var(--space-4);
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.tips strong {
+		color: var(--fg);
 	}
 	.causes {
 		display: grid;

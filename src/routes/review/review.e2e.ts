@@ -97,7 +97,14 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 
 	// Why: the note from the hunt is there to help.
 	await expect(page.getByText('You thought:')).toHaveCount(0); // the note was on 1...e5
-	await page.getByRole('radio', { name: 'Missed their threat' }).click();
+	// A tip says what happened, and starts the answer.
+	await expect(page.getByRole('list', { name: 'Tips' })).toHaveText(
+		'Hung piece: Nxh4 wins your queen.'
+	);
+	await expect(page.getByRole('radio', { name: 'Missed their threat' })).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
 	await page.getByLabel(/Lesson/).fill('Check what attacks the queen.');
 	await page.getByRole('button', { name: 'Finish' }).click();
 	await expect(page.getByText('Reviewed.')).toBeVisible();
@@ -110,6 +117,10 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 	await expect(page.getByText('Missed their threat')).toBeVisible();
 	await expect(page.getByText('Check what attacks the queen.')).toBeVisible();
 	await expect(page.getByText('You thought: “Just a normal move.”')).toBeVisible();
+	// The move's tips and phase show with its class.
+	await page.getByRole('button', { name: '2… Qh4' }).click();
+	await expect(page.locator('.caption .tip')).toHaveText('Hung piece');
+	await expect(page.locator('.caption .phase')).toHaveText('opening');
 
 	await page.goto('/review');
 	await expect(row(page, 'omega')).toHaveCount(0);

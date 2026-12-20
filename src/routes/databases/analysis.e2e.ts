@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createDatabase } from '../databases.helpers';
+import { analysisOn, createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 test('analyse a game on the server and review it', async ({ page }) => {
@@ -8,48 +8,66 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await createDatabase(page, fan, { until: '2024-01' });
 	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
 
+	// With analysis off, nothing of it shows.
+	await expect(page.locator('.moves .move')).toHaveCount(7);
+	await expect(page.locator('.moves .mark')).toHaveCount(0);
+	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
+
+	await analysisOn(page);
 	await page.getByLabel('Analyse with').selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
-	await expect(page.locator('.accuracy')).toContainText(/White \d+\.\d\s+Black \d+\.\d/);
+	const accuracy = page.getByRole('row', { name: /Accuracy \d+\.\d \d+\.\d/ });
+	await expect(accuracy).toBeVisible();
+	await expect(page.getByRole('row', { name: /Book \d+ \d+/ })).toBeVisible();
 
-	// Every move is classed, the graph and eval bar show who's winning, and the summary counts.
+	// The graph goes to a move; the eval bar shows who's winning there.
+	const graph = page.getByRole('slider', { name: 'Evaluation graph' });
+	const box = (await graph.boundingBox())!;
+	await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveAttribute(
+		'aria-valuetext',
+		'1–0'
+	);
+
+	// Every move is classed in the move list.
+	await page.getByRole('tab', { name: 'Moves' }).click();
+	await expect(page.locator('.moves .move.current')).toHaveAttribute('data-san', 'Qxf7#');
 	await expect(page.locator('.moves .mark')).toHaveCount(7);
 	await expect(page.locator('.moves .move[data-san="e4"] .mark')).toHaveAttribute(
 		'aria-label',
 		'Book'
 	);
-	const graph = page.getByRole('slider', { name: 'Evaluation graph' });
-	await expect(graph).toBeVisible();
-	const box = (await graph.boundingBox())!;
-	await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
-	await expect(page.locator('.moves .move.current')).toHaveAttribute('data-san', 'Qxf7#');
-	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveAttribute(
-		'aria-valuetext',
-		'1–0'
-	);
 	await page.keyboard.press('Home');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
 	await expect(page.locator('.clocks')).toHaveText(/3:00\s+●\s*2:58/);
-	await page.getByRole('tab', { name: 'Summary' }).click();
-	await expect(page.getByRole('row', { name: /Accuracy/ })).toBeVisible();
-	await expect(page.getByRole('row', { name: /Book/ })).toBeVisible();
+
+	// Off again, it all goes: marks, eval bar, graph.
+	await page.getByRole('tab', { name: 'Analysis' }).click();
+	await page.getByRole('switch', { name: 'Analysis' }).click();
+	await expect(graph).toHaveCount(0);
+	await expect(accuracy).toHaveCount(0);
+	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
+	await page.getByRole('tab', { name: 'Moves' }).click();
+	await expect(page.locator('.moves .mark')).toHaveCount(0);
 
 	// The board can be flipped.
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-white/);
 	await page.getByRole('button', { name: 'Flip board' }).click();
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
 
-	// It's kept, and can be run again.
+	// The analysis is kept, and can be run again.
 	await page.reload();
-	await expect(page.locator('.accuracy')).toBeVisible();
+	await analysisOn(page);
+	await expect(accuracy).toBeVisible();
 	await page.getByRole('button', { name: 'Analyse again' }).click();
-	await expect(page.locator('.accuracy')).toBeVisible();
+	await expect(accuracy).toBeVisible();
 });
 
 test('games a sync brings in are analysed automatically; the first import isn’t', async ({
 	page
 }) => {
+	test.setTimeout(60_000);
 	await install(page, 'Fake Stockfish');
 	const fan = `E2E-Fan-autoan-${test.info().repeatEachIndex}`;
 	await page.goto('/databases/new');
@@ -66,8 +84,9 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await expect(page.getByLabel('Analyse new games with')).toBeChecked();
 
 	await page.getByRole('button', { name: 'Sync' }).click();
-	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/);
-	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/);
+	// The server analyses one game at a time, so other tests' analyses may go first.
+	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.

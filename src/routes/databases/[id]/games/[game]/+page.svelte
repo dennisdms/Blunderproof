@@ -23,6 +23,8 @@
 	// Back to the start when another game opens.
 	let path = $derived<Path>(data.game.id ? [] : []);
 	let tab = $state<Tab>('moves');
+	/** The Analysis tab's switch: with it off, nothing of the analysis shows. */
+	let on = $state(false);
 	/** The game's own moves, for Forward to follow back into the game. */
 	const mainLine = $derived(g.moves.map(() => 0));
 
@@ -100,7 +102,7 @@
 		return pvSans(pos, [uci])[0];
 	});
 	const evaluation = $derived(
-		ply !== undefined && wins[ply] !== undefined
+		on && ply !== undefined && wins[ply] !== undefined
 			? { win: wins[ply], label: labels[ply]! }
 			: undefined
 	);
@@ -190,20 +192,20 @@
 	follow={mainLine}
 	bind:tab
 	onmove={play}
-	{hint}
+	bind:analysisOn={on}
+	hint={on ? hint : undefined}
 	{evaluation}
-	{mark}
-	notesLabel="Summary"
+	mark={on ? mark : undefined}
 >
 	{#snippet caption()}
 		{#if ply === undefined}
 			Exploring a side line.
-		{:else if verdict && bestSan && hint}
+		{:else if on && verdict && bestSan && hint}
 			<span class="verdict {verdict.class}">
 				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}
 			</span>; best was
 			<span class="san">{bestSan}</span>.
-		{:else if verdict}
+		{:else if on && verdict}
 			<span class="verdict {verdict.class}">
 				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}.
 			</span>
@@ -220,44 +222,9 @@
 		{/if}
 	{/snippet}
 
-	{#snippet notes()}
-		<div class="summary">
-			{#if data.opening}
-				<p><span class="muted">{data.opening.eco}</span> {data.opening.name}</p>
-			{/if}
-			{#if !current}
-				<p class="muted">Analyse the game to see each side’s accuracy and moves by class.</p>
-			{:else}
-				<table>
-					<thead>
-						<tr>
-							<th scope="col"></th>
-							<th scope="col">White</th>
-							<th scope="col">Black</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr class="acc">
-							<th scope="row">Accuracy</th>
-							<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
-							<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
-						</tr>
-						{#each counts as c (c.id)}
-							<tr>
-								<th scope="row"><span class="mark {c.id}">{SYMBOLS[c.id]}</span> {c.label}</th>
-								<td>{c.white}</td>
-								<td>{c.black}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				<p class="muted">{current.engineName}, depth {current.depth}.</p>
-			{/if}
-		</div>
-	{/snippet}
-
-	{#snippet actions()}
+	{#snippet review()}
 		<div class="analysis">
+			<h3>This game</h3>
 			{#if data.searchers.length === 0}
 				<p class="muted">
 					<a href={resolve('/engines')}>Install an engine</a> to analyse the game.
@@ -292,10 +259,35 @@
 						onselect={(p: number) => (path = mainLine.slice(0, p))}
 					/>
 				{/if}
-				{#if accuracy}
-					<p class="accuracy">
-						Accuracy <span>White {accuracy.white.toFixed(1)}</span>
-						<span>Black {accuracy.black.toFixed(1)}</span>
+				{#if current}
+					<table>
+						<thead>
+							<tr>
+								<th scope="col"></th>
+								<th scope="col">White</th>
+								<th scope="col">Black</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr class="acc">
+								<th scope="row">Accuracy</th>
+								<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
+								<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
+							</tr>
+							{#each counts as c (c.id)}
+								<tr>
+									<th scope="row"><span class="mark {c.id}">{SYMBOLS[c.id]}</span> {c.label}</th>
+									<td>{c.white}</td>
+									<td>{c.black}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<p class="muted">{current.engineName}, depth {current.depth}.</p>
+				{:else}
+					<p class="muted">
+						Analyse the game for a graph of who was winning, each move’s class and each side’s
+						accuracy.
 					</p>
 				{/if}
 			{/if}
@@ -380,12 +372,6 @@
 	.verdict.blunder {
 		color: var(--danger);
 	}
-	.summary {
-		font-size: var(--text-s);
-	}
-	.summary p {
-		margin: 0 0 var(--space-3);
-	}
 	table {
 		width: 100%;
 		border-collapse: collapse;
@@ -431,6 +417,15 @@
 	.mark.blunder {
 		color: var(--danger);
 	}
+	h3 {
+		margin: 0;
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--fg-muted);
+	}
 	.analysis {
 		display: grid;
 		gap: var(--space-2);
@@ -448,14 +443,5 @@
 	.row select {
 		flex: 1 1 8rem;
 		min-width: 0;
-	}
-	.accuracy {
-		display: flex;
-		gap: var(--space-3);
-		color: var(--fg-muted);
-	}
-	.accuracy span {
-		font-family: var(--mono);
-		color: var(--fg);
 	}
 </style>

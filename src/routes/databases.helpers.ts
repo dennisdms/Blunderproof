@@ -32,3 +32,11 @@ export async function createDatabase(
 		/new games?|failed/
 	);
 }
+
+/** Opens a game's Analysis tab with analysis on (the switch is remembered in the browser). */
+export async function analysisOn(page: Page) {
+	await page.getByRole('tab', { name: 'Analysis' }).click();
+	const toggle = page.getByRole('switch', { name: 'Analysis' });
+	if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+}

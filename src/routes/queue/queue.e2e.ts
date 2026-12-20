@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createDatabase } from '../databases.helpers';
+import { analysisOn, createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 /** Asks for an analysis of the game against `opponent` in the database at `url`, by hand. */
@@ -9,6 +9,7 @@ async function analyse(page: Page, url: string, opponent: string) {
 		.getByRole('row', { name: new RegExp(opponent) })
 		.getByRole('link')
 		.click();
+	await analysisOn(page);
 	await page.getByLabel('Analyse with').selectOption({ label: 'Slow Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
 	await expect(page.getByRole('status')).toBeVisible();

@@ -50,10 +50,12 @@
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
-		/** The Notes tab's name, for pages whose notes are something else. */
-		notesLabel?: string;
-		/** An eval to show in the eval bar while the live engine is off, e.g. a stored one. */
+		/** Whether analysis is on: the Analysis tab's switch, remembered in this browser. */
+		analysisOn?: boolean;
+		/** An eval to show in the eval bar while analysis is on, until the live engine has one. */
 		evaluation?: { win: number; label: string };
+		/** More for the Analysis tab while analysis is on, e.g. a game's stored analysis. */
+		review?: Snippet;
 		/** A mark after a move in the move list. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 	}
@@ -77,8 +79,9 @@
 		notes,
 		actions,
 		engines,
-		notesLabel = 'Notes',
+		analysisOn = $bindable(false),
 		evaluation: stored,
+		review,
 		mark
 	}: Props = $props();
 
@@ -192,18 +195,17 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(notes ? [{ id: 'notes' as const, label: notesLabel }] : []),
+		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
 		{ id: 'moves', label: 'Moves' },
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
-	let engineOn = $state(false);
 	let engineId = $state<string>();
 	let chosenRating = $state<number>();
 	$effect(() => {
 		try {
-			engineOn = localStorage.getItem('analysis') === 'on';
+			analysisOn = localStorage.getItem('analysis') === 'on';
 			engineId = localStorage.getItem('engine') ?? undefined;
 			chosenRating = Number(localStorage.getItem('rating')) || undefined;
 		} catch {
@@ -228,7 +230,7 @@
 
 	let analysis = $state<Analysis>();
 	$effect(() => {
-		if (!engineOn || !engine) return;
+		if (!analysisOn || !engine) return;
 		const a = new Analysis(engine, rating);
 		analysis = a;
 		return () => {
@@ -245,12 +247,14 @@
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
 	const evaluation = $derived.by(() => {
+		if (!analysisOn) return undefined;
 		if (!live) return stored;
 		if (outcome) {
 			const win = outcome.winner === 'white' ? 100 : outcome.winner === 'black' ? 0 : 50;
 			return { win, label: outcome.winner === 'white' ? '1–0' : outcome.winner ? '0–1' : '½–½' };
 		}
-		return best && { win: winPercent(best), label: formatScore(best) };
+		// The stored eval stands in until the live engine has one.
+		return best ? { win: winPercent(best), label: formatScore(best) } : stored;
 	});
 </script>
 
@@ -276,7 +280,7 @@
 <div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
 	{#if evalWidth > 0}
 		<div class="eval">
-			{#if live || stored}<EvalBar
+			{#if analysisOn && (live || stored)}<EvalBar
 					win={evaluation?.win}
 					label={evaluation?.label}
 					orientation={color}
@@ -339,13 +343,13 @@
 					{engines}
 					{engine}
 					{analysis}
-					on={engineOn}
+					on={analysisOn}
 					pos={position.pos}
 					ply={path.length}
 					{outcome}
 					ontoggle={() => {
-						engineOn = !engineOn;
-						remember('analysis', engineOn ? 'on' : 'off');
+						analysisOn = !analysisOn;
+						remember('analysis', analysisOn ? 'on' : 'off');
 					}}
 					onengine={(id: string) => {
 						engineId = id;
@@ -357,6 +361,7 @@
 						remember('rating', String(r));
 					}}
 				/>
+				{#if analysisOn && review}<div class="review">{@render review()}</div>{/if}
 			{:else}
 				<div class="notes">{@render notes?.()}</div>
 			{/if}
@@ -479,6 +484,11 @@
 	.notation {
 		padding: var(--space-2) 0;
 	}
+	/* Set like the Analysis tab above it. */
+	.review {
+		padding: var(--space-4);
+		border-top: 1px solid var(--border);
+	}
 	.notes {
 		display: grid;
 		gap: var(--space-3);
@@ -580,6 +590,11 @@
 		}
 		.tabs button {
 			padding: var(--space-2) var(--space-3);
+		}
+		.review {
+			margin-top: var(--space-4);
+			padding-top: var(--space-4);
+			border-top: 1px solid var(--border);
 		}
 		.notes {
 			padding: var(--space-3);

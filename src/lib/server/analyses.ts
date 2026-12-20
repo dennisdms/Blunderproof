@@ -328,9 +328,20 @@ export function analysisQueue(db: Db) {
 		if (home) Object.assign(r, { databaseId: home.id, databaseName: home.name });
 	}
 	const byId = new Map(rows.map((r) => [r.id, r]));
+	const waiting = order.filter((id) => id !== current?.id);
 	return order.flatMap((id) => {
 		const r = byId.get(id);
-		return r ? [{ ...r, running: id === current?.id, analysed: Math.max(0, r.evals - 1) }] : [];
+		return r
+			? [
+					{
+						...r,
+						running: id === current?.id,
+						/** Where it is in line among those waiting, from 1; 0 while running. */
+						place: waiting.indexOf(id) + 1,
+						analysed: Math.max(0, r.evals - 1)
+					}
+				]
+			: [];
 	});
 }
 

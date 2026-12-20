@@ -25,5 +25,10 @@ export default defineConfig({
 		}
 	],
 	use: { baseURL: 'http://localhost:4173' },
-	testMatch: '**/*.e2e.{ts,js}'
+	testMatch: '**/*.e2e.{ts,js}',
+	projects: [
+		{ name: 'main', testIgnore: '**/queue.e2e.ts' },
+		// Clearing the queue clears everyone's analyses, so the queue's test runs after the rest.
+		{ name: 'queue', testMatch: '**/queue.e2e.ts', dependencies: ['main'] }
+	]
 });

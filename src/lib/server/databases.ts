@@ -1,7 +1,7 @@
-import { and, asc, count, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, count, eq, notExists, sql } from 'drizzle-orm';
 import { parseGames } from '../games';
 import type { Db } from './db/open';
-import { analysis, database, databaseGame, game, type Database } from './db/schema';
+import { database, databaseGame, game, type Database } from './db/schema';
 import { storeGames } from './games';
 import { source, type SourceId } from './sources';
 
@@ -116,11 +116,3 @@ export const hasGame = (db: Db, databaseId: string, gameId: string) =>
 			.where(and(eq(databaseGame.databaseId, databaseId), eq(databaseGame.gameId, gameId)))
 			.get()
 	);
-
-/** How many analyses the database queued are waiting or running. */
-export const queuedAnalyses = (db: Db, id: string) =>
-	db
-		.select({ n: count() })
-		.from(analysis)
-		.where(and(eq(analysis.databaseId, id), inArray(analysis.status, ['queued', 'running'])))
-		.get()?.n ?? 0;

@@ -1,15 +1,24 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatMonth, formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import type { PageProps } from './$types';
+	import AnalysisQueue from '../AnalysisQueue.svelte';
 	import Sync from './Sync.svelte';
 
 	let { data, form }: PageProps = $props();
 
 	const d = $derived(data.database);
 	let confirming = $state(false);
+
+	// The queue and the games' analysis column follow the server while it has work here.
+	$effect(() => {
+		if (data.queue.length === 0) return;
+		const timer = setInterval(() => void invalidateAll(), 1000);
+		return () => clearInterval(timer);
+	});
 
 	/** The game's result for the database's player. */
 	function outcome(result: string, side: 'white' | 'black') {
@@ -57,7 +66,7 @@
 							checked={d.autoSync}
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						/>
-						Sync automatically{#if d.autoSync && data.nextSync}<span class="muted">
+						Sync automatically{#if d.autoSync && data.nextSync}<span class="muted next">
 								· next {data.nextSync.toLocaleTimeString(undefined, {
 									hour: 'numeric',
 									minute: '2-digit'
@@ -107,10 +116,17 @@
 		</p>
 	{/if}
 	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
-	{#if data.queued > 0}
-		<p class="muted notice">
-			{data.queued} game{data.queued === 1 ? '' : 's'} waiting for analysis.
-		</p>
+	{#if data.queue.length > 0}
+		<section class="queue" aria-labelledby="queue">
+			<h2 id="queue">Analysing</h2>
+			<div class="panel">
+				<AnalysisQueue analyses={data.queue} places />
+			</div>
+			<p class="muted notice">
+				One game is analysed at a time, across all databases.
+				<a href={resolve('/databases')}>See the whole queue</a>
+			</p>
+		</section>
 	{/if}
 
 	<div class="filters">
@@ -254,6 +270,15 @@
 	.switch,
 	.switches select {
 		font-size: var(--text-s);
+	}
+	.queue h2 {
+		margin-top: 0;
+	}
+	.queue .notice {
+		margin-top: var(--space-2);
+	}
+	.next {
+		margin-left: var(--space-1);
 	}
 	.notice {
 		margin: 0 0 var(--space-3);

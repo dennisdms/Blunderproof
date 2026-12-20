@@ -1,7 +1,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
-import { deleteDatabase, getDatabase, queuedAnalyses, setAutoSync } from '#lib/server/databases.js';
+import { removeQueued } from '#lib/server/analyses.js';
+import { deleteDatabase, getDatabase, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
+import { databaseQueue } from '#lib/server/queue.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
 import { listGames, PAGE_SIZE } from '#lib/server/games.js';
@@ -31,12 +33,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		searchers,
 		/** Analysing new games with an engine that isn't installed any more. */
 		engineMissing: database.autoAnalyze && !searchers.some((e) => e.id === database.analysisEngine),
-		queued: queuedAnalyses(db(), database.id),
+		queue: databaseQueue(db(), database.id),
 		nextSync: database.autoSync ? nextSync() : undefined
 	};
 };
 
 export const actions: Actions = {
+	removeQueued: async ({ request }) => {
+		removeQueued(db(), Number((await request.formData()).get('id')));
+	},
 	autoAnalyze: async ({ params, request }) => {
 		const data = await request.formData();
 		const engine = formText(data, 'engine');

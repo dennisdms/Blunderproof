@@ -1,10 +1,27 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatMonth } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import type { PageProps } from './$types';
+	import AnalysisQueue from './AnalysisQueue.svelte';
 
 	let { data }: PageProps = $props();
+
+	const q = $derived(data.queue);
+	const busy = $derived(
+		q.analyses.length > 0 || Boolean(q.syncs.running) || q.syncs.waiting.length > 0
+	);
+	// Kept up to date while the server is working.
+	$effect(() => {
+		if (!busy) return;
+		const timer = setInterval(() => void invalidateAll(), 1000);
+		return () => clearInterval(timer);
+	});
+	const waiting = $derived(q.analyses.filter((a) => !a.running).length);
+	const time = (at: Date) =>
+		at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 </script>
 
 <div class="page">
@@ -43,6 +60,54 @@
 			</a>
 		</li>
 	</ul>
+
+	<section class="queue" aria-labelledby="queue">
+		<div class="heading">
+			<h2 id="queue">Queue</h2>
+			{#if waiting > 0}
+				<form method="POST" action="?/clearQueued" use:enhance>
+					<button class="link">Clear {waiting} waiting</button>
+				</form>
+			{/if}
+		</div>
+		{#if !busy}
+			<p class="idle muted">
+				Nothing running{#if q.syncs.automatic.length > 0 && q.syncs.next}
+					· next sync {time(q.syncs.next)}{/if}.
+			</p>
+		{:else}
+			<div class="panel">
+				{#if q.syncs.running || q.syncs.waiting.length > 0}
+					<ul class="syncs">
+						{#if q.syncs.running}
+							{@const s = q.syncs.running}
+							<li class="running">
+								<a href={resolve('/databases/[id]', { id: s.id })}>{s.name}</a>
+								<span class="muted">
+									{#if s.month}
+										Syncing {formatMonth(s.month)} ({s.done + 1} of {s.total}){#if s.imported},
+											{s.imported} new so far{/if}
+									{:else}
+										Asking for the months to fetch
+									{/if}
+								</span>
+							</li>
+						{/if}
+						{#each q.syncs.waiting as s (s.id)}
+							<li>
+								<a href={resolve('/databases/[id]', { id: s.id })}>{s.name}</a>
+								<span class="muted">Waiting to sync</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<AnalysisQueue analyses={q.analyses} databases />
+			</div>
+			{#if q.syncs.automatic.length > 0 && q.syncs.next}
+				<p class="idle muted">Next automatic sync {time(q.syncs.next)}.</p>
+			{/if}
+		{/if}
+	</section>
 </div>
 
 <style>
@@ -107,6 +172,43 @@
 	}
 	.auto {
 		margin-left: auto;
+	}
+	.queue {
+		margin-top: var(--space-8);
+		max-width: 48rem;
+	}
+	.heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-4);
+		font-size: var(--text-s);
+	}
+	.idle {
+		margin: 0;
+		font-size: var(--text-s);
+	}
+	.panel {
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--bg-panel);
+		margin-bottom: var(--space-2);
+	}
+	.syncs {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-bottom: 1px solid var(--border);
+	}
+	.syncs li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-4);
+		padding: var(--space-3) var(--space-4);
+		font-size: var(--text-s);
+	}
+	.syncs li.running {
+		box-shadow: inset 2px 0 0 var(--accent);
 	}
 	.new {
 		align-items: center;

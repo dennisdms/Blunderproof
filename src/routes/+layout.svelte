@@ -49,17 +49,6 @@
 					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
 				</svg>
 				<span class="label">Databases</span>
-			</a>
-			<a
-				href={resolve('/queue')}
-				title="Queue"
-				aria-current={page.url.pathname.startsWith('/queue') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 6h11M4 12h11M4 18h7" />
-					<path d="M18 14v7M15 18l3 3 3-3" />
-				</svg>
-				<span class="label">Queue</span>
 				{#if data.queued > 0}<span class="count" aria-label="{data.queued} analysing or waiting">
 						{data.queued}
 					</span>{/if}

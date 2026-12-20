@@ -3,6 +3,7 @@ import { analysisOn, createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 test('analyse a game on the server and review it', async ({ page }) => {
+	test.setTimeout(60_000);
 	await install(page, 'Fake Stockfish');
 	const fan = `E2E-Fan-review-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan, { until: '2024-01' });
@@ -17,7 +18,8 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.getByLabel('Analyse with').selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
 	const accuracy = page.getByRole('row', { name: /Accuracy \d+\.\d \d+\.\d/ });
-	await expect(accuracy).toBeVisible();
+	// The server analyses one game at a time, so other tests' analyses may go first.
+	await expect(accuracy).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByRole('row', { name: /Book \d+ \d+/ })).toBeVisible();
 
 	// The graph goes to a move; the eval bar shows who's winning there.

@@ -3,7 +3,7 @@ import { makeFen } from 'chessops/fen';
 import type { Move } from 'chessops/types';
 import { makeUci } from 'chessops/util';
 import { whiteWin, type PositionEval } from './review';
-import { acceptable } from './targets';
+import { acceptable, type TopLine } from './targets';
 
 /*
  * Judging a move you play in a review with an engine on the server.
@@ -24,21 +24,21 @@ export async function evaluate(engine: string, pos: Chess): Promise<PositionEval
 }
 
 /**
- * Whether `move` is good enough in `pos`, where the engine's eval is `best`: it's the engine's
- * move, or gives away less than the tolerance. Also gives the eval after it, when it was needed.
+ * Whether `move` is good enough in `pos`, where the engine's best line is `best`: it's the
+ * engine's move, or gives away less than the tolerance. Also gives the eval after it, when it
+ * was needed.
  */
 export async function judgeMove(
 	engine: string,
 	pos: Chess,
-	best: PositionEval,
+	best: TopLine,
 	move: Move
 ): Promise<{ ok: boolean; after?: PositionEval }> {
-	if (best.pv?.[0] === makeUci(move)) return { ok: true };
+	if (best.pv[0] === makeUci(move)) return { ok: true };
 	const next = pos.clone();
 	next.play(move);
 	const after = await evaluate(engine, next);
-	const before = whiteWin(best);
 	const then = whiteWin(after);
-	if (before === undefined || then === undefined) return { ok: false, after };
-	return { ok: acceptable(before, then, pos.turn), after };
+	if (then === undefined) return { ok: false, after };
+	return { ok: acceptable(best.win, then, pos.turn), after };
 }

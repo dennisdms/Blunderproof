@@ -9,7 +9,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import type { Rating, State } from '../../srs';
 import type { MoveClass, PositionEval } from '../../review';
-import type { Cause } from '../../targets';
+import type { Cause, MomentLines } from '../../targets';
 import type { Tree } from '../../tree';
 
 export const deck = sqliteTable('deck', {
@@ -257,7 +257,9 @@ export const reviewTarget = sqliteTable(
 		refutation: text('refutation').$type<Outcome>(),
 		better: text('better').$type<Outcome>(),
 		cause: text('cause').$type<Cause>(),
-		lesson: text('lesson')
+		lesson: text('lesson'),
+		/** The engine's top lines for the moment, worked out up front; null for older reviews. */
+		lines: text('lines', { mode: 'json' }).$type<MomentLines>()
 	},
 	(t) => [unique().on(t.reviewId, t.ply)]
 );

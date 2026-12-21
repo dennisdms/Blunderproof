@@ -20,6 +20,8 @@
 		databaseName: string | null;
 		engineName: string;
 		manual: boolean;
+		/** While a review of the game is prepared. */
+		preparing?: { done: number; total: number };
 	}
 
 	interface Props {
@@ -53,7 +55,9 @@
 				{a.engineName} · {a.manual ? 'by hand' : 'automatic'}
 			</span>
 			<span class="state">
-				{#if a.running}
+				{#if a.preparing}
+					Preparing review: moment {a.preparing.done + 1} of {a.preparing.total}
+				{:else if a.running}
 					Move {a.analysed} of {a.moves}
 				{:else}
 					{#if places}<span class="muted">{ordinal(a.place)} in line</span>{/if}

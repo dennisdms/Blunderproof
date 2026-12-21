@@ -2,7 +2,15 @@ import { and, asc, count, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import { replay } from '../games';
 import type { PositionEval } from '../review';
-import { findTargets, resultFor, timeClass, type GameResult, type TimeClass } from '../targets';
+import {
+	findTargets,
+	resultFor,
+	timeClass,
+	type GameResult,
+	type MomentLines,
+	type Target,
+	type TimeClass
+} from '../targets';
 import type { Db } from './db/open';
 import {
 	analysis,
@@ -18,8 +26,8 @@ import { openingOf } from './openings';
 
 /*
  * Reviews of your games. One is asked for by hand from a game, or for each game a sync brings
- * in when its database reviews new games. It waits for the game's analysis, then sits in the
- * inbox with its critical moments until you review or archive it, and is kept after.
+ * in when its database reviews new games. It waits for the game's analysis and its moments'
+ * lines, then sits in the inbox until you review or archive it, and is kept after.
  */
 
 /** Games a database put in the inbox drop out after this long unreviewed. */
@@ -39,63 +47,78 @@ export const reviewOfGame = (db: Db, gameId: string): ReviewRow | undefined =>
 	db.select().from(review).where(eq(review.gameId, gameId)).get();
 
 /**
- * Asks for a review of a game; a game already in Review keeps the one it has. It goes to the
- * inbox right away if the game is analysed with the engine, or once it is.
+ * Asks for a review of a game; a game already in Review keeps the one it has. It waits until
+ * the game is analysed with the engine and its moments' lines are worked out.
  */
 export function requestReview(db: Db, r: ReviewRequest): ReviewRow {
-	const had = reviewOfGame(db, r.gameId);
-	if (had) return had;
-	const row = db
-		.insert(review)
+	db.insert(review)
 		.values({ ...r, status: 'waiting' })
-		.returning()
-		.get();
-	const done = db
-		.select({ evals: analysis.evals })
-		.from(analysis)
-		.where(
-			and(
-				eq(analysis.gameId, r.gameId),
-				eq(analysis.engineId, r.engineId),
-				eq(analysis.status, 'done')
-			)
-		)
-		.get();
-	if (done) open(db, row, done.evals);
+		.onConflictDoNothing()
+		.run();
 	return reviewOfGame(db, r.gameId)!;
 }
 
-/** Hears a game's analysis is done: reviews waiting for it go to the inbox. */
-export function analysed(db: Db, gameId: string, engineId: string, evals: PositionEval[]) {
-	const waiting = db
-		.select()
-		.from(review)
-		.where(
-			and(eq(review.gameId, gameId), eq(review.engineId, engineId), eq(review.status, 'waiting'))
-		)
-		.all();
-	for (const r of waiting) open(db, r, evals);
+/** A waiting review whose game is analysed: what's needed to work out its moments' lines. */
+export interface ReviewToPrepare {
+	id: string;
+	gameId: string;
+	engineId: string;
+	/** The analysis's depth, to search the lines as deep. */
+	depth: number;
+	moves: string[];
+	evals: PositionEval[];
+	targets: Target[];
 }
 
-/** Works out a review's critical moments and puts it in the inbox, or done if there are none. */
-function open(db: Db, r: ReviewRow, evals: PositionEval[]) {
-	const g = db.select({ moves: game.moves }).from(game).where(eq(game.id, r.gameId)).get();
-	if (!g) return;
-	const targets = findTargets(replay(g.moves).ucis, evals, openingOf(g.moves).bookPlies, r.side);
+/** Waiting reviews whose game is analysed with their engine, oldest first. */
+export function reviewsToPrepare(db: Db): ReviewToPrepare[] {
+	return db
+		.select({
+			id: review.id,
+			gameId: review.gameId,
+			engineId: review.engineId,
+			side: review.side,
+			depth: analysis.depth,
+			moves: game.moves,
+			evals: analysis.evals
+		})
+		.from(review)
+		.innerJoin(
+			analysis,
+			and(
+				eq(analysis.gameId, review.gameId),
+				eq(analysis.engineId, review.engineId),
+				eq(analysis.status, 'done')
+			)
+		)
+		.innerJoin(game, eq(game.id, review.gameId))
+		.where(eq(review.status, 'waiting'))
+		.orderBy(asc(review.addedAt))
+		.all()
+		.map(({ side, ...r }) => ({
+			...r,
+			targets: findTargets(replay(r.moves).ucis, r.evals, openingOf(r.moves).bookPlies, side)
+		}));
+}
+
+/**
+ * Puts a prepared review in the inbox with its moments, or with none, straight to the reviewed
+ * ones: there's nothing to do.
+ */
+export function ready(db: Db, id: string, targets: (Target & { lines: MomentLines | null })[]) {
 	const now = new Date();
 	db.transaction((tx) => {
-		// Nothing critical: there's nothing to do, so it's reviewed already.
 		tx.update(review)
 			.set(
 				targets.length
 					? { status: 'inbox', addedAt: now }
 					: { status: 'reviewed', addedAt: now, reviewedAt: now }
 			)
-			.where(eq(review.id, r.id))
+			.where(and(eq(review.id, id), eq(review.status, 'waiting')))
 			.run();
 		if (targets.length) {
 			tx.insert(reviewTarget)
-				.values(targets.map((t) => ({ reviewId: r.id, ...t })))
+				.values(targets.map((t) => ({ reviewId: id, ...t })))
 				.onConflictDoNothing()
 				.run();
 		}

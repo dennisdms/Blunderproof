@@ -8,10 +8,17 @@
 	import Study from '#lib/components/Study.svelte';
 	import { evaluate, judgeMove } from '#lib/evaluate.js';
 	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
-	import type { PositionEval } from '#lib/review.js';
+	import { whiteWin, type PositionEval } from '#lib/review.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { Tab } from '#lib/study.js';
-	import { CAUSES, REFUTATION_PLIES, refutationOver, type Cause } from '#lib/targets.js';
+	import {
+		CAUSES,
+		judgeByLines,
+		REFUTATION_PLIES,
+		refutationOver,
+		type Cause,
+		type TopLine
+	} from '#lib/targets.js';
 	import { causeOf, moveTips } from '#lib/tips.js';
 	import { addMove, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { pvSans } from '#lib/uci.js';
@@ -133,9 +140,15 @@
 	}
 
 	// Solving a moment: the refutation (you play the opponent's side after your mistake), then
-	// the move you should have played. `at` is where the board is while solving.
+	// the move you should have played. `at` is where the board is while solving. The moment's
+	// stored top lines judge moves and give the engine's replies; only what they can't say goes to
+	// the engine.
 	let at = $state<Path>([]);
-	let best = $state<PositionEval>({});
+	/** The engine's best line where the board is, and the stored top lines there, if any. */
+	let best = $state<TopLine>();
+	let stored = $state<TopLine[]>();
+	/** The refutation's moves so far, as UCI, to find its stored lines. */
+	let route: string[] = [];
 	let played = $state(0);
 	let hints = $state(0);
 	let tries = $state(0);
@@ -146,6 +159,16 @@
 	const outcomes = $state<{ refutation: Outcome | null; better?: Outcome }>({ refutation: null });
 	let cause = $state<Cause>();
 	let lesson = $state('');
+
+	/** A stored eval as a top line. */
+	const lineOf = (e: PositionEval | undefined): TopLine | undefined => {
+		const win = e && whiteWin(e);
+		return win === undefined || !e?.pv?.length ? undefined : { pv: e.pv, win };
+	};
+	function here(lines: TopLine[] | undefined, fallback?: TopLine) {
+		stored = lines?.length ? lines : undefined;
+		best = stored?.[0] ?? fallback;
+	}
 
 	function begin(i: number) {
 		index = i;
@@ -162,7 +185,9 @@
 		const plies = s === 'refute' ? target.ply : target.ply - 1;
 		at = line(plies);
 		path = at;
-		best = evals[plies] ?? {};
+		const lines = target.lines;
+		here(s === 'refute' ? lines?.refutation[''] : lines?.better, lineOf(evals[plies]));
+		route = [];
 		played = 0;
 		hints = 0;
 		tries = 0;
@@ -173,8 +198,8 @@
 	if (resume === 'refute') begin(resumeAt);
 
 	const position = $derived(positionAt(tree, at).pos);
-	const bestMove = $derived(best.pv?.[0] ? parseUci(best.pv[0]) : undefined);
-	const bestSan = $derived(best.pv?.[0] ? pvSans(position, best.pv.slice(0, 1))[0] : undefined);
+	const bestMove = $derived(best?.pv[0] ? parseUci(best.pv[0]) : undefined);
+	const bestSan = $derived(best?.pv[0] ? pvSans(position, best.pv.slice(0, 1))[0] : undefined);
 	const hintShapes = $derived.by((): Shape[] => {
 		if (solved || !bestMove || !('from' in bestMove)) return [];
 		const sq = (s: number) => 'abcdefgh'[s % 8] + (Math.floor(s / 8) + 1);
@@ -191,11 +216,16 @@
 		path = at;
 	}
 
+	/** How many legal moves the side to move has. */
+	const legalMoves = (pos: typeof position) =>
+		[...pos.allDests().values()].reduce((n, dests) => n + dests.size(), 0);
+
 	async function onmove(move: Move) {
-		if (checking || solved) return;
+		if (checking || solved || !best) return;
 		const pos = position;
 		const san = makeSan(pos, move);
-		if (step === 'better' && makeUci(move) === ucis[target.ply - 1]) {
+		const uci = makeUci(move);
+		if (step === 'better' && uci === ucis[target.ply - 1]) {
 			message = `${san} is what you played. Look for something better.`;
 			tries++;
 			return;
@@ -203,10 +233,14 @@
 		// A move that isn't taken comes off the board again, and out of the move list.
 		const from = { tree, at };
 		play(move);
-		checking = true;
 		message = undefined;
+		let ok = stored && judgeByLines(stored, uci, pos.turn, legalMoves(pos));
+		let after: PositionEval | undefined;
 		try {
-			const { ok, after } = await judgeMove(engine.id, pos, best, move);
+			if (ok === undefined) {
+				checking = true;
+				({ ok, after } = await judgeMove(engine.id, pos, best, move));
+			}
 			if (!ok) {
 				tries++;
 				message = `${san} isn’t good enough. Try again.`;
@@ -222,7 +256,14 @@
 						: `${san} is the move.`;
 				return finishStep(tries || hints ? 'hinted' : 'solved');
 			}
-			await answer(after ?? (await evaluate(engine.id, positionAt(tree, at).pos)), san);
+			// The engine's answer: from the stored line you're on, else from the engine.
+			const line = stored?.find((l) => l.pv[0] === uci);
+			if (!line) {
+				checking = true;
+				after ??= await evaluate(engine.id, positionAt(tree, at).pos);
+			}
+			const [reply, next] = line ? line.pv.slice(1) : (after?.pv ?? []);
+			await answer(san, uci, reply, next);
 		} catch (e) {
 			({ tree, at } = from);
 			path = at;
@@ -232,26 +273,34 @@
 		}
 	}
 
-	/** The opponent's side of a refutation: the engine answers, and it goes on while it's forcing. */
-	async function answer(after: PositionEval, san: string) {
-		const reply = after.pv?.[0] && parseUci(after.pv[0]);
+	/**
+	 * The opponent's side of a refutation: the engine answers with `reply`, and it goes on while
+	 * it's forcing, judging by `next`, the engine's move after that.
+	 */
+	async function answer(san: string, uci: string, reply?: string, next?: string) {
 		const pos = positionAt(tree, at).pos;
-		if (!reply || pos.isEnd() || !pos.isLegal(reply)) {
+		const move = reply && parseUci(reply);
+		if (!move || pos.isEnd() || !pos.isLegal(move)) {
 			message = `${san}: that’s the refutation.`;
 			return finishStep(tries || hints ? 'hinted' : 'solved');
 		}
-		const replySan = makeSan(pos, reply);
-		play(reply);
+		const replySan = makeSan(pos, move);
+		play(move);
 		played++;
-		const next = await evaluate(engine.id, positionAt(tree, at).pos);
-		const nextSan = next.pv?.[0]
-			? pvSans(positionAt(tree, at).pos, next.pv.slice(0, 1))[0]
-			: undefined;
-		if (refutationOver(played, replySan, nextSan) || positionAt(tree, at).pos.isEnd()) {
+		const then = positionAt(tree, at).pos;
+		const nextMove = next && parseUci(next);
+		const nextSan = nextMove && then.isLegal(nextMove) ? makeSan(then, nextMove) : undefined;
+		if (refutationOver(played, replySan, nextSan) || then.isEnd()) {
 			message = `${san}, and after ${replySan} the point is made.`;
 			return finishStep(tries || hints ? 'hinted' : 'solved');
 		}
-		best = next;
+		route = [...route, uci, reply];
+		const lines = target.lines?.refutation[route.join(' ')];
+		if (lines?.length) here(lines);
+		else {
+			checking = true;
+			here(undefined, lineOf(await evaluate(engine.id, then)));
+		}
 		hints = 0;
 		message = `Good. After ${replySan}, keep going.`;
 	}
@@ -263,11 +312,11 @@
 	}
 
 	function giveUp() {
-		if (!bestMove || checking) return;
+		if (!bestMove || !best || checking) return;
 		reveal = bestMove;
 		const limit = step === 'refute' ? REFUTATION_PLIES - played : REFUTATION_PLIES;
 		message = `The move was ${bestSan}. The engine’s line follows.`;
-		for (const uci of best.pv!.slice(0, limit)) {
+		for (const uci of best.pv.slice(0, limit)) {
 			const move = parseUci(uci);
 			if (!move || !positionAt(tree, at).pos.isLegal(move)) break;
 			play(move);

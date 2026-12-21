@@ -32,12 +32,18 @@
 	const mainLine = $derived(g.moves.map(() => 0));
 
 	const analyses = new GameAnalyses(() => ({ gameId: data.game.id, analyses: data.analyses }));
-	// A review waiting for the analysis is ready once it's done: load it.
-	let wasBusy = false;
+	/** The analysis a waiting review needs: done, it's being prepared; failed or gone, it's stuck. */
+	const reviewAnalysis = $derived(
+		data.review?.status === 'waiting' ? analyses.find(data.review.engineId) : undefined
+	);
+	const reviewStuck = $derived(
+		data.review?.status === 'waiting' && (!reviewAnalysis || reviewAnalysis.status === 'failed')
+	);
+	// A waiting review is ready once its analysis and lines are done: check for that.
 	$effect(() => {
-		const busy = analyses.busy;
-		if (wasBusy && !busy && data.review?.status === 'waiting') void invalidateAll();
-		wasBusy = busy;
+		if (data.review?.status !== 'waiting' || reviewStuck) return;
+		const timer = setInterval(() => void invalidateAll(), 1500);
+		return () => clearInterval(timer);
 	});
 	let engineId = $derived(data.engine);
 	/** The analysis with the engine picked. */
@@ -359,8 +365,10 @@
 					<a href={resolve('/review/[id]', { id: data.review.id })}>
 						{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
 					</a>
-				{:else if data.review && analyses.busy}
-					<span role="status">Analysing for review…</span>
+				{:else if data.review && !reviewStuck}
+					<span role="status">
+						{reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…'}
+					</span>
 				{:else if data.searchers.length > 0}
 					<form method="POST" action="?/review" use:enhance>
 						<input type="hidden" name="engine" value={engineId ?? ''} />

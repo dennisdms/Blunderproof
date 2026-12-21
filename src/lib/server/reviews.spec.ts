@@ -5,7 +5,6 @@ import { openDb } from './db/open';
 import { analysis, database, review } from './db/schema';
 import { storeGames } from './games';
 import {
-	analysed,
 	archive,
 	getReview,
 	inboxCount,
@@ -13,9 +12,11 @@ import {
 	listInbox,
 	listReviewed,
 	nextInInbox,
+	ready,
 	requestReview,
 	restore,
 	reviewOfGame,
+	reviewsToPrepare,
 	setHunt,
 	setTarget
 } from './reviews';
@@ -33,8 +34,27 @@ const EVALS = [
 	cp(900, ['b8c6'])
 ];
 
-/** A game in the database, analysed with `sf` unless `analyse` is false, and its review. */
-function setup({ analyse = true, manual = false } = {}) {
+type Db = ReturnType<typeof openDb>;
+
+const analyse = (db: Db, gameId: string, engineId: string, evals = EVALS) =>
+	db
+		.insert(analysis)
+		.values({ gameId, engineId, engineName: engineId, depth: 18, status: 'done', evals })
+		.run();
+
+/** Puts reviews whose game is analysed in the inbox, as the analysis worker does, without lines. */
+const prepareAll = (db: Db) => {
+	for (const r of reviewsToPrepare(db)) {
+		ready(
+			db,
+			r.id,
+			r.targets.map((t) => ({ ...t, lines: null }))
+		);
+	}
+};
+
+/** A game in the database and its review, analysed with `sf` and prepared unless `analysed` is false. */
+function setup({ analysed = true, manual = false } = {}) {
 	const db = openDb(':memory:');
 	db.insert(database)
 		.values({
@@ -47,18 +67,6 @@ function setup({ analyse = true, manual = false } = {}) {
 		})
 		.run();
 	const [gameId] = storeGames(db, 'd', parseGames(PGN).games, 'chesscom').added;
-	if (analyse) {
-		db.insert(analysis)
-			.values({
-				gameId,
-				engineId: 'sf',
-				engineName: 'SF',
-				depth: 18,
-				status: 'done',
-				evals: EVALS
-			})
-			.run();
-	}
 	const { id } = requestReview(db, {
 		gameId,
 		databaseId: 'd',
@@ -66,6 +74,10 @@ function setup({ analyse = true, manual = false } = {}) {
 		side: 'black',
 		manual
 	});
+	if (analysed) {
+		analyse(db, gameId, 'sf');
+		prepareAll(db);
+	}
 	return { db, id, gameId };
 }
 
@@ -84,26 +96,37 @@ describe('reviews', () => {
 		expect(inboxCount(db)).toBe(1);
 	});
 
-	it('waits for the game’s analysis with its engine', () => {
-		const { db, id, gameId } = setup({ analyse: false });
+	it('waits for the game’s analysis with its engine, then to be prepared', () => {
+		const { db, id, gameId } = setup({ analysed: false });
 		expect(getReview(db, id)).toMatchObject({ status: 'waiting', targets: [] });
 		expect(inboxCount(db)).toBe(0);
-		analysed(db, gameId, 'other', EVALS);
+		analyse(db, gameId, 'other');
+		expect(reviewsToPrepare(db)).toEqual([]);
+		analyse(db, gameId, 'sf');
+		const [r] = reviewsToPrepare(db);
+		expect(r).toMatchObject({ id, depth: 18, targets: [{ ply: 4, kind: 'mistake' }] });
 		expect(getReview(db, id)!.status).toBe('waiting');
-		analysed(db, gameId, 'sf', EVALS);
-		expect(getReview(db, id)).toMatchObject({ status: 'inbox', targets: [{ ply: 4 }] });
+		const lines = { better: [{ pv: ['b8c6'], win: 50 }], refutation: {} };
+		ready(
+			db,
+			id,
+			r.targets.map((t) => ({ ...t, lines }))
+		);
+		expect(getReview(db, id)).toMatchObject({ status: 'inbox', targets: [{ ply: 4, lines }] });
 		expect(reviewOfGame(db, gameId)!.id).toBe(id);
+		expect(reviewsToPrepare(db)).toEqual([]);
 	});
 
-	it('marks a game with nothing critical reviewed once analysed', () => {
-		const { db, id, gameId } = setup({ analyse: false });
+	it('marks a game with nothing critical reviewed once prepared', () => {
+		const { db, id, gameId } = setup({ analysed: false });
 		// Black keeps the queen: nothing changes hands.
-		analysed(
+		analyse(
 			db,
 			gameId,
 			'sf',
 			EVALS.map(() => cp(0))
 		);
+		prepareAll(db);
 		expect(getReview(db, id)).toMatchObject({ status: 'reviewed', targets: [] });
 		expect(inboxCount(db)).toBe(0);
 	});

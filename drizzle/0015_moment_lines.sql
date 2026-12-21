@@ -1,0 +1,1 @@
+ALTER TABLE `review_target` ADD `lines` text;

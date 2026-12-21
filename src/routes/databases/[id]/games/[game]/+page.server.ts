@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { listAnalyses, startAnalysis } from '#lib/server/analyses.js';
+import { listAnalyses, prepareReviews, startAnalysis } from '#lib/server/analyses.js';
 import { getDatabase, hasGame } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { analysisSetup, engineRefs } from '#lib/server/engine-refs.js';
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		/** The ply to open at, e.g. a review's moment. */
 		ply: Math.min(game.moves.length, Math.max(0, Number(url.searchParams.get('ply')) || 0)),
 		/** The game's review, if it has one. */
-		review: review && { id: review.id, status: review.status },
+		review: review && { id: review.id, status: review.status, engineId: review.engineId },
 		/** What you made of the game, once reviewed. */
 		reviewed: done && { notes: done.notes, targets: done.targets },
 		database: { id: database.id, name: database.name },
@@ -60,11 +60,10 @@ export const actions: Actions = {
 			manual: true
 		});
 		if (r.status !== 'waiting') redirect(303, `/review/${r.id}`);
-		// Waiting: make sure its analysis is coming.
-		const pending = analyses.some(
-			(a) => a.engineId === r.engineId && (a.status === 'queued' || a.status === 'running')
-		);
-		if (pending) return;
+		// Waiting: with the analysis done, its lines are worked out next; else the analysis comes first.
+		const mine = analyses.find((a) => a.engineId === r.engineId);
+		if (mine?.status === 'done') return prepareReviews(db(), analysisSetup);
+		if (mine?.status === 'queued' || mine?.status === 'running') return;
 		const engine = engines.find((e) => e.id === r.engineId);
 		if (!engine) return fail(400, { reviewError: 'Install an engine to analyse the game first.' });
 		startAnalysis(db(), analysisSetup, game.id, engine, getSetting(db(), 'analysisDepth'));

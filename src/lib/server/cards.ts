@@ -4,7 +4,7 @@ import { deckPositions, type Path } from '../tree';
 import type { Db } from './db/open';
 import { card, deck, reviewLog, type CardRow, type Deck } from './db/schema';
 
-export const toCard = (row: Omit<CardRow, 'id' | 'deckId' | 'key'>): Card => ({
+const toCard = (row: CardRow): Card => ({
 	due: row.due,
 	stability: row.stability,
 	difficulty: row.difficulty,
@@ -16,7 +16,7 @@ export const toCard = (row: Omit<CardRow, 'id' | 'deckId' | 'key'>): Card => ({
 	last_review: row.lastReview ?? undefined
 });
 
-export const fromCard = (c: Card) => ({
+const fromCard = (c: Card) => ({
 	due: c.due,
 	stability: c.stability,
 	difficulty: c.difficulty,

@@ -334,15 +334,6 @@
 		mistake: 'a mistake',
 		blunder: 'a blunder'
 	};
-	const puzzlesMade = $derived(
-		targets.reduce(
-			(n, t) =>
-				n +
-				(t.better && t.better !== 'solved' ? 1 : 0) +
-				(t.refutation && t.refutation !== 'solved' ? 1 : 0),
-			0
-		)
-	);
 
 	function onkeydown(e: KeyboardEvent) {
 		const el = e.target as HTMLElement | null;
@@ -569,15 +560,12 @@
 						? ` ${review.reviewedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
 						: ''}.
 				</p>
-				<p>
-					{#if review.found !== null || targets.some((t) => t.found)}
+				{#if targets.some((t) => t.found)}
+					<p>
 						You found {targets.filter((t) => t.found === 'first').length} of {targets.length} on your
 						first look.
-					{/if}
-					{puzzlesMade === 0
-						? 'You solved every moment cleanly, so no puzzles were added.'
-						: `${puzzlesMade} puzzle${puzzlesMade === 1 ? '' : 's'} added.`}
-				</p>
+					</p>
+				{/if}
 				<ol class="moments" aria-label="Moments">
 					{#each targets as t (t.id)}
 						<li class:here={ply === t.ply}>
@@ -607,7 +595,6 @@
 					<a class="button primary" href={resolve('/review')}>Back to Review</a>
 				{/if}
 				{#if gameHref}<a href={gameHref}>See the analysis</a>{/if}
-				<a href={resolve('/puzzles')}>Puzzles</a>
 			</div>
 		{/if}
 		{#if saveError}<p class="error" role="alert">{saveError}</p>{/if}

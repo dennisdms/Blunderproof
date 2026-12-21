@@ -53,19 +53,6 @@
 					</span>{/if}
 			</a>
 			<a
-				href={resolve('/puzzles')}
-				title="Puzzles"
-				aria-current={page.url.pathname.startsWith('/puzzles') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M5 8h3.5a2 2 0 1 1 4 0H16v3.5a2 2 0 1 1 0 4V19H5v-3.5a2 2 0 1 0 0-4z" />
-				</svg>
-				<span class="label">Puzzles</span>
-				{#if data.puzzles > 0}<span class="count" aria-label="{data.puzzles} to do">
-						{data.puzzles}
-					</span>{/if}
-			</a>
-			<a
 				href={resolve('/databases')}
 				title="Databases"
 				aria-current={page.url.pathname.startsWith('/databases') ? 'page' : undefined}

@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const review = reviewOfGame(db(), game.id);
 	const done = review?.status === 'reviewed' ? getReview(db(), review.id) : undefined;
 	return {
-		/** The ply to open at, e.g. a puzzle's. */
+		/** The ply to open at, e.g. a review's moment. */
 		ply: Math.min(game.moves.length, Math.max(0, Number(url.searchParams.get('ply')) || 0)),
 		/** The game's review, if it has one. */
 		review: review && { id: review.id, status: review.status },

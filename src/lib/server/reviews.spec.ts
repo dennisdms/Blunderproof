@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
 import type { PositionEval } from '../review';
-import { Rating } from '../srs';
 import { openDb } from './db/open';
-import { analysis, database, puzzle, review } from './db/schema';
+import { analysis, database, review } from './db/schema';
 import { storeGames } from './games';
-import { puzzleQueue, puzzleStats, reviewPuzzle } from './puzzles';
 import {
 	analysed,
 	archive,
@@ -137,7 +135,7 @@ describe('reviews', () => {
 		expect(r).toMatchObject({ found: 0, wrongMarks: 2 });
 	});
 
-	it('makes puzzles of what needed help and finishes the review', () => {
+	it('records how each moment went and finishes the review', () => {
 		const { db, id } = setup();
 		setHunt(db, id, [4], []);
 		const t = getReview(db, id)!.targets[0];
@@ -149,46 +147,17 @@ describe('reviews', () => {
 		});
 		expect(left).toBe(0);
 		expect(getReview(db, id)).toMatchObject({ status: 'reviewed', found: 1 });
+		expect(getReview(db, id)!.targets[0]).toMatchObject({
+			found: 'first',
+			refutation: 'solved',
+			better: 'hinted',
+			cause: 'threat',
+			lesson: 'Look at what attacks the queen.'
+		});
 		expect(inboxCount(db)).toBe(0);
 		expect(listReviewed(db)).toEqual([
-			expect.objectContaining({ id, found: 1, targets: 1, puzzles: 1, result: 'lost' })
+			expect.objectContaining({ id, found: 1, targets: 1, result: 'lost' })
 		]);
-		// Only the better move: the refutation was solved cleanly.
-		expect(db.select().from(puzzle).all()).toEqual([
-			expect.objectContaining({ kind: 'better', at: 3, solution: 'b8c6', engineId: 'sf' })
-		]);
-
-		const [p] = puzzleQueue(db);
-		expect(p).toMatchObject({
-			moves: ['e4', 'e5', 'Nf3'],
-			solution: 'b8c6',
-			ply: 4,
-			cause: 'threat',
-			databaseId: 'd'
-		});
-		expect(puzzleStats(db)).toMatchObject({ due: 0, unseen: 1, newToday: 1 });
-		reviewPuzzle(db, p.id, Rating.Good);
-		expect(puzzleStats(db)).toMatchObject({ due: 0, unseen: 0 });
-		expect(puzzleQueue(db)).toEqual([]);
-	});
-
-	it('makes both puzzles of a mistake you gave up on', () => {
-		const { db, id } = setup();
-		const t = getReview(db, id)!.targets[0];
-		setTarget(db, id, t.id, {
-			refutation: 'missed',
-			better: 'missed',
-			cause: 'rushed',
-			lesson: null
-		});
-		expect(
-			db.select({ kind: puzzle.kind, at: puzzle.at, solution: puzzle.solution }).from(puzzle).all()
-		).toEqual(
-			expect.arrayContaining([
-				{ kind: 'better', at: 3, solution: 'b8c6' },
-				{ kind: 'refutation', at: 4, solution: 'f3h4' }
-			])
-		);
 	});
 
 	it('archives a game out of the inbox, and puts it back', () => {

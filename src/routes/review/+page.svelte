@@ -38,16 +38,10 @@
 {/snippet}
 
 <div class="page">
-	<div class="head">
-		<h1>Review</h1>
-		<a class="puzzles" href={resolve('/puzzles')}>
-			Puzzles{#if data.puzzles > 0}<span class="count">{data.puzzles}</span>{/if}
-		</a>
-	</div>
+	<h1>Review</h1>
 	<p class="muted intro">
 		Find your mistakes before the engine shows them, work out why they lose, and what you should
-		have played. What you need help with comes back as puzzles. Review any game from its page, or
-		have a database put its new games here.
+		have played. Review any game from its page, or have a database put its new games here.
 	</p>
 
 	<nav class="views" aria-label="Reviews">
@@ -151,7 +145,6 @@
 							<th scope="col">Time</th>
 							<th scope="col">Database</th>
 							<th scope="col" class="n">Found</th>
-							<th scope="col" class="n">Puzzles</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -165,7 +158,6 @@
 								<td class="n mono" title="Found on the first look">
 									{g.targets ? `${g.found ?? 0} of ${g.targets}` : '—'}
 								</td>
-								<td class="n mono">{g.puzzles || '—'}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -217,31 +209,8 @@
 	.page {
 		max-width: 56rem;
 	}
-	.head {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-6);
-	}
 	h1 {
 		margin: 0;
-	}
-	.puzzles {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-s);
-	}
-	.count {
-		min-width: 1.25rem;
-		padding: 0 var(--space-1);
-		border-radius: 0.625rem;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		line-height: 1.25rem;
-		text-align: center;
 	}
 	.intro {
 		max-width: var(--measure);

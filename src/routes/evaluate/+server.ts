@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
 
 /**
  * What an engine makes of one position, `{ fen, engine }`, at the analysis depth: to judge a move
- * played in a review or a puzzle, and to answer it.
+ * played in a review, and to answer it.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	const body = (await request.json().catch(() => ({}))) as { fen?: unknown; engine?: unknown };

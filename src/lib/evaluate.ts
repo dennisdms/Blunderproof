@@ -6,7 +6,7 @@ import { whiteWin, type PositionEval } from './review';
 import { acceptable } from './targets';
 
 /*
- * Judging a move you play in a review or a puzzle with an engine on the server.
+ * Judging a move you play in a review with an engine on the server.
  */
 
 /** What the engine makes of a position. */

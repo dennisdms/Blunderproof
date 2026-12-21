@@ -47,8 +47,7 @@ export const load: PageServerLoad = async () => {
 		}),
 		system: describePlatform(platform),
 		settings: { threads: ENGINE_THREADS, hash: ENGINE_HASH, depth: ENGINE_DEPTH },
-		depth: getSetting(db(), 'analysisDepth'),
-		puzzlesPerDay: getSetting(db(), 'puzzlesPerDay')
+		depth: getSetting(db(), 'analysisDepth')
 	};
 };
 
@@ -72,13 +71,5 @@ export const actions: Actions = {
 		}
 		setSetting(db(), 'analysisDepth', depth);
 		return { depthSaved: true };
-	},
-	puzzles: async ({ request }) => {
-		const n = Number((await request.formData()).get('perDay'));
-		if (!Number.isInteger(n) || n < 0 || n > 500) {
-			return fail(400, { puzzlesError: 'New puzzles a day is a whole number from 0 to 500.' });
-		}
-		setSetting(db(), 'puzzlesPerDay', n);
-		return { puzzlesSaved: true };
 	}
 };

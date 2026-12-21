@@ -8,9 +8,7 @@ async function play(page: Page, uci: string, orientation: 'white' | 'black') {
 	await click(page, uci.slice(2, 4), orientation);
 }
 
-test('review a synced game: find the mistake, refute it, fix it, and drill it', async ({
-	page
-}) => {
+test('review a synced game: find the mistake, refute it, fix it, and say why', async ({ page }) => {
 	test.setTimeout(90_000);
 	await install(page, 'Fake Stockfish');
 	// The fake Chess.com gives `inbox` fans a game where they hang the queen with 2...Qh4.
@@ -121,8 +119,7 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 	await page.getByLabel(/Lesson/).fill('Check what attacks the queen.');
 	await page.getByRole('button', { name: 'Finish' }).click();
 	await expect(page.getByText('Reviewed.')).toBeVisible();
-	// Both needed help: a wrong try at the refutation, a hint for the better move.
-	await expect(page.getByText('2 puzzles added.')).toBeVisible();
+	await expect(page.getByText('You found 1 of 1 on your first look.')).toBeVisible();
 
 	// The game's analysis shows the review.
 	await page.getByRole('link', { name: 'See the analysis' }).click();
@@ -148,8 +145,7 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 		'—',
 		'3 min',
 		fan,
-		'1 of 1',
-		'2'
+		'1 of 1'
 	]);
 	await row(page, 'omega').getByRole('link').click();
 	const moments = page.getByRole('list', { name: 'Moments' });
@@ -158,25 +154,6 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 		'Refutation solved with help · Better move solved with help · Missed their threat'
 	);
 	await expect(moments).toContainText('Check what attacks the queen.');
-
-	// The puzzles, in either order: the better move as Black, and the refutation as White.
-	await page
-		.getByRole('link', { name: /^Puzzles/ })
-		.first()
-		.click();
-	for (let i = 0; i < 2; i++) {
-		const caption = page.locator('.caption');
-		await expect(caption).toHaveText(/to move: (find the best move|punish the mistake)\./);
-		// A new puzzle: nothing answered yet.
-		await expect(page.locator('.verdict')).toHaveCount(0);
-		if (/Black/.test((await caption.textContent())!)) await play(page, 'b8c6', 'black');
-		else await play(page, 'f3h4', 'white');
-		await expect(page.getByText(/^Correct/)).toBeVisible();
-		await expect(page.getByText('Missed their threat')).toBeVisible();
-		// Easy: a new puzzle graded Good comes back in this session.
-		await page.keyboard.press('4');
-	}
-	await expect(page.getByText('Puzzles finished: 2 of 2 solved.')).toBeVisible();
 });
 
 test('review any game, by hand: it waits for its analysis', async ({ page }) => {

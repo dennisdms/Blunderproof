@@ -1,6 +1,5 @@
 import { redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
-import { puzzleStats } from '#lib/server/puzzles.js';
 import {
 	archive,
 	INBOX_DAYS,
@@ -25,7 +24,6 @@ export const load: PageServerLoad = ({ url }) => {
 		timeClass: pick(url.searchParams.get('time'), TIME_CLASSES),
 		result: pick(url.searchParams.get('result'), RESULTS)
 	};
-	const stats = puzzleStats(db());
 	return {
 		view,
 		inbox: view === 'inbox' ? listInbox(db(), filter) : [],
@@ -34,8 +32,7 @@ export const load: PageServerLoad = ({ url }) => {
 		filter,
 		timeClasses: TIME_CLASSES,
 		results: RESULTS,
-		days: INBOX_DAYS,
-		puzzles: stats.due + stats.newToday
+		days: INBOX_DAYS
 	};
 };
 

@@ -8,7 +8,6 @@ import {
 	analysis,
 	database,
 	game,
-	puzzle,
 	review,
 	reviewTarget,
 	type Outcome,
@@ -16,7 +15,6 @@ import {
 	type TargetRow
 } from './db/schema';
 import { openingOf } from './openings';
-import { makePuzzles } from './puzzles';
 
 /*
  * Reviews of your games. One is asked for by hand from a game, or for each game a sync brings
@@ -166,37 +164,22 @@ export function listInbox(db: Db, filter: InboxFilter = {}, now = new Date()) {
 export const inboxCount = (db: Db, now = new Date()) =>
 	db.select({ n: count() }).from(review).where(inInbox(now)).get()?.n ?? 0;
 
-/** Finished reviews, latest first, with how many moments each had and puzzles it made. */
+/** Finished reviews, latest first, with how many moments each had. */
 export function listReviewed(db: Db) {
 	const rows = select(db)
 		.where(eq(review.status, 'reviewed'))
 		.orderBy(desc(review.reviewedAt))
 		.all()
 		.map((g) => withGame(g));
-	const counts = (table: 'targets' | 'puzzles') =>
-		new Map(
-			(table === 'targets'
-				? db
-						.select({ id: reviewTarget.reviewId, n: count() })
-						.from(reviewTarget)
-						.groupBy(reviewTarget.reviewId)
-				: db
-						.select({ id: review.id, n: count() })
-						.from(puzzle)
-						.innerJoin(reviewTarget, eq(reviewTarget.id, puzzle.targetId))
-						.innerJoin(review, eq(review.id, reviewTarget.reviewId))
-						.groupBy(review.id)
-			)
-				.all()
-				.map((r) => [r.id, r.n])
-		);
-	const targets = counts('targets');
-	const puzzles = counts('puzzles');
-	return rows.map((r) => ({
-		...r,
-		targets: targets.get(r.id) ?? 0,
-		puzzles: puzzles.get(r.id) ?? 0
-	}));
+	const targets = new Map(
+		db
+			.select({ id: reviewTarget.reviewId, n: count() })
+			.from(reviewTarget)
+			.groupBy(reviewTarget.reviewId)
+			.all()
+			.map((r) => [r.id, r.n])
+	);
+	return rows.map((r) => ({ ...r, targets: targets.get(r.id) ?? 0 }));
 }
 
 /** Archived reviews, newest games first. */
@@ -262,22 +245,15 @@ export interface TargetResult {
 }
 
 /**
- * Records how a critical moment went and why, makes puzzles of the parts you needed help with,
- * and marks the review done once every moment is.
+ * Records how a critical moment went and why, and marks the review done once every moment is.
  */
 export function setTarget(db: Db, id: string, targetId: number, result: TargetResult) {
-	const r = getReview(db, id);
-	const t = r?.targets.find((t) => t.id === targetId);
-	if (!r || !t) return undefined;
-	db.transaction((tx) => {
-		tx.update(reviewTarget)
-			.set({ ...result, refutation: t.kind === 'mistake' ? result.refutation : null })
-			.where(eq(reviewTarget.id, targetId))
-			.run();
-		if (r.evals) {
-			makePuzzles(tx, { ...t, ...result, gameId: r.gameId, engineId: r.engineId }, r.evals);
-		}
-	});
+	const t = getReview(db, id)?.targets.find((t) => t.id === targetId);
+	if (!t) return undefined;
+	db.update(reviewTarget)
+		.set({ ...result, refutation: t.kind === 'mistake' ? result.refutation : null })
+		.where(eq(reviewTarget.id, targetId))
+		.run();
 	const left = db
 		.select({ n: count() })
 		.from(reviewTarget)

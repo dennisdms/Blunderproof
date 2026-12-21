@@ -32,27 +32,6 @@
 		{#if form?.depthSaved}<p role="status">Saved.</p>{/if}
 	</section>
 
-	<section aria-labelledby="puzzles">
-		<h2 id="puzzles">Puzzles</h2>
-		<form
-			class="panel depth"
-			method="POST"
-			action="?/puzzles"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
-			<label>
-				New puzzles a day
-				<input name="perDay" type="number" min="0" max="500" value={data.puzzlesPerDay} required />
-			</label>
-			<button>Save</button>
-			<span class="muted">How many puzzles from your reviews are new each day.</span>
-		</form>
-		{#if form?.puzzlesError}<p class="error" role="alert">{form.puzzlesError}</p>{/if}
-		{#if form?.puzzlesSaved}<p role="status">Saved.</p>{/if}
-	</section>
-
 	<Engines {data} {form} />
 </div>
 

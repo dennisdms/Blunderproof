@@ -96,6 +96,8 @@ export const database = sqliteTable('database', {
 	syncErrorAt: integer('sync_error_at', { mode: 'timestamp' }),
 	/** Games a sync adds are analysed with `analysisEngine`. */
 	autoAnalyze: integer('auto_analyze', { mode: 'boolean' }).notNull().default(false),
+	/** Games a sync adds go to Review once analysed, with `analysisEngine` if need be. */
+	autoReview: integer('auto_review', { mode: 'boolean' }).notNull().default(false),
 	analysisEngine: text('analysis_engine'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
@@ -193,26 +195,36 @@ export const analysis = sqliteTable(
 
 export type AnalysisRow = typeof analysis.$inferSelect;
 
-/** A game in Review: in the inbox until reviewed or archived. */
+/**
+ * A review of a game: waiting for its analysis, in the inbox until done or archived, then kept.
+ * One per game for now.
+ */
 export const review = sqliteTable(
 	'review',
 	{
-		gameId: text('game_id')
+		id: text('id')
 			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		gameId: text('game_id')
+			.notNull()
+			.unique()
 			.references(() => game.id, { onDelete: 'cascade' }),
-		/** The database whose sync brought the game in. */
+		/** The database it was asked for from, for links to the game. */
 		databaseId: text('database_id').references(() => database.id, { onDelete: 'set null' }),
 		/** The analysis the critical moments come from, and the engine that checks your moves. */
 		engineId: text('engine_id').notNull(),
 		/** The side you played. */
 		side: text('side', { enum: ['white', 'black'] }).notNull(),
-		status: text('status', { enum: ['inbox', 'reviewed', 'archived'] }).notNull(),
+		status: text('status', { enum: ['waiting', 'inbox', 'reviewed', 'archived'] }).notNull(),
+		/** Asked for by hand: it stays in the inbox until you review or archive it. */
+		manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
 		/** What you were thinking, by ply. */
 		notes: text('notes', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
 		/** Critical moments you found before being told how many there were. */
 		found: integer('found'),
 		/** Moves you marked that weren't critical. */
 		wrongMarks: integer('wrong_marks'),
+		/** When it entered the inbox. */
 		addedAt: integer('added_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.$defaultFn(() => new Date()),
@@ -231,9 +243,9 @@ export const reviewTarget = sqliteTable(
 	'review_target',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
-		gameId: text('game_id')
+		reviewId: text('review_id')
 			.notNull()
-			.references(() => review.gameId, { onDelete: 'cascade' }),
+			.references(() => review.id, { onDelete: 'cascade' }),
 		/** The ply of your move, from 1. */
 		ply: integer('ply').notNull(),
 		kind: text('kind', { enum: ['mistake', 'missed'] }).notNull(),
@@ -247,7 +259,7 @@ export const reviewTarget = sqliteTable(
 		cause: text('cause').$type<Cause>(),
 		lesson: text('lesson')
 	},
-	(t) => [unique().on(t.gameId, t.ply)]
+	(t) => [unique().on(t.reviewId, t.ply)]
 );
 
 export type TargetRow = typeof reviewTarget.$inferSelect;

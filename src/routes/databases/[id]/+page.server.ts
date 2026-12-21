@@ -32,7 +32,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		sync: syncStatus(database.id),
 		searchers,
 		/** Analysing new games with an engine that isn't installed any more. */
-		engineMissing: database.autoAnalyze && !searchers.some((e) => e.id === database.analysisEngine),
+		engineMissing:
+			(database.autoAnalyze || database.autoReview) &&
+			!searchers.some((e) => e.id === database.analysisEngine),
 		queue: databaseQueue(db(), database.id),
 		nextSync: database.autoSync ? nextSync() : undefined
 	};
@@ -42,15 +44,18 @@ export const actions: Actions = {
 	removeQueued: async ({ request }) => {
 		removeQueued(db(), Number((await request.formData()).get('id')));
 	},
-	autoAnalyze: async ({ params, request }) => {
+	automation: async ({ params, request }) => {
 		const data = await request.formData();
 		const engine = formText(data, 'engine');
-		if (data.get('autoAnalyze') === 'on') {
-			if (!(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')) {
-				return fail(400, { analyzeError: 'Pick an installed engine.' });
-			}
-			setAutomaticAnalysis(db(), params.id, engine);
-		} else setAutomaticAnalysis(db(), params.id, null);
+		const analyze = data.get('autoAnalyze') === 'on';
+		const review = data.get('autoReview') === 'on';
+		if (
+			(analyze || review) &&
+			!(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')
+		) {
+			return fail(400, { analyzeError: 'Pick an installed engine.' });
+		}
+		setAutomaticAnalysis(db(), params.id, { analyze, review, engine });
 	},
 	autoSync: async ({ params, request }) => {
 		const on = (await request.formData()).get('autoSync') === 'on';

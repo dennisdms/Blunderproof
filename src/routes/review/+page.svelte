@@ -8,13 +8,34 @@
 
 	const filtered = $derived(Boolean(data.filter.timeClass || data.filter.result));
 	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Draw' } as const;
+	const VIEWS = [
+		{ id: 'inbox', label: 'Inbox' },
+		{ id: 'reviewed', label: 'Reviewed' },
+		{ id: 'archived', label: 'Archived' }
+	] as const;
 	const date = (at: Date | null) =>
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
+	const opponent = (g: { side: string; white: string; black: string }) =>
+		g.side === 'white' ? g.black : g.white;
 </script>
 
 <svelte:head><title>Review · Blunderproof</title></svelte:head>
+
+{#snippet players(g: (typeof data.inbox)[number])}
+	{@const white = g.side === 'white'}
+	<td>
+		{opponent(g)}{#if white ? g.blackElo : g.whiteElo}<span class="elo">
+				{white ? g.blackElo : g.whiteElo}
+			</span>{/if}
+	</td>
+	<td class="color">
+		<span class="swatch {g.side}" aria-hidden="true"></span>{white ? 'White' : 'Black'}
+	</td>
+	<td class="result {g.result}">{g.result ? RESULTS[g.result] : '—'}</td>
+	<td class="mono">{formatTimeControl(g.timeControl)}</td>
+{/snippet}
 
 <div class="page">
 	<div class="head">
@@ -24,53 +45,135 @@
 		</a>
 	</div>
 	<p class="muted intro">
-		New games from your databases wait here once they’re analysed. Find your mistakes before the
-		engine shows them, work out why they lose, and what you should have played. What you need help
-		with comes back as puzzles.
+		Find your mistakes before the engine shows them, work out why they lose, and what you should
+		have played. What you need help with comes back as puzzles. Review any game from its page, or
+		have a database put its new games here.
 	</p>
 
-	<div class="filters">
-		<form method="GET" role="search" aria-label="Filter games">
-			<select
-				name="time"
-				aria-label="Time control"
-				value={data.filter.timeClass ?? ''}
-				onchange={(e) => e.currentTarget.form?.requestSubmit()}
+	<nav class="views" aria-label="Reviews">
+		{#each VIEWS as v (v.id)}
+			<a
+				href="{resolve('/review')}{v.id === 'inbox' ? '' : `?view=${v.id}`}"
+				aria-current={data.view === v.id ? 'page' : undefined}
 			>
-				<option value="">Any time control</option>
-				{#each data.timeClasses as t (t)}<option value={t}>
-						{t[0].toUpperCase() + t.slice(1)}
-					</option>{/each}
-			</select>
-			<select
-				name="result"
-				aria-label="Result"
-				value={data.filter.result ?? ''}
-				onchange={(e) => e.currentTarget.form?.requestSubmit()}
-			>
-				<option value="">Any result</option>
-				{#each data.results as r (r)}<option value={r}>{RESULTS[r]}</option>{/each}
-			</select>
-			<noscript><button>Filter</button></noscript>
-		</form>
-		<span class="muted count-games">
-			{data.games.length} to review
-		</span>
-	</div>
+				{v.label}
+			</a>
+		{/each}
+	</nav>
 
-	{#if data.games.length === 0}
-		<div class="empty">
-			{#if filtered}
-				<p>No games to review match.</p>
-			{:else}
-				<p>Nothing to review.</p>
-				<p class="muted">
-					Turn on <em>Sync automatically</em> and <em>Analyse new games</em> for a
-					<a href={resolve('/databases')}>database</a>, and the games it brings in show up here.
-					Games wait {data.days} days.
-				</p>
-			{/if}
+	{#if data.view === 'inbox'}
+		<div class="filters">
+			<form method="GET" role="search" aria-label="Filter games">
+				<select
+					name="time"
+					aria-label="Time control"
+					value={data.filter.timeClass ?? ''}
+					onchange={(e) => e.currentTarget.form?.requestSubmit()}
+				>
+					<option value="">Any time control</option>
+					{#each data.timeClasses as t (t)}<option value={t}>
+							{t[0].toUpperCase() + t.slice(1)}
+						</option>{/each}
+				</select>
+				<select
+					name="result"
+					aria-label="Result"
+					value={data.filter.result ?? ''}
+					onchange={(e) => e.currentTarget.form?.requestSubmit()}
+				>
+					<option value="">Any result</option>
+					{#each data.results as r (r)}<option value={r}>{RESULTS[r]}</option>{/each}
+				</select>
+				<noscript><button>Filter</button></noscript>
+			</form>
+			<span class="muted count-games">{data.inbox.length} to review</span>
 		</div>
+
+		{#if data.inbox.length === 0}
+			<div class="empty">
+				{#if filtered}
+					<p>No games to review match.</p>
+				{:else}
+					<p>Nothing to review.</p>
+					<p class="muted">
+						Open any game in a <a href={resolve('/databases')}>database</a> and press
+						<em>Review</em>, or turn on <em>Review new games</em> for a database and the games its
+						syncs bring in show up here. Those wait {data.days} days.
+					</p>
+				{/if}
+			</div>
+		{:else}
+			<div class="panel">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">Date</th>
+							<th scope="col">Opponent</th>
+							<th scope="col">Color</th>
+							<th scope="col">Result</th>
+							<th scope="col">Time</th>
+							<th scope="col">Database</th>
+							<th scope="col" aria-label="Actions"></th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.inbox as g (g.id)}
+							<tr>
+								<td><a href={resolve('/review/[id]', { id: g.id })}>{date(g.playedAt)}</a></td>
+								{@render players(g)}
+								<td class="database">{g.databaseName ?? '—'}</td>
+								<td class="n">
+									<form method="POST" action="?/archive" use:enhance>
+										<input type="hidden" name="id" value={g.id} />
+										<button class="link" aria-label="Archive {opponent(g)}, {date(g.playedAt)}">
+											Archive
+										</button>
+									</form>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	{:else if data.view === 'reviewed'}
+		{#if data.reviewed.length === 0}
+			<div class="empty"><p>No reviews yet.</p></div>
+		{:else}
+			<div class="panel">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">Reviewed</th>
+							<th scope="col">Opponent</th>
+							<th scope="col">Color</th>
+							<th scope="col">Result</th>
+							<th scope="col">Time</th>
+							<th scope="col">Database</th>
+							<th scope="col" class="n">Found</th>
+							<th scope="col" class="n">Puzzles</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.reviewed as g (g.id)}
+							<tr>
+								<td>
+									<a href={resolve('/review/[id]', { id: g.id })}>{date(g.reviewedAt)}</a>
+								</td>
+								{@render players(g)}
+								<td class="database">{g.databaseName ?? '—'}</td>
+								<td class="n mono" title="Found on the first look">
+									{g.targets ? `${g.found ?? 0} of ${g.targets}` : '—'}
+								</td>
+								<td class="n mono">{g.puzzles || '—'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	{:else if data.archived.length === 0}
+		<div class="empty"><p>Nothing archived.</p></div>
 	{:else}
 		<div class="panel">
 			<table>
@@ -86,31 +189,19 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.games as g (g.id)}
-						{@const white = g.side === 'white'}
+					{#each data.archived as g (g.id)}
 						<tr>
-							<td>
-								<a href={resolve('/review/[game]', { game: g.id })}>{date(g.playedAt)}</a>
-							</td>
-							<td>
-								{white ? g.black : g.white}{#if white ? g.blackElo : g.whiteElo}<span class="elo">
-										{white ? g.blackElo : g.whiteElo}
-									</span>{/if}
-							</td>
-							<td class="color">
-								<span class="swatch {g.side}" aria-hidden="true"></span>{white ? 'White' : 'Black'}
-							</td>
-							<td class="result {g.result}">{g.result ? RESULTS[g.result] : '—'}</td>
-							<td class="mono">{formatTimeControl(g.timeControl)}</td>
+							<td>{date(g.playedAt)}</td>
+							{@render players(g)}
 							<td class="database">{g.databaseName ?? '—'}</td>
 							<td class="n">
-								<form method="POST" action="?/archive" use:enhance>
-									<input type="hidden" name="game" value={g.id} />
+								<form method="POST" action="?/restore" use:enhance>
+									<input type="hidden" name="id" value={g.id} />
 									<button
 										class="link"
-										aria-label="Archive {white ? g.black : g.white}, {date(g.playedAt)}"
+										aria-label="Back to the inbox: {opponent(g)}, {date(g.playedAt)}"
 									>
-										Archive
+										Back to the inbox
 									</button>
 								</form>
 							</td>
@@ -156,6 +247,31 @@
 		max-width: var(--measure);
 		margin: var(--space-2) 0 var(--space-6);
 		font-size: var(--text-s);
+	}
+	.views {
+		display: flex;
+		gap: var(--space-4);
+		margin-bottom: var(--space-4);
+		border-bottom: 1px solid var(--border);
+	}
+	.views a {
+		padding: var(--space-2) 0;
+		margin-bottom: -1px;
+		border-bottom: 2px solid transparent;
+		color: var(--fg-muted);
+		font-size: var(--text-s);
+		text-decoration: none;
+	}
+	.views a:hover {
+		color: var(--fg);
+	}
+	.views a[aria-current='page'] {
+		color: var(--fg);
+		border-bottom-color: var(--accent);
+	}
+	th.n,
+	td.n {
+		text-align: right;
 	}
 	.filters {
 		display: flex;

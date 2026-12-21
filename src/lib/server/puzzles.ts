@@ -127,8 +127,8 @@ export function puzzleQueue(db: Db, now = new Date()): PuzzleItem[] {
 			})
 			.from(puzzle)
 			.innerJoin(game, eq(game.id, puzzle.gameId))
-			.leftJoin(review, eq(review.gameId, puzzle.gameId))
-			.leftJoin(reviewTarget, eq(reviewTarget.id, puzzle.targetId));
+			.leftJoin(reviewTarget, eq(reviewTarget.id, puzzle.targetId))
+			.leftJoin(review, eq(review.id, reviewTarget.reviewId));
 	const due = select()
 		.where(and(ne(puzzle.state, State.New), lte(puzzle.due, now)))
 		.all();

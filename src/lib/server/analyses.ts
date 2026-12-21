@@ -7,7 +7,7 @@ import { parseInfo } from '../uci';
 import type { Db } from './db/open';
 import { analysis, database, databaseGame, game, type AnalysisRow } from './db/schema';
 import { MAX_SESSIONS, Session, sessions, type Engine, type EngineOptions } from './engines';
-import { addToInbox } from './reviews';
+import { analysed } from './reviews';
 
 /*
  * Whole-game analysis on the server: one game at a time, queued, each position searched to the
@@ -226,8 +226,7 @@ async function analyse(db: Db, setup: AnalysisSetup, id: number) {
 				.set({ status: 'done', ...accuracyOf(evals) })
 				.where(eq(analysis.id, id))
 				.run();
-			// A game a sync brought in goes to Review.
-			if (row.databaseId) addToInbox(db, row.gameId, row.databaseId, row.engineId, evals);
+			analysed(db, row.gameId, row.engineId, evals);
 		}
 	} catch (e) {
 		if (!stopped) fail((e as Error).message);

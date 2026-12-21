@@ -41,8 +41,12 @@ export const actions: Actions = {
 		if (since > until) return fail(400, { ...values, error: 'The first month is after the last.' });
 		const engine = formText(data, 'engine');
 		const analyse = data.get('autoAnalyze') === 'on';
-		if (analyse && !(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')) {
-			return fail(400, { ...values, error: 'Pick an installed engine to analyse new games.' });
+		const review = data.get('autoReview') === 'on';
+		if (
+			(analyse || review) &&
+			!(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')
+		) {
+			return fail(400, { ...values, error: 'Pick an installed engine for new games.' });
 		}
 		let id: string;
 		try {
@@ -53,7 +57,9 @@ export const actions: Actions = {
 				timeClasses,
 				since,
 				autoSync: data.get('autoSync') === 'on',
-				analysisEngine: analyse ? engine : undefined
+				analysisEngine: analyse || review ? engine : undefined,
+				autoAnalyze: analyse,
+				autoReview: review
 			}));
 		} catch (e) {
 			if (e instanceof SourceError) return fail(400, { ...values, error: e.message });

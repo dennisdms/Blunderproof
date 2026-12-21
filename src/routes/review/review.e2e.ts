@@ -18,39 +18,52 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 	// Other tests' databases bring games into Review too.
 	const row = (page: Page, opponent: string) =>
 		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: opponent });
+	// Reviewing new games analyses them, even with analysing new games off.
 	await page.goto('/databases/new');
-	await page.getByLabel('Analyse new games').check();
+	await page.getByLabel('Review new games').check();
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
+	await expect(page.getByLabel('Review new games')).toBeChecked();
+	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 
-	// Once analysed, the games the sync brought in wait in Review.
-	await page.goto('/review');
+	// Once analysed, the games the sync brought in go to Review: those with nothing critical in
+	// them (all book moves) straight to the reviewed games.
+	await page.goto('/review?view=reviewed');
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(async () => {
 		await page.reload();
-		await expect(row(page, 'omega')).toBeVisible({ timeout: 500 });
-		await expect(row(page, 'epsilon')).toBeVisible({ timeout: 500 });
+		for (const opponent of ['beta', 'delta', 'epsilon']) {
+			await expect(row(page, opponent)).toBeVisible({ timeout: 500 });
+		}
 	}).toPass({ timeout: 45_000 });
+	await row(page, 'beta').getByRole('link').click();
+	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
+
+	await page.goto('/review');
+	await expect(row(page, 'omega')).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('row').filter({ hasText: fan })).toHaveCount(1);
 	await expect(row(page, 'alpha')).toHaveCount(0); // the first import isn't new games
 
 	// Filtered by time control.
 	await page.getByLabel('Time control').selectOption('daily');
-	await expect(row(page, 'epsilon')).toBeVisible();
 	await expect(row(page, 'omega')).toHaveCount(0);
+	await page.getByLabel('Time control').selectOption('blitz');
+	await expect(row(page, 'omega')).toBeVisible();
 	await page.getByLabel('Time control').selectOption('');
 
-	// A game can be archived out of the inbox.
-	await row(page, 'delta')
+	// A game can be archived out of the inbox…
+	await row(page, 'omega')
 		.getByRole('button', { name: /^Archive/ })
 		.click();
-	await expect(row(page, 'delta')).toHaveCount(0);
-
-	// A game with nothing critical in it says so and is done.
-	await row(page, 'beta').getByRole('link').click();
-	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
-	await page.goto('/review');
-	await expect(row(page, 'beta')).toHaveCount(0);
+	await expect(row(page, 'omega')).toHaveCount(0);
+	// …and put back.
+	await page.getByRole('link', { name: 'Archived' }).click();
+	await row(page, 'omega')
+		.getByRole('button', { name: /^Back to the inbox/ })
+		.click();
+	await expect(row(page, 'omega')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Inbox' }).click();
 
 	await row(page, 'omega').getByRole('link').click();
 	await expect(page.getByText(/before the engine says anything/)).toBeVisible();
@@ -117,6 +130,7 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 	await expect(page.getByText('Missed their threat')).toBeVisible();
 	await expect(page.getByText('Check what attacks the queen.')).toBeVisible();
 	await expect(page.getByText('You thought: “Just a normal move.”')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible();
 	// The move's tips and phase show with its class.
 	await page.getByRole('button', { name: '2… Qh4' }).click();
 	await expect(page.locator('.caption .tip')).toHaveText('Hung piece');
@@ -124,6 +138,26 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 
 	await page.goto('/review');
 	await expect(row(page, 'omega')).toHaveCount(0);
+
+	// It's kept with the reviewed games, and can be opened again.
+	await page.getByRole('link', { name: 'Reviewed' }).click();
+	await expect(row(page, 'omega').getByRole('cell')).toHaveText([
+		/\w+ \d+, \d{4}/,
+		'omega1500',
+		'Black',
+		'—',
+		'3 min',
+		fan,
+		'1 of 1',
+		'2'
+	]);
+	await row(page, 'omega').getByRole('link').click();
+	const moments = page.getByRole('list', { name: 'Moments' });
+	await expect(moments).toContainText('2… Qh4');
+	await expect(moments).toContainText(
+		'Refutation solved with help · Better move solved with help · Missed their threat'
+	);
+	await expect(moments).toContainText('Check what attacks the queen.');
 
 	// The puzzles, in either order: the better move as Black, and the refutation as White.
 	await page
@@ -143,4 +177,24 @@ test('review a synced game: find the mistake, refute it, fix it, and drill it', 
 		await page.keyboard.press('4');
 	}
 	await expect(page.getByText('Puzzles finished: 2 of 2 solved.')).toBeVisible();
+});
+
+test('review any game, by hand: it waits for its analysis', async ({ page }) => {
+	test.setTimeout(60_000);
+	await install(page, 'Fake Stockfish');
+	const fan = `E2E-Fan-hand-${test.info().repeatEachIndex}`;
+	await createDatabase(page, fan, { until: '2024-01' });
+	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
+
+	await page.getByRole('button', { name: 'Review', exact: true }).click();
+	// The server analyses one game at a time, so other tests' analyses may go first.
+	// White mates in four without a mistake: nothing to review, so it's done once analysed.
+	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible({ timeout: 30_000 });
+	await page.getByRole('link', { name: 'Your review' }).click();
+	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
+
+	await page.goto('/review?view=reviewed');
+	await expect(
+		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: 'mated' })
+	).toBeVisible();
 });

@@ -5,4 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-{#key data.game.id}<Session {data} />{/key}
+{#key data.review.id}<Session {data} />{/key}

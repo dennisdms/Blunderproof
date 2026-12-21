@@ -38,18 +38,18 @@ export interface NewDatabase {
 	/** The first month to import, `YYYY-MM`. */
 	since: string;
 	autoSync: boolean;
-	/** Analyse games later syncs add with this engine. */
+	/** The engine for games later syncs add, to analyse or review them. */
 	analysisEngine?: string;
+	/** Analyse games later syncs add. */
+	autoAnalyze?: boolean;
+	/** Put games later syncs add in Review, analysing them first. */
+	autoReview?: boolean;
 }
 
 /** Creates a database after checking the source knows the player. */
 export async function createDatabase(db: Db, d: NewDatabase): Promise<Database> {
 	await source(d.source).profile(d.username);
-	return db
-		.insert(database)
-		.values({ ...d, autoAnalyze: Boolean(d.analysisEngine) })
-		.returning()
-		.get();
+	return db.insert(database).values(d).returning().get();
 }
 
 export const renameDatabase = (db: Db, id: string, name: string) =>
@@ -58,10 +58,21 @@ export const renameDatabase = (db: Db, id: string, name: string) =>
 export const setAutoSync = (db: Db, id: string, autoSync: boolean) =>
 	db.update(database).set({ autoSync }).where(eq(database.id, id)).run();
 
-/** Analyses games syncs add with `engine`, or stops when it's null; the engine is kept for next time. */
-export function setAutoAnalyze(db: Db, id: string, engine: string | null) {
+/**
+ * What a database does with games syncs add: analyse them, put them in Review, both or neither.
+ * The engine is kept for next time.
+ */
+export function setAutomation(
+	db: Db,
+	id: string,
+	{ analyze, review, engine }: { analyze: boolean; review: boolean; engine?: string }
+) {
 	db.update(database)
-		.set(engine ? { autoAnalyze: true, analysisEngine: engine } : { autoAnalyze: false })
+		.set({
+			autoAnalyze: analyze,
+			autoReview: review,
+			...(engine ? { analysisEngine: engine } : {})
+		})
 		.where(eq(database.id, id))
 		.run();
 }

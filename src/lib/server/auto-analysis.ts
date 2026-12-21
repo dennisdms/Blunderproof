@@ -1,12 +1,17 @@
+import { inArray } from 'drizzle-orm';
 import { dropAutomatic, queueAutomatic } from './analyses';
-import { getDatabase, setAutoAnalyze } from './databases';
+import { getDatabase, setAutomation } from './databases';
 import type { Db } from './db/open';
+import { game } from './db/schema';
 import { analysisSetup, engineRefs } from './engine-refs';
+import { sideOf } from './games';
+import { requestReview } from './reviews';
 import { getSetting } from './settings';
 
 /**
- * Queues games a sync added for analysis, when their database analyses new games. A database's
- * first import is its backlog, so it isn't analysed.
+ * Analyses games a sync added, and puts them in Review, as their database asks. Reviewing needs
+ * the analysis, so it's queued either way. A database's first import is its backlog, so it's
+ * left alone.
  */
 export async function analyseImported(
 	db: Db,
@@ -15,17 +20,35 @@ export async function analyseImported(
 	initial: boolean
 ) {
 	const d = getDatabase(db, databaseId);
-	if (initial || !d?.autoAnalyze || !d.analysisEngine) return;
+	if (initial || !d?.analysisEngine || !(d.autoAnalyze || d.autoReview)) return;
 	// An engine that's gone is still asked for, so its analyses fail and say why.
 	const engine = (await engineRefs()).find((e) => e.id === d.analysisEngine) ?? {
 		id: d.analysisEngine,
 		name: d.analysisEngine
 	};
+	if (d.autoReview) {
+		for (const g of db.select().from(game).where(inArray(game.id, gameIds)).all()) {
+			requestReview(db, {
+				gameId: g.id,
+				databaseId,
+				engineId: engine.id,
+				side: sideOf(g, d.username),
+				manual: false
+			});
+		}
+	}
 	queueAutomatic(db, analysisSetup, databaseId, gameIds, engine, getSetting(db, 'analysisDepth'));
 }
 
-/** Turns a database's analysis of new games on with an engine, or off, dropping what it queued. */
-export function setAutomaticAnalysis(db: Db, databaseId: string, engine: string | null) {
-	setAutoAnalyze(db, databaseId, engine);
-	if (!engine) dropAutomatic(db, databaseId);
+/**
+ * Sets what a database does with games syncs add. With neither analysing nor reviewing, the
+ * analyses it queued are dropped.
+ */
+export function setAutomaticAnalysis(
+	db: Db,
+	databaseId: string,
+	automation: { analyze: boolean; review: boolean; engine?: string }
+) {
+	setAutomation(db, databaseId, automation);
+	if (!automation.analyze && !automation.review) dropAutomatic(db, databaseId);
 }

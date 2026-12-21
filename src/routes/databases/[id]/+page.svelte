@@ -76,29 +76,41 @@
 					<noscript><button>Save</button></noscript>
 				</form>
 				{#if data.searchers.length > 0}
-					<form method="POST" action="?/autoAnalyze" use:enhance>
+					<form class="automation" method="POST" action="?/automation" use:enhance>
+						<div class="row">
+							<label class="switch">
+								<input
+									type="checkbox"
+									name="autoAnalyze"
+									checked={d.autoAnalyze}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								/>
+								Analyse new games with
+							</label>
+							<select
+								name="engine"
+								aria-label="Engine for new games"
+								value={d.analysisEngine ?? data.searchers[0].id}
+								onchange={(e) =>
+									(d.autoAnalyze || d.autoReview) && e.currentTarget.form?.requestSubmit()}
+							>
+								{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
+									<option value={d.analysisEngine} disabled>
+										{d.analysisEngine} (not installed)
+									</option>
+								{/if}
+								{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+							</select>
+						</div>
 						<label class="switch">
 							<input
 								type="checkbox"
-								name="autoAnalyze"
-								checked={d.autoAnalyze}
+								name="autoReview"
+								checked={d.autoReview}
 								onchange={(e) => e.currentTarget.form?.requestSubmit()}
 							/>
-							Analyse new games with
+							Review new games <span class="muted">once analysed</span>
 						</label>
-						<select
-							name="engine"
-							aria-label="Engine for new games"
-							value={d.analysisEngine ?? data.searchers[0].id}
-							onchange={(e) => d.autoAnalyze && e.currentTarget.form?.requestSubmit()}
-						>
-							{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
-								<option value={d.analysisEngine} disabled>
-									{d.analysisEngine} (not installed)
-								</option>
-							{/if}
-							{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
 						<noscript><button>Save</button></noscript>
 					</form>
 				{:else}
@@ -261,11 +273,16 @@
 		gap: var(--space-2);
 		justify-items: start;
 	}
-	.switches form {
+	.switches form,
+	.automation .row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-2);
+	}
+	.switches form.automation {
+		display: grid;
+		justify-items: start;
 	}
 	.switch,
 	.switches select {

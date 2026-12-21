@@ -7,12 +7,17 @@ import { analysis, database, puzzle, review } from './db/schema';
 import { storeGames } from './games';
 import { puzzleQueue, puzzleStats, reviewPuzzle } from './puzzles';
 import {
-	addToInbox,
+	analysed,
 	archive,
 	getReview,
 	inboxCount,
+	listArchived,
 	listInbox,
+	listReviewed,
 	nextInInbox,
+	requestReview,
+	restore,
+	reviewOfGame,
 	setHunt,
 	setTarget
 } from './reviews';
@@ -30,7 +35,8 @@ const EVALS = [
 	cp(900, ['b8c6'])
 ];
 
-function setup() {
+/** A game in the database, analysed with `sf` unless `analyse` is false, and its review. */
+function setup({ analyse = true, manual = false } = {}) {
 	const db = openDb(':memory:');
 	db.insert(database)
 		.values({
@@ -42,33 +48,66 @@ function setup() {
 			since: '2024-01'
 		})
 		.run();
-	const [id] = storeGames(db, 'd', parseGames(PGN).games, 'chesscom').added;
-	db.insert(analysis)
-		.values({
-			gameId: id,
-			engineId: 'sf',
-			engineName: 'SF',
-			depth: 18,
-			status: 'done',
-			evals: EVALS
-		})
-		.run();
-	addToInbox(db, id, 'd', 'sf', EVALS);
-	return { db, id };
+	const [gameId] = storeGames(db, 'd', parseGames(PGN).games, 'chesscom').added;
+	if (analyse) {
+		db.insert(analysis)
+			.values({
+				gameId,
+				engineId: 'sf',
+				engineName: 'SF',
+				depth: 18,
+				status: 'done',
+				evals: EVALS
+			})
+			.run();
+	}
+	const { id } = requestReview(db, {
+		gameId,
+		databaseId: 'd',
+		engineId: 'sf',
+		side: 'black',
+		manual
+	});
+	return { db, id, gameId };
 }
 
 describe('reviews', () => {
 	it('puts an analysed game in the inbox with its critical moments', () => {
-		const { db, id } = setup();
+		const { db, id, gameId } = setup();
 		const r = getReview(db, id)!;
-		expect(r).toMatchObject({ side: 'black', status: 'inbox', engineId: 'sf' });
+		expect(r).toMatchObject({ gameId, side: 'black', status: 'inbox', engineId: 'sf' });
 		expect(r.targets).toEqual([
 			expect.objectContaining({ ply: 4, kind: 'mistake', class: 'blunder', found: null })
 		]);
-		// Once only: analysing it again doesn't put it back.
-		addToInbox(db, id, 'd', 'other', EVALS);
-		expect(getReview(db, id)!.engineId).toBe('sf');
+		// One review per game: asking again gives the one it has.
+		expect(
+			requestReview(db, { gameId, databaseId: 'd', engineId: 'other', side: 'black', manual: true })
+		).toMatchObject({ id, engineId: 'sf' });
 		expect(inboxCount(db)).toBe(1);
+	});
+
+	it('waits for the game’s analysis with its engine', () => {
+		const { db, id, gameId } = setup({ analyse: false });
+		expect(getReview(db, id)).toMatchObject({ status: 'waiting', targets: [] });
+		expect(inboxCount(db)).toBe(0);
+		analysed(db, gameId, 'other', EVALS);
+		expect(getReview(db, id)!.status).toBe('waiting');
+		analysed(db, gameId, 'sf', EVALS);
+		expect(getReview(db, id)).toMatchObject({ status: 'inbox', targets: [{ ply: 4 }] });
+		expect(reviewOfGame(db, gameId)!.id).toBe(id);
+	});
+
+	it('marks a game with nothing critical reviewed once analysed', () => {
+		const { db, id, gameId } = setup({ analyse: false });
+		// Black keeps the queen: nothing changes hands.
+		analysed(
+			db,
+			gameId,
+			'sf',
+			EVALS.map(() => cp(0))
+		);
+		expect(getReview(db, id)).toMatchObject({ status: 'reviewed', targets: [] });
+		expect(inboxCount(db)).toBe(0);
 	});
 
 	it('lists the inbox by time control and result, without games left too long', () => {
@@ -82,6 +121,12 @@ describe('reviews', () => {
 		expect(listInbox(db, {}, later)).toEqual([]);
 		expect(inboxCount(db, later)).toBe(0);
 		expect(nextInInbox(db, id)).toBeUndefined();
+	});
+
+	it('keeps games added by hand in the inbox', () => {
+		const { db, id } = setup({ manual: true });
+		const later = new Date(Date.now() + 15 * 86_400_000);
+		expect(listInbox(db, {}, later).map((g) => g.id)).toEqual([id]);
 	});
 
 	it('records the hunt: what was found when, and wrong marks', () => {
@@ -105,6 +150,9 @@ describe('reviews', () => {
 		expect(left).toBe(0);
 		expect(getReview(db, id)).toMatchObject({ status: 'reviewed', found: 1 });
 		expect(inboxCount(db)).toBe(0);
+		expect(listReviewed(db)).toEqual([
+			expect.objectContaining({ id, found: 1, targets: 1, puzzles: 1, result: 'lost' })
+		]);
 		// Only the better move: the refutation was solved cleanly.
 		expect(db.select().from(puzzle).all()).toEqual([
 			expect.objectContaining({ kind: 'better', at: 3, solution: 'b8c6', engineId: 'sf' })
@@ -143,10 +191,14 @@ describe('reviews', () => {
 		);
 	});
 
-	it('archives a game out of the inbox', () => {
+	it('archives a game out of the inbox, and puts it back', () => {
 		const { db, id } = setup();
 		archive(db, id);
 		expect(db.select({ status: review.status }).from(review).get()).toEqual({ status: 'archived' });
 		expect(listInbox(db)).toEqual([]);
+		expect(listArchived(db).map((g) => g.id)).toEqual([id]);
+		restore(db, id);
+		expect(listInbox(db).map((g) => g.id)).toEqual([id]);
+		expect(listArchived(db)).toEqual([]);
 	});
 });

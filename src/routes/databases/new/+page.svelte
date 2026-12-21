@@ -22,6 +22,7 @@
 	let until = $derived(form?.until ?? thisMonth);
 	let busy = $state(false);
 	let analyse = $state(false);
+	let review = $state(false);
 </script>
 
 <div class="page">
@@ -89,12 +90,16 @@
 						<input type="checkbox" name="autoAnalyze" bind:checked={analyse} />
 						Analyse new games <span class="muted">as syncs bring them in</span>
 					</label>
-					{#if analyse}
+					{#if analyse || review}
 						<select name="engine" aria-label="Engine for new games">
 							{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
 						</select>
 					{/if}
 				</div>
+				<label class="check">
+					<input type="checkbox" name="autoReview" bind:checked={review} />
+					Review new games <span class="muted">once analysed</span>
+				</label>
 			{/if}
 			<div>
 				<button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Create and import'}</button>

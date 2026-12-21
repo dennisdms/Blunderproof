@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
 	import { Chess } from 'chessops/chess';
 	import { parseFen } from 'chessops/fen';
@@ -17,7 +18,7 @@
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const g = $derived(data.game);
 	// The game's moves; moves played on the board are explored as side lines, not saved.
@@ -31,6 +32,13 @@
 	const mainLine = $derived(g.moves.map(() => 0));
 
 	const analyses = new GameAnalyses(() => ({ gameId: data.game.id, analyses: data.analyses }));
+	// A review waiting for the analysis is ready once it's done: load it.
+	let wasBusy = false;
+	$effect(() => {
+		const busy = analyses.busy;
+		if (wasBusy && !busy && data.review?.status === 'waiting') void invalidateAll();
+		wasBusy = busy;
+	});
 	let engineId = $derived(data.engine);
 	/** The analysis with the engine picked. */
 	const current = $derived(analyses.find(engineId));
@@ -162,7 +170,7 @@
 	const causeLabel = (id: string | null) => CAUSES.find((c) => c.id === id)?.label;
 	/** Your review's notes and critical moments, in the order played. */
 	const reviewed = $derived.by(() => {
-		const r = data.review;
+		const r = data.reviewed;
 		if (!r) return [];
 		const plies = new Set([...Object.keys(r.notes).map(Number), ...r.targets.map((t) => t.ply)]);
 		return [...plies]
@@ -345,14 +353,31 @@
 	{/snippet}
 
 	{#snippet corner()}
-		<form method="POST" action="?/side" use:enhance>
-			<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
-			<button class="flip" aria-label="Flip board" title="Flip board">
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
-				</svg>
-			</button>
-		</form>
+		<div class="corner-row">
+			<div class="review-game">
+				{#if data.review && data.review.status !== 'waiting'}
+					<a href={resolve('/review/[id]', { id: data.review.id })}>
+						{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
+					</a>
+				{:else if data.review && analyses.busy}
+					<span role="status">Analysing for review…</span>
+				{:else if data.searchers.length > 0}
+					<form method="POST" action="?/review" use:enhance>
+						<input type="hidden" name="engine" value={engineId ?? ''} />
+						<button class="link">Review</button>
+					</form>
+				{/if}
+				{#if form?.reviewError}<span class="error" role="alert">{form.reviewError}</span>{/if}
+			</div>
+			<form method="POST" action="?/side" use:enhance>
+				<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
+				<button class="flip" aria-label="Flip board" title="Flip board">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
+					</svg>
+				</button>
+			</form>
+		</div>
 	{/snippet}
 </Study>
 
@@ -391,6 +416,17 @@
 		gap: var(--space-3);
 		font-size: var(--text-s);
 		color: var(--fg-muted);
+	}
+	.corner-row {
+		display: flex;
+		align-items: center;
+	}
+	.review-game {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		margin-right: var(--space-3);
+		font-size: var(--text-s);
 	}
 	.flip {
 		display: grid;

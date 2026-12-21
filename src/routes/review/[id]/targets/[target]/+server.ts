@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 	) {
 		error(400, 'Bad result');
 	}
-	const left = setTarget(db(), params.game, Number(params.target), {
+	const left = setTarget(db(), params.id, Number(params.target), {
 		refutation: body.refutation as never,
 		better: body.better as never,
 		cause: body.cause,

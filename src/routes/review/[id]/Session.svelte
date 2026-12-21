@@ -113,7 +113,7 @@
 	}
 
 	async function startMoments() {
-		await post(`/review/${g.id}/hunt`, { first, second });
+		await post(`/review/${review.id}/hunt`, { first, second });
 		for (const t of targets) {
 			t.found = first.includes(t.ply) ? 'first' : second.includes(t.ply) ? 'second' : 'revealed';
 		}
@@ -127,7 +127,7 @@
 		notes[at] = text;
 		clearTimeout(noteTimer);
 		noteTimer = setTimeout(
-			() => void post(`/review/${g.id}/notes`, notes, 'PUT').catch(() => {}),
+			() => void post(`/review/${review.id}/notes`, notes, 'PUT').catch(() => {}),
 			500
 		);
 	}
@@ -287,7 +287,7 @@
 
 	async function saveMoment() {
 		if (!cause || !outcomes.better) return;
-		const { left } = (await post(`/review/${g.id}/targets/${target.id}`, {
+		const { left } = (await post(`/review/${review.id}/targets/${target.id}`, {
 			refutation: outcomes.refutation,
 			better: outcomes.better,
 			cause,
@@ -327,6 +327,8 @@
 		return undefined;
 	}
 
+	const FOUND = { first: 'found', second: 'found on a second look', revealed: 'not found' };
+	const OUTCOMES = { solved: 'solved', hinted: 'solved with help', missed: 'shown' };
 	const CLASS_NAMES: Record<string, string> = {
 		inaccuracy: 'an inaccuracy',
 		mistake: 'a mistake',
@@ -399,7 +401,7 @@
 {#snippet corner()}
 	{#if step !== 'done' && review.status === 'inbox'}
 		<div class="corner">
-			{#if data.next}<a href={resolve('/review/[game]', { game: data.next })}>Skip</a>{/if}
+			{#if data.next}<a href={resolve('/review/[id]', { id: data.next })}>Skip</a>{/if}
 			<form method="POST" action="?/archive" use:enhance>
 				<button class="link">Archive</button>
 			</form>
@@ -562,7 +564,11 @@
 					Nothing to review: no mistakes or missed chances while the game was still open.
 				</p>
 			{:else}
-				<p class="verdict" role="status">Reviewed.</p>
+				<p class="verdict" role="status">
+					Reviewed{review.reviewedAt
+						? ` ${review.reviewedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
+						: ''}.
+				</p>
 				<p>
 					{#if review.found !== null || targets.some((t) => t.found)}
 						You found {targets.filter((t) => t.found === 'first').length} of {targets.length} on your
@@ -572,10 +578,29 @@
 						? 'You solved every moment cleanly, so no puzzles were added.'
 						: `${puzzlesMade} puzzle${puzzlesMade === 1 ? '' : 's'} added.`}
 				</p>
+				<ol class="moments" aria-label="Moments">
+					{#each targets as t (t.id)}
+						<li class:here={ply === t.ply}>
+							<button class="link" onclick={() => (path = line(t.ply))}>{moveName(t.ply)}</button>
+							<span class="class {t.class}">{t.kind === 'missed' ? 'missed chance' : t.class}</span>
+							{#if t.found}<span class="muted">{` · ${FOUND[t.found]}`}</span>{/if}
+							<p class="steps">
+								{[
+									t.refutation && `Refutation ${OUTCOMES[t.refutation]}`,
+									`Better move ${t.better ? OUTCOMES[t.better] : 'not tried'}`,
+									CAUSES.find((c) => c.id === t.cause)?.label
+								]
+									.filter(Boolean)
+									.join(' · ')}
+							</p>
+							{#if t.lesson}<p class="lesson">{t.lesson}</p>{/if}
+						</li>
+					{/each}
+				</ol>
 			{/if}
 			<div class="buttons links">
 				{#if data.next}
-					<a class="button primary" href={resolve('/review/[game]', { game: data.next })}>
+					<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>
 						Next game
 					</a>
 				{:else}
@@ -691,6 +716,40 @@
 	}
 	.tips strong {
 		color: var(--fg);
+	}
+	.moments {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: var(--space-3);
+		font-size: var(--text-s);
+	}
+	.moments li {
+		padding-left: var(--space-2);
+		border-left: 2px solid transparent;
+	}
+	.moments li.here {
+		border-left-color: var(--accent);
+	}
+	.moments button {
+		font-family: var(--mono);
+		margin-right: var(--space-2);
+	}
+	.moments .class.mistake {
+		color: var(--accent);
+	}
+	.moments .class.blunder {
+		color: var(--danger);
+	}
+	.moments .class.inaccuracy {
+		color: var(--yellow);
+	}
+	.moments .steps {
+		color: var(--fg-muted);
+	}
+	.moments .lesson {
+		font-weight: 600;
 	}
 	.causes {
 		display: grid;

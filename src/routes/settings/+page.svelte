@@ -32,6 +32,30 @@
 		{#if form?.depthSaved}<p role="status">Saved.</p>{/if}
 	</section>
 
+	<section aria-labelledby="theme">
+		<h2 id="theme">Theme</h2>
+		<form
+			class="panel theme"
+			method="POST"
+			action="?/theme"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+		>
+			<label>
+				<input
+					name="coordinates"
+					type="checkbox"
+					checked={data.coordinates}
+					onchange={(e) => e.currentTarget.form?.requestSubmit()}
+				/>
+				Coordinates
+			</label>
+			<span class="muted">Ranks and files along the board’s edges.</span>
+			<noscript><button>Save</button></noscript>
+		</form>
+	</section>
+
 	<Engines {data} {form} />
 </div>
 
@@ -47,10 +71,12 @@
 	h2 {
 		margin-top: 0;
 	}
-	.depth {
+	.depth,
+	.theme {
 		max-width: 40rem;
 	}
-	.depth {
+	.depth,
+	.theme {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -61,7 +87,13 @@
 		width: 5rem;
 		margin-left: var(--space-2);
 	}
-	.depth .muted {
+	.theme label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.depth .muted,
+	.theme .muted {
 		font-size: var(--text-s);
 		flex: 1 1 16rem;
 	}

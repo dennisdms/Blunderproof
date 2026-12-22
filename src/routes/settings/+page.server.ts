@@ -71,5 +71,8 @@ export const actions: Actions = {
 		}
 		setSetting(db(), 'analysisDepth', depth);
 		return { depthSaved: true };
+	},
+	theme: async ({ request }) => {
+		setSetting(db(), 'boardCoordinates', (await request.formData()).has('coordinates'));
 	}
 };

@@ -3,6 +3,7 @@
 	import type { Api } from 'chessground/api';
 	import type { DrawBrushes, DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
+	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import type { Chess } from 'chessops/chess';
 	import { chessgroundDests } from 'chessops/compat';
@@ -116,10 +117,13 @@
 	});
 </script>
 
-<div class="board" {@attach board}></div>
+<!-- chessground draws coordinates only when created, so the setting shows or hides them instead. -->
+<div class="board" class:bare={page.data.coordinates === false} {@attach board}></div>
 
 <style>
 	.board {
+		--coord-on-light: #6f4529;
+		--coord-on-dark: #ebd5b3;
 		width: 100%;
 		aspect-ratio: 1;
 	}
@@ -158,36 +162,50 @@
 	.board :global(cg-board square.check) {
 		background: radial-gradient(ellipse at center, rgb(204 36 29 / 0.9) 0%, transparent 75%);
 	}
-	/* Coordinates sit inside the edge squares, in the opposite square's color. */
+	/* Coordinates as chess.com draws them: inside the edge squares, ranks top left and files bottom
+	   right, sized and inset in proportion to the board, in the other square's tone. */
+	.board {
+		container-type: inline-size;
+	}
+	.board.bare :global(coords) {
+		display: none;
+	}
 	.board :global(coords) {
-		font-family: var(--mono);
-		font-size: 0.625rem;
+		font-family: var(--sans);
+		font-size: 2.8cqi;
 		font-weight: 600;
+		line-height: 1;
 		opacity: 1;
+	}
+	.board :global(coords.ranks) {
+		top: 0;
+		left: 0;
+		width: auto;
+	}
+	.board :global(coords.ranks coord) {
+		transform: none;
+		padding: 0.5cqi 0 0 0.75cqi;
 	}
 	.board :global(coords.files) {
 		left: 0;
-		bottom: 1px;
+		bottom: 0;
 		height: auto;
 		text-transform: none;
 	}
 	.board :global(coords.files coord) {
 		text-align: right;
-		padding-right: 0.35em;
-	}
-	.board :global(coords.ranks coord) {
-		padding-left: 0.1em;
+		padding: 0 0.6cqi 0.3cqi 0;
 	}
 	.board :global(coords coord:nth-child(odd)) {
-		color: var(--square-light);
+		color: var(--coord-on-dark);
 	}
 	.board :global(coords coord:nth-child(even)) {
-		color: var(--square-dark);
+		color: var(--coord-on-light);
 	}
 	.board :global(.orientation-black coords coord:nth-child(odd)) {
-		color: var(--square-dark);
+		color: var(--coord-on-light);
 	}
 	.board :global(.orientation-black coords coord:nth-child(even)) {
-		color: var(--square-light);
+		color: var(--coord-on-dark);
 	}
 </style>

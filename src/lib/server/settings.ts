@@ -7,7 +7,9 @@ const DEFAULTS = {
 	/** How deep game analysis searches each position. */
 	analysisDepth: 18,
 	/** The engine last used to analyse a game. */
-	analysisEngine: null as string | null
+	analysisEngine: null as string | null,
+	/** Whether boards show their ranks and files along the edges. */
+	boardCoordinates: true
 };
 
 export type Settings = typeof DEFAULTS;

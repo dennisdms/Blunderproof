@@ -148,6 +148,7 @@ const listed = {
 	timeControl: game.timeControl,
 	gameResult: game.result,
 	playedAt: game.playedAt,
+	addedAt: review.addedAt,
 	reviewedAt: review.reviewedAt,
 	found: review.found,
 	databaseName: database.name

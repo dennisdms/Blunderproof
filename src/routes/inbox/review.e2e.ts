@@ -13,9 +13,12 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await install(page, 'Fake Stockfish');
 	// The fake Chess.com gives `inbox` fans a game where they hang the queen with 2...Qh4.
 	const fan = `E2E-Fan-inbox-${test.info().repeatEachIndex}`;
-	// Other tests' databases bring games into Review too.
+	// Other tests' databases bring games into the Inbox too. Reviewed and archived games are rows
+	// of a table; the games waiting are items in a list, along with decks.
 	const row = (page: Page, opponent: string) =>
 		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: opponent });
+	const item = (page: Page, opponent: string) =>
+		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: opponent });
 	// Reviewing new games analyses them, even with analysing new games off.
 	await page.goto('/databases/new');
 	await page.getByLabel('Review new games').check();
@@ -25,9 +28,9 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 
-	// Once analysed, the games the sync brought in go to Review: those with nothing critical in
+	// Once analysed, the games the sync brought in go to the Inbox: those with nothing critical in
 	// them (all book moves) straight to the reviewed games.
-	await page.goto('/review?view=reviewed');
+	await page.goto('/inbox?view=reviewed');
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(async () => {
 		await page.reload();
@@ -38,32 +41,34 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await row(page, 'beta').getByRole('link').click();
 	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
 
+	// The old address still leads there.
 	await page.goto('/review');
-	await expect(row(page, 'omega')).toBeVisible({ timeout: 30_000 });
-	await expect(page.getByRole('row').filter({ hasText: fan })).toHaveCount(1);
-	await expect(row(page, 'alpha')).toHaveCount(0); // the first import isn't new games
+	await expect(page).toHaveURL(/\/inbox$/);
+	await expect(item(page, 'omega')).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('listitem').filter({ hasText: fan })).toHaveCount(1);
+	await expect(item(page, 'alpha')).toHaveCount(0); // the first import isn't new games
 
 	// Filtered by time control.
 	await page.getByLabel('Time control').selectOption('daily');
-	await expect(row(page, 'omega')).toHaveCount(0);
+	await expect(item(page, 'omega')).toHaveCount(0);
 	await page.getByLabel('Time control').selectOption('blitz');
-	await expect(row(page, 'omega')).toBeVisible();
+	await expect(item(page, 'omega')).toBeVisible();
 	await page.getByLabel('Time control').selectOption('');
 
 	// A game can be archived out of the inbox…
-	await row(page, 'omega')
+	await item(page, 'omega')
 		.getByRole('button', { name: /^Archive/ })
 		.click();
-	await expect(row(page, 'omega')).toHaveCount(0);
+	await expect(item(page, 'omega')).toHaveCount(0);
 	// …and put back.
 	await page.getByRole('link', { name: 'Archived' }).click();
 	await row(page, 'omega')
 		.getByRole('button', { name: /^Back to the inbox/ })
 		.click();
 	await expect(row(page, 'omega')).toHaveCount(0);
-	await page.getByRole('link', { name: 'Inbox' }).click();
+	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
 
-	await row(page, 'omega').getByRole('link').click();
+	await item(page, 'omega').getByRole('link').click();
 	await expect(page.getByText(/before the engine says anything/)).toBeVisible();
 	// The engine stays out of it: no eval bar, no Analysis tab, no classes.
 	await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
@@ -133,8 +138,8 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(page.locator('.caption .tip')).toHaveText('Hung piece');
 	await expect(page.locator('.caption .phase')).toHaveText('opening');
 
-	await page.goto('/review');
-	await expect(row(page, 'omega')).toHaveCount(0);
+	await page.goto('/inbox');
+	await expect(item(page, 'omega')).toHaveCount(0);
 
 	// It's kept with the reviewed games, and can be opened again.
 	await page.getByRole('link', { name: 'Reviewed' }).click();
@@ -170,7 +175,7 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	await page.getByRole('link', { name: 'Your review' }).click();
 	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
 
-	await page.goto('/review?view=reviewed');
+	await page.goto('/inbox?view=reviewed');
 	await expect(
 		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: 'mated' })
 	).toBeVisible();

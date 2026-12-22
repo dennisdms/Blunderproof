@@ -408,7 +408,7 @@
 {#snippet head()}
 	<div class="head">
 		<span class="crumb">
-			<a href={resolve('/review')}>Review</a> <span aria-hidden="true">/</span>
+			<a href={resolve('/inbox')}>Inbox</a> <span aria-hidden="true">/</span>
 		</span>
 		<h1>{g.white} <span class="vs">–</span> {g.black}</h1>
 		<span class="meta">
@@ -641,7 +641,7 @@
 						Next game
 					</a>
 				{:else}
-					<a class="button primary" href={resolve('/review')}>Back to Review</a>
+					<a class="button primary" href={resolve('/inbox')}>Back to Inbox</a>
 				{/if}
 				{#if gameHref}<a href={gameHref}>See the analysis</a>{/if}
 			</div>

@@ -39,16 +39,18 @@
 				<span class="label">Decks</span>
 			</a>
 			<a
-				href={resolve('/review')}
-				title="Review"
-				aria-current={page.url.pathname.startsWith('/review') ? 'page' : undefined}
+				href={resolve('/inbox')}
+				title="Inbox"
+				aria-current={/^\/(inbox|review)/.test(page.url.pathname) ? 'page' : undefined}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<circle cx="10.5" cy="10.5" r="6.5" />
-					<path d="M15.5 15.5 20.5 20.5M8 10.5l2 2 3.5-4" />
+					<path d="M3.5 13.5 6 5.5A1.5 1.5 0 0 1 7.4 4.5h9.2A1.5 1.5 0 0 1 18 5.5l2.5 8" />
+					<path
+						d="M3.5 13.5V18A1.5 1.5 0 0 0 5 19.5h14a1.5 1.5 0 0 0 1.5-1.5v-4.5h-5a3.5 3.5 0 0 1-7 0z"
+					/>
 				</svg>
-				<span class="label">Review</span>
-				{#if data.inbox > 0}<span class="count" aria-label="{data.inbox} to review">
+				<span class="label">Inbox</span>
+				{#if data.inbox > 0}<span class="count" aria-label="{data.inbox} waiting">
 						{data.inbox}
 					</span>{/if}
 			</a>

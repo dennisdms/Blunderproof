@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (review.status === 'waiting') {
 		redirect(
 			303,
-			review.databaseId ? `/databases/${review.databaseId}/games/${review.gameId}` : '/review'
+			review.databaseId ? `/databases/${review.databaseId}/games/${review.gameId}` : '/inbox'
 		);
 	}
 	const game = getGame(db(), review.gameId, '')!;
@@ -33,6 +33,6 @@ export const actions: Actions = {
 	archive: ({ params }) => {
 		archive(db(), params.id);
 		const next = nextInInbox(db(), params.id);
-		redirect(303, next ? `/review/${next}` : '/review');
+		redirect(303, next ? `/review/${next}` : '/inbox');
 	}
 };

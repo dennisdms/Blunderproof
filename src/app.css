@@ -324,3 +324,39 @@ details[open] > summary {
 		animation: none !important;
 	}
 }
+
+/* A move's class as a small round icon, like a chess site's: warm for good moves, hot for bad. */
+.class-icon {
+	display: inline-grid;
+	place-items: center;
+	width: 1.2em;
+	height: 1.2em;
+	border-radius: 50%;
+	vertical-align: -0.15em;
+	font-family: var(--sans);
+	font-size: 0.6875rem;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--eval-black);
+}
+.class-icon.book {
+	background: #a89984;
+}
+.class-icon.best {
+	background: #fabd2f;
+}
+.class-icon.excellent {
+	background: #d79921;
+}
+.class-icon.good {
+	background: #928374;
+}
+.class-icon.inaccuracy {
+	background: #fe8019;
+}
+.class-icon.mistake {
+	background: #d65d0e;
+}
+.class-icon.blunder {
+	background: #fb4934;
+}

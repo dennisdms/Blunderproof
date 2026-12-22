@@ -2,8 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
-	import { Chess } from 'chessops/chess';
-	import { parseFen } from 'chessops/fen';
 	import { parseUci } from 'chessops/util';
 	import { resolve } from '$app/paths';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
@@ -12,9 +10,8 @@
 	import { formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
 	import { CAUSES } from '#lib/targets.js';
-	import { moveTips } from '#lib/tips.js';
 	import type { Tab } from '#lib/study.js';
-	import { formatScore, pvSans } from '#lib/uci.js';
+	import { formatScore } from '#lib/uci.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
@@ -58,13 +55,6 @@
 	const ucis = $derived(replayed.ucis);
 	const evals = $derived(current?.evals ?? []);
 	const verdicts = $derived(judge(ucis, evals, data.bookPlies));
-	const tips = $derived(
-		moveTips(
-			{ ucis, fens: replayed.fens, clocks: g.clocks, timeControl: g.timeControl, result: g.result },
-			evals,
-			data.bookPlies
-		)
-	);
 	const positions = $derived(Array.from({ length: g.moves.length + 1 }, (_, i) => evals[i]));
 	const wins = $derived(positions.map((e) => e && whiteWin(e)));
 	const labels = $derived(
@@ -81,8 +71,6 @@
 	const ply = $derived(
 		path.length <= g.moves.length && path.every((i) => i === 0) ? path.length : undefined
 	);
-	/** The move on the board's phase and tips, while analysis is on. */
-	const here = $derived(on && ply ? tips[ply - 1] : undefined);
 	const classOf = (id: MoveClass) => CLASSES.find((c) => c.id === id)!;
 	const SYMBOLS: Record<MoveClass, string> = {
 		book: '≡',
@@ -92,16 +80,6 @@
 		inaccuracy: '?!',
 		mistake: '?',
 		blunder: '??'
-	};
-	/** How a move's class reads after "e4 is". */
-	const VERDICTS: Record<MoveClass, string> = {
-		book: 'a book move',
-		best: 'best',
-		excellent: 'excellent',
-		good: 'good',
-		inaccuracy: 'an inaccuracy',
-		mistake: 'a mistake',
-		blunder: 'a blunder'
 	};
 	function mark(p: Path) {
 		if (p.length === 0 || p.some((i) => i !== 0)) return undefined;
@@ -121,13 +99,6 @@
 		if (!ply || !verdict || verdict.class === 'best' || verdict.class === 'book') return undefined;
 		const best = evals[ply - 1]?.pv?.[0];
 		return best ? parseUci(best) : undefined;
-	});
-	/** The engine's move instead, as SAN. */
-	const bestSan = $derived.by(() => {
-		const uci = ply && hint ? evals[ply - 1]?.pv?.[0] : undefined;
-		if (!ply || !uci) return undefined;
-		const pos = Chess.fromSetup(parseFen(replayed.fens[ply - 1]).unwrap()).unwrap();
-		return pvSans(pos, [uci])[0];
 	});
 	const evaluation = $derived(
 		on && ply !== undefined && wins[ply] !== undefined
@@ -201,13 +172,24 @@
 
 <svelte:head><title>{g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
+{#snippet clock(side: 'white' | 'black')}
+	{#if clocks}
+		<span
+			class="clock {side}"
+			class:running={clocks.running === side}
+			title={side === 'white' ? 'White’s clock' : 'Black’s clock'}
+		>
+			{side === 'white' ? '○' : '●'}
+			{formatClock(clocks[side])}
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet head()}
+	<!-- White's clock over the board's top left, Black's over its top right, the game between. -->
 	<div class="head">
+		{@render clock('white')}
 		<div class="title">
-			<span class="crumb">
-				<a href={resolve('/databases/[id]', { id: data.database.id })}>{data.database.name}</a>
-				<span aria-hidden="true">/</span>
-			</span>
 			<h1>
 				<span>
 					{g.white}{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
@@ -228,22 +210,8 @@
 				{/if}
 			</div>
 		</div>
-		{#if clocks}
-			<span class="clocks">
-				<span class="clock" class:running={clocks.running === 'white'} title="White’s clock">
-					○ {formatClock(clocks.white)}
-				</span>
-				<span class="clock" class:running={clocks.running === 'black'} title="Black’s clock">
-					● {formatClock(clocks.black)}
-				</span>
-			</span>
-		{/if}
+		{@render clock('black')}
 	</div>
-{/snippet}
-
-{#snippet tipped()}
-	{#each here?.tips ?? [] as t (t.kind)}<span class="tip" title={t.detail}>{t.label}</span>{/each}
-	{#if here}<span class="phase">{here.phase}</span>{/if}
 {/snippet}
 
 <Study
@@ -266,17 +234,6 @@
 	{#snippet caption()}
 		{#if ply === undefined}
 			Exploring a side line.
-		{:else if on && verdict && bestSan && hint}
-			<span class="verdict {verdict.class}">
-				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}
-			</span>; best was
-			<span class="san">{bestSan}</span>.
-			{@render tipped()}
-		{:else if on && verdict}
-			<span class="verdict {verdict.class}">
-				{g.moves[ply - 1]} is {VERDICTS[verdict.class]}.
-			</span>
-			{@render tipped()}
 		{:else}
 			{ply === 0
 				? 'Start of the game.'
@@ -344,7 +301,10 @@
 							</tr>
 							{#each counts as c (c.id)}
 								<tr>
-									<th scope="row"><span class="mark {c.id}">{SYMBOLS[c.id]}</span> {c.label}</th>
+									<th scope="row">
+										<span class="class-icon {c.id}">{SYMBOLS[c.id]}</span>
+										{c.label}
+									</th>
 									<td>{c.white}</td>
 									<td>{c.black}</td>
 								</tr>
@@ -415,30 +375,27 @@
 </Study>
 
 <style>
-	/* The game on the left, the clocks on the right, level with its title. */
 	.head {
-		display: flex;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: 1fr minmax(0, auto) 1fr;
+		align-items: end;
 		gap: var(--space-4);
 	}
 	.title {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1) var(--space-4);
+		grid-column: 2;
+		display: grid;
+		justify-items: center;
+		gap: var(--space-1);
 		min-width: 0;
-	}
-	.crumb {
-		display: flex;
-		gap: var(--space-2);
-		font-size: var(--text-s);
-		color: var(--fg-faint);
+		text-align: center;
 	}
 	h1 {
 		margin: 0;
 		font-size: var(--text-l);
 		display: flex;
-		gap: var(--space-2);
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 var(--space-2);
 	}
 	.vs {
 		color: var(--fg-faint);
@@ -453,7 +410,8 @@
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-3);
+		justify-content: center;
+		gap: 0 var(--space-3);
 		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
@@ -483,13 +441,8 @@
 		stroke-linejoin: round;
 	}
 	/* The clocks, big like on a chess site, the one running lit like the white side of the eval. */
-	.clocks {
-		display: inline-flex;
-		gap: var(--space-2);
-		flex: none;
-		margin-left: auto;
-	}
 	.clock {
+		justify-self: start;
 		padding: 0 var(--space-3);
 		border-radius: var(--radius);
 		line-height: 1.75rem;
@@ -500,23 +453,13 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--fg-muted);
 	}
+	.clock.black {
+		grid-column: 3;
+		justify-self: end;
+	}
 	.clock.running {
 		background: var(--eval-white);
 		color: var(--eval-black);
-	}
-	.tip {
-		margin-left: var(--space-2);
-		padding: 0 var(--space-1);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius);
-		font-size: var(--text-xs);
-		color: var(--fg);
-		cursor: help;
-	}
-	.phase {
-		margin-left: var(--space-2);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
 	}
 	.verdict.inaccuracy {
 		color: var(--yellow);
@@ -559,22 +502,6 @@
 	.reveal {
 		font-family: var(--sans);
 		font-weight: 400;
-	}
-	.mark {
-		display: inline-block;
-		width: 1.5em;
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
-	}
-	.mark.inaccuracy {
-		color: var(--yellow);
-	}
-	.mark.mistake {
-		color: var(--accent);
-	}
-	.mark.blunder {
-		color: var(--danger);
 	}
 	h3 {
 		margin: 0;

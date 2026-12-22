@@ -133,10 +133,6 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(page.getByText('Check what attacks the queen.')).toBeVisible();
 	await expect(page.getByText('You thought: “Just a normal move.”')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible();
-	// The move's tips and phase show with its class.
-	await page.getByRole('button', { name: '2… Qh4' }).click();
-	await expect(page.locator('.caption .tip')).toHaveText('Hung piece');
-	await expect(page.locator('.caption .phase')).toHaveText('opening');
 
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);

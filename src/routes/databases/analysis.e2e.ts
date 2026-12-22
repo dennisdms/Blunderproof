@@ -47,7 +47,8 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.keyboard.press('Home');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.clocks')).toHaveText(/3:00\s+●\s*2:58/);
+	await expect(page.locator('.clock.white')).toHaveText(/○\s*3:00/);
+	await expect(page.locator('.clock.black')).toHaveText(/●\s*2:58/);
 
 	// Off again, it all goes: marks, eval bar, graph.
 	await page.getByRole('tab', { name: 'Analysis' }).click();
@@ -95,8 +96,8 @@ test('games a sync brings in are analysed automatically; the first import isn’
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
-	await expect(analysis('beta')).toHaveText('Analysed', { timeout: 30_000 });
-	await expect(analysis('epsilon')).toHaveText('Analysed', { timeout: 30_000 });
+	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.

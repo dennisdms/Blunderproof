@@ -63,7 +63,7 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 			.getByRole('row', { name: new RegExp(opponent) })
 			.getByRole('cell')
 			.last();
-	await expect(accuracy('mated')).toHaveText('Analysed');
+	await expect(accuracy('mated')).toHaveText(/^\d+\.\d$/);
 	await expect(accuracy('alpha')).toHaveText('—');
 	await expect(accuracy('beta')).toHaveText('—');
 });

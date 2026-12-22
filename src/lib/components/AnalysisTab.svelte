@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Analysis } from '#lib/analysis.svelte.js';
-	import type { EngineRef } from '#lib/study.js';
+	import { LINES, type EngineRef } from '#lib/study.js';
 	import { formatScore, pvSans } from '#lib/uci.js';
 	import type { Position } from 'chessops/chess';
 	import type { Move, Outcome } from 'chessops/types';
@@ -52,8 +52,13 @@
 		);
 	const unpreview = () => onpreview?.([]);
 
+	// Always as many rows as lines asked for, empty until each comes in, so the list keeps its size
+	// as you move through a game instead of collapsing and growing back.
 	const lines = $derived(
-		(analysis?.lines ?? []).filter(Boolean).map((l) => ({ ...l, sans: pvSans(pos, l.pv) }))
+		Array.from({ length: LINES }, (_, i) => {
+			const l = analysis?.lines[i];
+			return l && { ...l, sans: pvSans(pos, l.pv) };
+		})
 	);
 	const human = $derived(engine?.kind === 'human');
 	// The likeliest moves people play, as SAN; tiny chances are left out.
@@ -133,37 +138,43 @@
 				How often players rated about {rating} choose each move, as Maia predicts.
 			</p>
 		{/if}
-	{:else if analysis?.status !== 'ready' || lines.length === 0}
+	{:else if analysis?.status !== 'ready'}
 		<p class="muted">Thinking…</p>
 	{:else}
 		<ol class="lines" aria-label="Engine lines">
-			{#each lines as l (l.rank)}
-				<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
-					<span
-						class="score"
-						class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
-					>
-						{formatScore(l.score)}
-					</span>
-					<span class="pv">
-						{#each l.sans as san, i (i)}
-							{@const p = ply + i}
-							<!-- A move and its number stay together when the line wraps. -->
-							<span class="step">
-								{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
-								{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
-								<span
-									class="ply"
-									role="presentation"
-									onpointerenter={() => preview(l.pv, i + 1)}
-									onpointerleave={() => preview(l.pv)}
-								>
-									<San {san} />
+			{#each lines as l, rank (rank)}
+				{#if !l}
+					<li class="waiting" aria-hidden="true">
+						<span class="score"></span><span class="pv"></span>
+					</li>
+				{:else}
+					<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
+						<span
+							class="score"
+							class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
+						>
+							{formatScore(l.score)}
+						</span>
+						<span class="pv">
+							{#each l.sans as san, i (i)}
+								{@const p = ply + i}
+								<!-- A move and its number stay together when the line wraps. -->
+								<span class="step">
+									{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
+									{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
+									<span
+										class="ply"
+										role="presentation"
+										onpointerenter={() => preview(l.pv, i + 1)}
+										onpointerleave={() => preview(l.pv)}
+									>
+										<San {san} />
+									</span>
 								</span>
-							</span>
-						{/each}
-					</span>
-				</li>
+							{/each}
+						</span>
+					</li>
+				{/if}
 			{/each}
 		</ol>
 	{/if}
@@ -263,6 +274,10 @@
 		padding: 0.1875rem var(--space-2);
 		border-radius: var(--radius);
 	}
+	/* A line still to come: its row, kept empty. */
+	.lines li.waiting .score {
+		visibility: hidden;
+	}
 	.lines li:hover {
 		background: var(--bg-raised);
 	}
@@ -292,6 +307,7 @@
 		min-width: 0;
 		overflow: hidden;
 		line-height: 1.375rem;
+		min-height: 2.75rem;
 		font-family: var(--sans);
 		font-size: var(--text-s);
 		font-weight: 500;

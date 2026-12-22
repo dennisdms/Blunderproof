@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Color } from 'chessops/types';
+	import { CLASSES } from '#lib/review.js';
 	import type { MoveNode, Path, Tree } from '#lib/tree.js';
 	import San from './San.svelte';
 
@@ -116,7 +117,14 @@
 		<San san={node.san} />
 		{#if mark?.(path)}
 			{@const m = mark(path)!}
-			<span class="mark {m.id}" title={m.label} aria-label={m.label}>{m.symbol}</span>
+			<span
+				class="mark {m.id}"
+				class:class-icon={CLASSES.some((c) => c.id === m.id)}
+				title={m.label}
+				aria-label={m.label}
+			>
+				{m.symbol}
+			</span>
 		{/if}
 	</button>
 {/snippet}
@@ -210,22 +218,12 @@
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
-	.mark.inaccuracy {
-		color: var(--yellow);
-	}
-	.mark.mistake {
-		color: var(--accent);
-	}
 	.mark.flag,
 	.mark.found {
 		color: var(--accent);
 	}
 	.mark.wrong {
 		color: var(--fg-faint);
-	}
-	.mark.blunder {
-		color: var(--danger);
-		font-weight: 700;
 	}
 	.moves {
 		font-family: var(--mono);

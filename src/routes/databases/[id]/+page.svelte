@@ -193,8 +193,7 @@
 								{#if !g.analysis}
 									<span class="muted">—</span>
 								{:else if g.analysis.status === 'done'}
-									<!-- Not the accuracy: that's revealed on the game's page, so the list doesn't spoil it. -->
-									Analysed
+									{g.analysis.accuracy?.toFixed(1) ?? '—'}
 								{:else}
 									{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[g.analysis.status]}
 								{/if}

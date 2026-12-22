@@ -27,15 +27,14 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	await expect(page.getByRole('row')).toHaveCount(2);
 	await expect(row('alpha')).toBeVisible();
 
-	// A game opens inside its database, from the fan's side.
+	// A game opens from the fan's side.
 	await row('alpha').getByRole('link').click();
-	await expect(page.getByRole('link', { name: fan })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(fan);
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-white/);
 	await expect(page.getByRole('link', { name: 'View on Chess.com' })).toHaveAttribute(
 		'href',
 		/chess\.com\/game\/live\/fake-/
 	);
-	await page.getByRole('link', { name: fan }).click();
 
 	await page.goto('/databases');
 	const card = page.getByRole('link', { name: new RegExp(`^${fan}\\b`) });

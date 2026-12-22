@@ -148,15 +148,18 @@
 					<span class="pv">
 						{#each l.sans as san, i (i)}
 							{@const p = ply + i}
-							{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
-							{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
-							<span
-								class="ply"
-								role="presentation"
-								onpointerenter={() => preview(l.pv, i + 1)}
-								onpointerleave={() => preview(l.pv)}
-							>
-								<San {san} />
+							<!-- A move and its number stay together when the line wraps. -->
+							<span class="step">
+								{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
+								{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
+								<span
+									class="ply"
+									role="presentation"
+									onpointerenter={() => preview(l.pv, i + 1)}
+									onpointerleave={() => preview(l.pv)}
+								>
+									<San {san} />
+								</span>
 							</span>
 						{/each}
 					</span>
@@ -252,11 +255,11 @@
 		margin: 0 calc(-1 * var(--space-2));
 		padding: 0;
 	}
-	/* Tight rows, as chess.com has them, so more lines and more of each fit. */
+	/* Tight rows, as chess.com has them, each line wrapping to a second row so more of it fits. */
 	.lines li {
 		display: flex;
 		gap: var(--space-2);
-		align-items: center;
+		align-items: flex-start;
 		padding: 0.1875rem var(--space-2);
 		border-radius: var(--radius);
 	}
@@ -282,10 +285,13 @@
 		box-shadow: inset 0 0 0 1px var(--border-strong);
 	}
 	.pv {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		min-width: 0;
 		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+		line-height: 1.375rem;
 		font-family: var(--sans);
 		font-size: var(--text-s);
 		font-weight: 500;
@@ -293,6 +299,11 @@
 	/* Proportional, unlike moves elsewhere, to fit more of each line. */
 	.pv :global(.san) {
 		font-family: inherit;
+	}
+	.step {
+		display: inline-block;
+		margin-right: 0.3em;
+		white-space: nowrap;
 	}
 	.ply:hover {
 		color: var(--yellow);

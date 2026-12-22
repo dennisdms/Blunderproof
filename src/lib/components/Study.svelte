@@ -450,6 +450,9 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
+		/* It fills the rows beside the board, but a long move list mustn't grow them: the bar above
+		   would stretch to fit it, and the board shrink to make room. */
+		contain: size;
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--bg-panel);
@@ -602,6 +605,7 @@
 			border-bottom: 1px solid var(--border);
 		}
 		.panel {
+			contain: none;
 			border: none;
 			border-radius: 0;
 		}

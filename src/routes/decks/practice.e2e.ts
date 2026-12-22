@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { click } from '../board.helpers';
 
 async function createDeck(page: Page, name: string, pgn: string) {
-	await page.goto('/decks');
+	await page.goto('/decks/new');
 	await page.getByLabel('Deck name').fill(name);
 	await page.getByText('Start from PGN').click();
 	await page.getByLabel('PGN', { exact: true }).fill(pgn);
@@ -60,9 +60,9 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await expect(page.getByText('Practice finished')).toBeVisible();
 
 	await page.goto('/decks');
-	const cells = page.getByRole('row', { name }).getByRole('cell');
-	await expect(cells.nth(2)).toHaveText('0'); // due
-	await expect(cells.nth(3)).toHaveText('0'); // unseen
-	await expect(cells.nth(4)).toHaveText('2'); // learned
-	await expect(cells.nth(5)).toHaveText(/^In \d+ d$/);
+	const card = page.getByRole('link', { name });
+	await expect(card).toContainText('0 due');
+	await expect(card).toContainText('0 unseen');
+	await expect(card).toContainText('2 learned');
+	await expect(card).toContainText(/next in \d+ d/);
 });

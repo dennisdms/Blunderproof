@@ -12,7 +12,7 @@
 	let { children, data }: LayoutProps = $props();
 
 	// A deck's own pages give a phone's whole screen to the board, with a back button of their own.
-	const immersive = $derived(/^\/decks\/[^/]+/.test(page.url.pathname));
+	const immersive = $derived(/^\/decks\/(?!new$)[^/]+/.test(page.url.pathname));
 </script>
 
 <svelte:head>

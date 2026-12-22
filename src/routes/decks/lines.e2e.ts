@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { click } from '../board.helpers';
 
 async function createDeck(page: Page, name: string, pgn: string) {
-	await page.goto('/decks');
+	await page.goto('/decks/new');
 	await page.getByLabel('Deck name').fill(name);
 	await page.getByText('Start from PGN').click();
 	await page.getByLabel('PGN', { exact: true }).fill(pgn);
@@ -78,8 +78,8 @@ test('play through lines, returning to the branch, and go over misses', async ({
 	await expect(page.locator('.misses')).toContainText('You played');
 
 	await page.goto('/decks');
-	const cells = page.getByRole('row', { name }).getByRole('cell');
-	await expect(cells.nth(3)).toHaveText('0'); // every card was reviewed
+	// Every card was reviewed.
+	await expect(page.getByRole('link', { name })).toContainText('0 unseen');
 });
 
 test('practice only the lines below a position', async ({ page }) => {

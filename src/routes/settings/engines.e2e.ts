@@ -14,7 +14,7 @@ async function pick(page: Page, name: string) {
 }
 
 async function newDeck(page: Page) {
-	await page.goto('/decks');
+	await page.goto('/decks/new');
 	await page.getByLabel('Deck name').fill(`Analysed ${test.info().repeatEachIndex}`);
 	await page.getByRole('button', { name: 'Create deck' }).click();
 	await expect(page.locator('cg-board')).toBeVisible();

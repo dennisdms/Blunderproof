@@ -26,6 +26,7 @@ async function expectMoves(page: Page, sans: string[]) {
 
 async function createDeck(page: Page, name: string, color: 'White' | 'Black' = 'White') {
 	await page.goto('/decks');
+	await page.getByRole('link', { name: 'New deck' }).click();
 	await page.getByLabel('Deck name').fill(name);
 	await page.getByLabel(color).check();
 	await page.getByRole('button', { name: 'Create deck' }).click();
@@ -53,10 +54,11 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	await tab(page, 'Notes');
 	await expect(page.getByLabel('Comment on Nf3')).toHaveValue('Develop and hit e5');
 
+	const href = new URL(page.url()).pathname;
 	await page.goto('/decks');
-	const row = page.getByRole('row', { name: /Italian/ });
-	await expect(row.getByRole('cell').nth(1)).toHaveText('white');
-	await expect(row.getByRole('cell').nth(3)).toHaveText('2'); // unseen cards
+	const card = page.locator(`a[href="${href}"]`);
+	await expect(card).toContainText('Plays white');
+	await expect(card).toContainText('2 unseen');
 });
 
 test('variations: answer is the main line; promote and delete', async ({ page }) => {
@@ -85,7 +87,7 @@ test('variations: answer is the main line; promote and delete', async ({ page })
 });
 
 test('create a deck from PGN, import more, rename and delete', async ({ page }) => {
-	await page.goto('/decks');
+	await page.goto('/decks/new');
 	await page.getByLabel('Deck name').fill('London');
 	await page.getByText('Start from PGN').click();
 	await page
@@ -153,7 +155,7 @@ test('draw arrows and highlight squares on a move; they persist', async ({ page 
 });
 
 test('shapes imported from PGN show after answering a card', async ({ page }) => {
-	await page.goto('/decks');
+	await page.goto('/decks/new');
 	await page.getByLabel('Deck name').fill('Imported shapes');
 	await page.getByText('Start from PGN').click();
 	await page

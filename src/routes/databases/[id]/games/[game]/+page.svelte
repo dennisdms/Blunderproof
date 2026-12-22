@@ -2,7 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
-	import { parseUci } from 'chessops/util';
 	import { resolve } from '$app/paths';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Study from '#lib/components/Study.svelte';
@@ -93,13 +92,6 @@
 				: []
 		)
 	);
-	// After a move that wasn't the engine's choice, an arrow shows what it wanted instead.
-	const verdict = $derived(ply ? verdicts[ply - 1] : undefined);
-	const hint = $derived.by(() => {
-		if (!ply || !verdict || verdict.class === 'best' || verdict.class === 'book') return undefined;
-		const best = evals[ply - 1]?.pv?.[0];
-		return best ? parseUci(best) : undefined;
-	});
 	const evaluation = $derived(
 		on && ply !== undefined && wins[ply] !== undefined
 			? { win: wins[ply], label: labels[ply]! }
@@ -186,9 +178,8 @@
 {/snippet}
 
 {#snippet head()}
-	<!-- White's clock over the board's top left, Black's over its top right, the game between. -->
+	<!-- The game on top; under it, right on the board, the clocks at its corners and what to do. -->
 	<div class="head">
-		{@render clock('white')}
 		<div class="title">
 			<h1>
 				<span>
@@ -210,7 +201,33 @@
 				{/if}
 			</div>
 		</div>
-		{@render clock('black')}
+		<div class="controls">
+			{@render clock('white')}
+			{#if data.review && data.review.status !== 'waiting'}
+				<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>
+					{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
+				</a>
+			{:else if data.review && !reviewStuck}
+				<span role="status" class="muted">
+					{reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…'}
+				</span>
+			{:else if data.searchers.length > 0}
+				<form method="POST" action="?/review" use:enhance>
+					<input type="hidden" name="engine" value={engineId ?? ''} />
+					<button>Review</button>
+				</form>
+			{/if}
+			<form method="POST" action="?/side" use:enhance>
+				<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
+				<button class="flip" aria-label="Flip board" title="Flip board">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
+					</svg>
+				</button>
+			</form>
+			{#if form?.reviewError}<span class="error" role="alert">{form.reviewError}</span>{/if}
+			{@render clock('black')}
+		</div>
 	</div>
 {/snippet}
 
@@ -227,7 +244,6 @@
 	bind:analysisOn={on}
 	rememberAnalysis={false}
 	{spent}
-	hint={on ? hint : undefined}
 	{evaluation}
 	mark={on ? mark : undefined}
 >
@@ -342,47 +358,17 @@
 			{/if}
 		</div>
 	{/snippet}
-
-	{#snippet corner()}
-		<div class="corner-row">
-			<div class="review-game">
-				{#if data.review && data.review.status !== 'waiting'}
-					<a href={resolve('/review/[id]', { id: data.review.id })}>
-						{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
-					</a>
-				{:else if data.review && !reviewStuck}
-					<span role="status">
-						{reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…'}
-					</span>
-				{:else if data.searchers.length > 0}
-					<form method="POST" action="?/review" use:enhance>
-						<input type="hidden" name="engine" value={engineId ?? ''} />
-						<button class="link">Review</button>
-					</form>
-				{/if}
-				{#if form?.reviewError}<span class="error" role="alert">{form.reviewError}</span>{/if}
-			</div>
-			<form method="POST" action="?/side" use:enhance>
-				<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
-				<button class="flip" aria-label="Flip board" title="Flip board">
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
-					</svg>
-				</button>
-			</form>
-		</div>
-	{/snippet}
 </Study>
 
 <style>
 	.head {
+		flex: 1;
+		min-width: 0;
 		display: grid;
-		grid-template-columns: 1fr minmax(0, auto) 1fr;
-		align-items: end;
-		gap: var(--space-4);
+		gap: var(--space-2);
+		padding-bottom: var(--space-2);
 	}
 	.title {
-		grid-column: 2;
 		display: grid;
 		justify-items: center;
 		gap: var(--space-1);
@@ -415,21 +401,21 @@
 		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
-	.corner-row {
+	.controls {
 		display: flex;
 		align-items: center;
-	}
-	.review-game {
-		display: flex;
-		align-items: baseline;
 		gap: var(--space-2);
-		margin-right: var(--space-3);
+		white-space: nowrap;
+	}
+	.controls .error {
+		white-space: normal;
 		font-size: var(--text-s);
 	}
 	.flip {
 		display: grid;
 		place-items: center;
-		padding: var(--space-1);
+		height: 1.75rem;
+		padding: 0 var(--space-2);
 	}
 	.flip svg {
 		width: 1rem;
@@ -442,7 +428,7 @@
 	}
 	/* The clocks, big like on a chess site, the one running lit like the white side of the eval. */
 	.clock {
-		justify-self: start;
+		margin-right: var(--space-2);
 		padding: 0 var(--space-3);
 		border-radius: var(--radius);
 		line-height: 1.75rem;
@@ -454,8 +440,7 @@
 		color: var(--fg-muted);
 	}
 	.clock.black {
-		grid-column: 3;
-		justify-self: end;
+		margin: 0 0 0 auto;
 	}
 	.clock.running {
 		background: var(--eval-white);

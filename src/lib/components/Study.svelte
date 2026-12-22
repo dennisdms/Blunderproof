@@ -97,6 +97,8 @@
 	const EVAL = 28;
 	/** The bars above and below the board, and the room left below the page. */
 	const BAR = 48;
+	/** The bar above can grow past `BAR` to fit what a page puts there; the board makes room. */
+	let aboveHeight = $state(BAR);
 	const BELOW = 8;
 	const PANEL_MIN = 300;
 	const PANEL_MAX = 440;
@@ -132,7 +134,7 @@
 	const board = $derived.by(() => {
 		// On a phone the board spans the screen, edge to edge.
 		if (stacked) return vw - 2 * left;
-		const tall = vh - top - 2 * BAR - BELOW;
+		const tall = vh - top - Math.max(BAR, aboveHeight) - BAR - BELOW;
 		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
@@ -299,7 +301,7 @@
 				/>{/if}
 		</div>
 	{/if}
-	<div class="bar above">{@render topBar?.()}</div>
+	<div class="bar above" bind:offsetHeight={aboveHeight}>{@render topBar?.()}</div>
 	<div class="board">
 		<Board
 			pos={position.pos}
@@ -393,7 +395,7 @@
 		--panel: minmax(18rem, 26rem);
 		display: grid;
 		grid-template-columns: var(--board-size) 24px var(--panel);
-		grid-template-rows: 48px var(--board-size) 48px;
+		grid-template-rows: minmax(48px, auto) var(--board-size) 48px;
 		grid-template-areas:
 			'above . panel'
 			'board . panel'

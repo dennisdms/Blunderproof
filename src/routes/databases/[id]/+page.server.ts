@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
+import { analyseAll, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
 import { removeQueued } from '#lib/server/analyses.js';
 import { deleteDatabase, getDatabase, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
@@ -56,6 +56,12 @@ export const actions: Actions = {
 			return fail(400, { analyzeError: 'Pick an installed engine.' });
 		}
 		setAutomaticAnalysis(db(), params.id, { analyze, review, engine });
+	},
+	analyzeAll: async ({ params, request }) => {
+		const id = formText(await request.formData(), 'engine');
+		const engine = (await engineRefs()).find((e) => e.id === id && e.kind === 'search');
+		if (!engine) return fail(400, { analyzeError: 'Pick an installed engine.' });
+		analyseAll(db(), params.id, engine);
 	},
 	autoSync: async ({ params, request }) => {
 		const on = (await request.formData()).get('autoSync') === 'on';

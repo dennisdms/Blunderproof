@@ -1,8 +1,8 @@
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { dropAutomatic, queueAutomatic } from './analyses';
 import { getDatabase, setAutomation } from './databases';
 import type { Db } from './db/open';
-import { game } from './db/schema';
+import { databaseGame, game } from './db/schema';
 import { analysisSetup, engineRefs } from './engine-refs';
 import { sideOf } from './games';
 import { requestReview } from './reviews';
@@ -51,4 +51,18 @@ export function setAutomaticAnalysis(
 ) {
 	setAutomation(db, databaseId, automation);
 	if (!automation.analyze && !automation.review) dropAutomatic(db, databaseId);
+}
+
+/**
+ * Queues every game a database has for analysis with an engine, newest first, behind analyses
+ * asked for by hand. Games analysed or queued with it already are left as they are.
+ */
+export function analyseAll(db: Db, databaseId: string, engine: { id: string; name: string }) {
+	const gameIds = db
+		.select({ id: databaseGame.gameId })
+		.from(databaseGame)
+		.where(eq(databaseGame.databaseId, databaseId))
+		.all()
+		.map((g) => g.id);
+	queueAutomatic(db, analysisSetup, databaseId, gameIds, engine, getSetting(db, 'analysisDepth'));
 }

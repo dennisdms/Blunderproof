@@ -108,3 +108,23 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
 	await expect(analysis('zeta')).toHaveText('—');
 });
+
+test('analyse all of a database’s games at once', async ({ page }) => {
+	test.setTimeout(60_000);
+	await install(page, 'Fake Stockfish');
+	await createDatabase(page, `E2E-Fan-all-${test.info().repeatEachIndex}`, { until: '2024-01' });
+	const analysis = (opponent: string) =>
+		page
+			.getByRole('row', { name: new RegExp(opponent) })
+			.getByRole('cell')
+			.last();
+	await expect(analysis('alpha')).toHaveText('—');
+
+	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
+	await page.getByRole('button', { name: 'Analyse all games' }).click();
+	// The server analyses one game at a time, so other tests' analyses may go first.
+	await expect(analysis('alpha')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('mated')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	// Analysing new games stays as it was.
+	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
+});

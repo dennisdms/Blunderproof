@@ -111,6 +111,7 @@
 							/>
 							Review new games <span class="muted">once analysed</span>
 						</label>
+						<button class="link" formaction="?/analyzeAll">Analyse all games</button>
 						<noscript><button>Save</button></noscript>
 					</form>
 				{:else}

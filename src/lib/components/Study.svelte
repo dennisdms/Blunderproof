@@ -93,7 +93,9 @@
 	const BAR = 48;
 	const BELOW = 8;
 	const PANEL_MIN = 300;
-	const PANEL_MAX = 440;
+	/** The panel the board leaves room for; the panel then takes what width is spare, up to the max. */
+	const PANEL_FIT = 440;
+	const PANEL_MAX = 640;
 	const STACKED = 760;
 
 	let study: HTMLElement | undefined = $state();
@@ -127,12 +129,10 @@
 		// On a phone the board spans the screen, edge to edge.
 		if (stacked) return vw - 2 * left;
 		const tall = vh - top - 2 * BAR - BELOW;
-		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
+		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_FIT, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
-	const panel = $derived(
-		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - evalWidth - GAP - board))
-	);
+	const panel = $derived(Math.max(PANEL_MIN, Math.min(PANEL_MAX, room - evalWidth - GAP - board)));
 	const width = $derived(evalWidth + board + GAP + panel);
 	// Centered in the window, like the board on a chess site, but never left of the page's gutter.
 	const shift = $derived(Math.max(GUTTER - left, (vw - width) / 2 - left));
@@ -383,7 +383,7 @@
 	.study {
 		/* Before the window is measured, and without JavaScript. */
 		--board-size: clamp(18rem, 100svh - 10rem, 32rem);
-		--panel: minmax(18rem, 26rem);
+		--panel: minmax(18rem, 40rem);
 		display: grid;
 		grid-template-columns: var(--board-size) 24px var(--panel);
 		grid-template-rows: 48px var(--board-size) 48px;

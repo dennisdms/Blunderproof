@@ -33,7 +33,7 @@ export async function createDatabase(
 	);
 }
 
-/** Opens a game's Analysis tab with analysis on (the switch is remembered in the browser). */
+/** Opens the Analysis tab with analysis on. */
 export async function analysisOn(page: Page) {
 	await page.getByRole('tab', { name: 'Analysis' }).click();
 	const toggle = page.getByRole('switch', { name: 'Analysis' });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimeControl, gameTree, parseGames } from './games';
+import { formatTimeControl, gameTree, moveTimes, parseGames } from './games';
 
 const CHESSCOM = `[Event "Live Chess"]
 [Site "Chess.com"]
@@ -83,4 +83,23 @@ describe('formatTimeControl', () => {
 		['-', '—'],
 		[null, '—']
 	])('%s → %s', (tc, shown) => expect(formatTimeControl(tc)).toBe(shown));
+});
+
+describe('moveTimes', () => {
+	it('takes each move’s time from the clocks, with the increment', () => {
+		// 3+2: White spends 5s, 12s and 29s; Black 1s, then its clock is missing, so the next is unknown too.
+		expect(moveTimes([177, 181, 167, null, 140, 150], '180+2')).toEqual([
+			5,
+			1,
+			12,
+			undefined,
+			29,
+			undefined
+		]);
+	});
+
+	it('knows nothing without clocks, or for daily games', () => {
+		expect(moveTimes(null, '180+2')).toEqual([]);
+		expect(moveTimes([86000], '1/86400')).toEqual([]);
+	});
 });

@@ -52,12 +52,16 @@
 		engines?: EngineRef[];
 		/** Whether analysis is on: the Analysis tab's switch, remembered in this browser. */
 		analysisOn?: boolean;
+		/** Whether the switch is remembered; without, analysis starts off, e.g. to not spoil a game. */
+		rememberAnalysis?: boolean;
 		/** An eval to show in the eval bar while analysis is on, until the live engine has one. */
 		evaluation?: { win: number; label: string };
 		/** More for the Analysis tab while analysis is on, e.g. a game's stored analysis. */
 		review?: Snippet;
 		/** A mark after a move in the move list. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
+		/** How long a move took, in seconds, for the move list. */
+		spent?: (path: Path) => number | undefined;
 	}
 
 	let {
@@ -80,9 +84,11 @@
 		actions,
 		engines,
 		analysisOn = $bindable(false),
+		rememberAnalysis = true,
 		evaluation: stored,
 		review,
-		mark
+		mark,
+		spent
 	}: Props = $props();
 
 	const GUTTER = 16;
@@ -195,9 +201,9 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
+		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : []),
 		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
-		{ id: 'moves', label: 'Moves' },
-		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
+		{ id: 'moves', label: 'Moves' }
 	]);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
@@ -205,7 +211,7 @@
 	let chosenRating = $state<number>();
 	$effect(() => {
 		try {
-			analysisOn = localStorage.getItem('analysis') === 'on';
+			if (rememberAnalysis) analysisOn = localStorage.getItem('analysis') === 'on';
 			engineId = localStorage.getItem('engine') ?? undefined;
 			chosenRating = Number(localStorage.getItem('rating')) || undefined;
 		} catch {
@@ -343,6 +349,7 @@
 						comments={false}
 						{empty}
 						{mark}
+						{spent}
 					/>
 				</div>
 			{:else if tab === 'analysis' && engines}
@@ -356,7 +363,7 @@
 					{outcome}
 					ontoggle={() => {
 						analysisOn = !analysisOn;
-						remember('analysis', analysisOn ? 'on' : 'off');
+						if (rememberAnalysis) remember('analysis', analysisOn ? 'on' : 'off');
 					}}
 					onengine={(id: string) => {
 						engineId = id;

@@ -18,8 +18,13 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.getByLabel('Analyse with').selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
 	const accuracy = page.getByRole('row', { name: /Accuracy \d+\.\d \d+\.\d/ });
+	const reveal = page.getByRole('button', { name: 'Reveal' });
 	// The server analyses one game at a time, so other tests' analyses may go first.
-	await expect(accuracy).toBeVisible({ timeout: 30_000 });
+	// The accuracy is hidden until revealed, so looking back at a game doesn't spoil it.
+	await expect(reveal).toBeVisible({ timeout: 30_000 });
+	await expect(accuracy).toHaveCount(0);
+	await reveal.click();
+	await expect(accuracy).toBeVisible();
 	await expect(page.getByRole('row', { name: /Book \d+ \d+/ })).toBeVisible();
 
 	// The graph goes to a move; the eval bar shows who's winning there.
@@ -59,8 +64,11 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
 
 	// The analysis is kept, and can be run again.
+	// Analysis starts off again, and the accuracy hidden.
 	await page.reload();
+	await expect(page.locator('.moves .mark')).toHaveCount(0);
 	await analysisOn(page);
+	await reveal.click();
 	await expect(accuracy).toBeVisible();
 	await page.getByRole('button', { name: 'Analyse again' }).click();
 	await expect(accuracy).toBeVisible();
@@ -87,8 +95,8 @@ test('games a sync brings in are analysed automatically; the first import isn’
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
-	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
-	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('beta')).toHaveText('Analysed', { timeout: 30_000 });
+	await expect(analysis('epsilon')).toHaveText('Analysed', { timeout: 30_000 });
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.

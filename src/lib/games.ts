@@ -123,6 +123,24 @@ export function formatTimeControl(tc: string | null): string {
 	return base >= 60 ? `${minutes} min` : minutes;
 }
 
+/**
+ * How long each move took, in seconds, from the clock after each move: the time it left minus what
+ * was left before, plus the increment. Unknown without clocks, and for daily games.
+ */
+export function moveTimes(
+	clocks: (number | null)[] | null,
+	tc: string | null
+): (number | undefined)[] {
+	const live = tc?.match(/^(\d+)(?:\+(\d+))?$/);
+	if (!clocks || !live) return [];
+	const [base, increment] = [Number(live[1]), Number(live[2] ?? 0)];
+	return clocks.map((clock, i) => {
+		const before = i < 2 ? base : clocks[i - 2];
+		if (clock == null || before == null) return undefined;
+		return Math.max(0, before - clock + increment);
+	});
+}
+
 /** A game's moves as UCI, and the position before each move and after the last, as FEN. */
 export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 	const pos = Chess.default();

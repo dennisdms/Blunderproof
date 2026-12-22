@@ -16,6 +16,8 @@
 		empty?: string;
 		/** A mark after a move, like its class in a game review. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
+		/** How long a move took, in seconds, shown at the end of its row like on a chess site. */
+		spent?: (path: Path) => number | undefined;
 	}
 
 	let {
@@ -26,7 +28,8 @@
 		visible = () => true,
 		comments = true,
 		empty = 'No moves yet. Play the first move on the board.',
-		mark
+		mark,
+		spent
 	}: Props = $props();
 
 	/** Children that are shown, with their index in the tree; the first one is drawn as the main line. */
@@ -72,6 +75,20 @@
 		}
 		return rows;
 	});
+
+	/** The longest a move took, which fills a time bar. */
+	const longest = $derived(
+		Math.max(
+			1,
+			...rows.flatMap((r) =>
+				r.kind === 'moves' ? [r.white, r.black].map((at) => (at && spent?.(at.path)) || 0) : []
+			)
+		)
+	);
+	const formatSpent = (s: number) =>
+		s < 60
+			? `${Math.round(s * 10) / 10}s`
+			: `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
@@ -144,7 +161,7 @@
 	{:else}
 		{#each rows as row, r (r)}
 			{#if row.kind === 'moves'}
-				<div class="row" class:even={row.number % 2 === 0}>
+				<div class="row" class:even={row.number % 2 === 0} class:timed={spent}>
 					<span class="num">{row.number}.</span>
 					{#each [row.white, row.black] as at, side (side)}
 						<span class="cell">
@@ -152,6 +169,19 @@
 							{:else if side === 0}<span class="gap">…</span>{/if}
 						</span>
 					{/each}
+					{#if spent}
+						<span class="times">
+							{#each [row.white, row.black] as at, side (side)}
+								{@const s = at && spent(at.path)}
+								<span class="time" class:black={side === 1}>
+									{#if s !== undefined}
+										<span class="bar" style:width="{(s / longest) * 100}%"></span>
+										<span class="secs">{formatSpent(s)}</span>
+									{/if}
+								</span>
+							{/each}
+						</span>
+					{/if}
 				</div>
 			{:else if row.kind === 'variations'}
 				<div class="variations">
@@ -208,6 +238,39 @@
 		align-items: center;
 		padding: 0 var(--space-3);
 		font-weight: 600;
+	}
+	.row.timed {
+		grid-template-columns: 3.25em 7em 7em minmax(0, 1fr);
+	}
+	/* Each side's time for the move, a bar and the seconds, stacked at the end of the row. */
+	.times {
+		display: grid;
+		gap: 1px;
+		font-size: 0.625rem;
+		font-weight: 400;
+		line-height: 1.1;
+		color: var(--fg-faint);
+	}
+	.time {
+		display: grid;
+		grid-template-columns: minmax(0, 4.5em) 3.75em;
+		justify-content: end;
+		align-items: center;
+		gap: 0.4em;
+	}
+	.bar {
+		justify-self: end;
+		height: 0.4rem;
+		min-width: 1px;
+		border-radius: 1px;
+		background: var(--eval-white);
+		opacity: 0.55;
+	}
+	.time.black .bar {
+		background: var(--fg-faint);
+	}
+	.secs {
+		text-align: right;
 	}
 	.row.even {
 		background: color-mix(in srgb, var(--bg-deep) 45%, transparent);

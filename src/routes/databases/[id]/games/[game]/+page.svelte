@@ -9,7 +9,7 @@
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
-	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
+	import { formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
 	import { CAUSES } from '#lib/targets.js';
 	import { moveTips } from '#lib/tips.js';
@@ -49,6 +49,9 @@
 	/** The analysis with the engine picked. */
 	const current = $derived(analyses.find(engineId));
 	const accuracy = $derived(current?.status === 'done' ? gameAccuracy(current.evals) : undefined);
+	/** The game whose accuracy you've revealed: hidden until asked, so looking back doesn't spoil it. */
+	let revealedFor = $state<string>();
+	const revealed = $derived(revealedFor === g.id);
 	const analysed = $derived(Math.max(0, (current?.evals.length ?? 0) - 1));
 
 	const replayed = $derived(replay(g.moves));
@@ -141,16 +144,24 @@
 		}))
 	);
 
-	/** Each side's clock at the position on the board, from the last move they made. */
+	/**
+	 * Each side's clock at the position on the board, from the last move they made, or the starting
+	 * time before their first; and whose is running.
+	 */
 	const clocks = $derived.by(() => {
 		if (!g.clocks || ply === undefined) return undefined;
+		const start = Number(g.timeControl?.match(/^(\d+)(?:\+\d+)?$/)?.[1]) || undefined;
 		const at = (side: 0 | 1) => {
 			for (let i = ply - 1; i >= 0; i--)
 				if (i % 2 === side && g.clocks![i] != null) return g.clocks![i]!;
-			return undefined;
+			return start;
 		};
-		return { white: at(0), black: at(1) };
+		return { white: at(0), black: at(1), running: ply % 2 === 0 ? 'white' : 'black' };
 	});
+	/** How long each of the game's moves took. */
+	const times = $derived(moveTimes(g.clocks, g.timeControl));
+	const spent = (p: Path) =>
+		p.length > 0 && p.every((i) => i === 0) ? times[p.length - 1] : undefined;
 	const formatClock = (s: number | undefined) => {
 		if (s === undefined) return '—';
 		const h = Math.floor(s / 3600);
@@ -192,29 +203,41 @@
 
 {#snippet head()}
 	<div class="head">
-		<span class="crumb">
-			<a href={resolve('/databases/[id]', { id: data.database.id })}>{data.database.name}</a>
-			<span aria-hidden="true">/</span>
-		</span>
-		<h1>
-			<span>
-				{g.white}{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
+		<div class="title">
+			<span class="crumb">
+				<a href={resolve('/databases/[id]', { id: data.database.id })}>{data.database.name}</a>
+				<span aria-hidden="true">/</span>
 			</span>
-			<span class="vs">–</span>
-			<span>
-				{g.black}{#if g.blackElo}<span class="elo">{g.blackElo}</span>{/if}
-			</span>
-		</h1>
-		<div class="meta">
-			<span>{results[g.result] ?? g.result}</span>
-			{#if g.timeControl}<span>{formatTimeControl(g.timeControl)}</span>{/if}
-			{#if date}<span>{date}</span>{/if}
-			{#if data.opening}<span title={data.opening.eco}>{data.opening.name}</span>{/if}
-			{#if g.link}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
-				<a href={g.link} target="_blank" rel="noreferrer">View on {siteOf(g.link)}</a>
-			{/if}
+			<h1>
+				<span>
+					{g.white}{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
+				</span>
+				<span class="vs">–</span>
+				<span>
+					{g.black}{#if g.blackElo}<span class="elo">{g.blackElo}</span>{/if}
+				</span>
+			</h1>
+			<div class="meta">
+				<span>{results[g.result] ?? g.result}</span>
+				{#if g.timeControl}<span>{formatTimeControl(g.timeControl)}</span>{/if}
+				{#if date}<span>{date}</span>{/if}
+				{#if data.opening}<span title={data.opening.eco}>{data.opening.name}</span>{/if}
+				{#if g.link}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
+					<a href={g.link} target="_blank" rel="noreferrer">View on {siteOf(g.link)}</a>
+				{/if}
+			</div>
 		</div>
+		{#if clocks}
+			<span class="clocks">
+				<span class="clock" class:running={clocks.running === 'white'} title="White’s clock">
+					○ {formatClock(clocks.white)}
+				</span>
+				<span class="clock" class:running={clocks.running === 'black'} title="Black’s clock">
+					● {formatClock(clocks.black)}
+				</span>
+			</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -234,6 +257,8 @@
 	bind:tab
 	onmove={play}
 	bind:analysisOn={on}
+	rememberAnalysis={false}
+	{spent}
 	hint={on ? hint : undefined}
 	{evaluation}
 	mark={on ? mark : undefined}
@@ -256,12 +281,6 @@
 			{ply === 0
 				? 'Start of the game.'
 				: `Move ${Math.ceil(ply / 2)} of ${Math.ceil(g.moves.length / 2)}.`}
-		{/if}
-		{#if clocks}
-			<span class="clocks">
-				<span title="White’s clock">○ {formatClock(clocks.white)}</span>
-				<span title="Black’s clock">● {formatClock(clocks.black)}</span>
-			</span>
 		{/if}
 	{/snippet}
 
@@ -314,8 +333,14 @@
 						<tbody>
 							<tr class="acc">
 								<th scope="row">Accuracy</th>
-								<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
-								<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
+								{#if revealed}
+									<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
+									<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
+								{:else}
+									<td colspan="2">
+										<button class="link reveal" onclick={() => (revealedFor = g.id)}>Reveal</button>
+									</td>
+								{/if}
 							</tr>
 							{#each counts as c (c.id)}
 								<tr>
@@ -390,11 +415,18 @@
 </Study>
 
 <style>
+	/* The game on the left, the clocks on the right, level with its title. */
 	.head {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-4);
+	}
+	.title {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-4);
+		min-width: 0;
 	}
 	.crumb {
 		display: flex;
@@ -450,12 +482,27 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	/* The clocks, big like on a chess site, the one running lit like the white side of the eval. */
 	.clocks {
 		display: inline-flex;
-		gap: var(--space-3);
-		margin-left: var(--space-3);
+		gap: var(--space-2);
+		flex: none;
+		margin-left: auto;
+	}
+	.clock {
+		padding: 0 var(--space-3);
+		border-radius: var(--radius);
+		line-height: 1.75rem;
+		background: var(--bg-raised);
 		font-family: var(--mono);
+		font-size: var(--text-l);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 		color: var(--fg-muted);
+	}
+	.clock.running {
+		background: var(--eval-white);
+		color: var(--eval-black);
 	}
 	.tip {
 		margin-left: var(--space-2);
@@ -508,6 +555,10 @@
 	tr.acc td {
 		font-weight: 600;
 		color: var(--fg);
+	}
+	.reveal {
+		font-family: var(--sans);
+		font-weight: 400;
 	}
 	.mark {
 		display: inline-block;

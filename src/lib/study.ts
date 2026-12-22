@@ -12,4 +12,4 @@ export interface EngineRef {
 }
 
 /** How many of the engine's best lines are shown. */
-export const LINES = 3;
+export const LINES = 5;

@@ -249,31 +249,30 @@
 	}
 	.lines {
 		list-style: none;
-		margin: 0;
+		margin: 0 calc(-1 * var(--space-2));
 		padding: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg);
 	}
+	/* Tight rows, as chess.com has them, so more lines and more of each fit. */
 	.lines li {
 		display: flex;
-		gap: var(--space-3);
+		gap: var(--space-2);
 		align-items: center;
-		padding: var(--space-2);
+		padding: 0.1875rem var(--space-2);
+		border-radius: var(--radius);
 	}
-	.lines li + li {
-		border-top: 1px solid var(--border);
+	.lines li:hover {
+		background: var(--bg-raised);
 	}
 	.score {
 		flex: none;
-		min-width: 3.5rem;
-		padding: 0 0.35rem;
+		min-width: 3rem;
+		padding: 0 0.25rem;
 		border-radius: 3px;
 		text-align: center;
 		font-family: var(--mono);
 		font-weight: 700;
 		font-size: var(--text-xs);
-		line-height: 1.6rem;
+		line-height: 1.375rem;
 		background: var(--eval-white);
 		color: var(--eval-black);
 	}
@@ -287,15 +286,20 @@
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-		font-family: var(--mono);
+		font-family: var(--sans);
 		font-size: var(--text-s);
+		font-weight: 500;
+	}
+	/* Proportional, unlike moves elsewhere, to fit more of each line. */
+	.pv :global(.san) {
+		font-family: inherit;
 	}
 	.ply:hover {
 		color: var(--yellow);
 	}
 	.num {
 		color: var(--fg-faint);
-		margin-left: 0.2em;
+		margin-left: 0.15em;
 	}
 	.likely {
 		list-style: none;

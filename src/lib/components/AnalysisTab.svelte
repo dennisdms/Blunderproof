@@ -4,7 +4,8 @@
 	import type { EngineRef } from '#lib/study.js';
 	import { formatScore, pvSans } from '#lib/uci.js';
 	import type { Position } from 'chessops/chess';
-	import type { Outcome } from 'chessops/types';
+	import type { Move, Outcome } from 'chessops/types';
+	import { parseUci } from 'chessops/util';
 	import San from './San.svelte';
 
 	interface Props {
@@ -22,6 +23,8 @@
 		/** For Maia: the rating it plays like. */
 		rating?: number;
 		onrating: (rating: number) => void;
+		/** Called with the moves under the pointer, to sketch on the board; empty when it leaves. */
+		onpreview?: (moves: Move[]) => void;
 	}
 
 	let {
@@ -35,8 +38,19 @@
 		ontoggle,
 		onengine,
 		rating,
-		onrating
+		onrating,
+		onpreview
 	}: Props = $props();
+
+	/** Previews a line's first `count` moves. */
+	const preview = (pv: string[], count = 1) =>
+		onpreview?.(
+			pv
+				.slice(0, count)
+				.map(parseUci)
+				.filter((m) => m !== undefined)
+		);
+	const unpreview = () => onpreview?.([]);
 
 	const lines = $derived(
 		(analysis?.lines ?? []).filter(Boolean).map((l) => ({ ...l, sans: pvSans(pos, l.pv) }))
@@ -108,7 +122,7 @@
 		{:else}
 			<ol class="likely" aria-label="Likely moves">
 				{#each likely as m (m.uci)}
-					<li>
+					<li onpointerenter={() => preview([m.uci])} onpointerleave={unpreview}>
 						<span class="move"><San san={m.san} /></span>
 						<span class="bar"><span style:width="{m.percent}%"></span></span>
 						<span class="percent">{Math.round(m.percent)}%</span>
@@ -124,7 +138,7 @@
 	{:else}
 		<ol class="lines" aria-label="Engine lines">
 			{#each lines as l (l.rank)}
-				<li>
+				<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
 					<span
 						class="score"
 						class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
@@ -136,7 +150,14 @@
 							{@const p = ply + i}
 							{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
 							{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
-							<San {san} />
+							<span
+								class="ply"
+								role="presentation"
+								onpointerenter={() => preview(l.pv, i + 1)}
+								onpointerleave={() => preview(l.pv)}
+							>
+								<San {san} />
+							</span>
 						{/each}
 					</span>
 				</li>
@@ -268,6 +289,9 @@
 		text-overflow: ellipsis;
 		font-family: var(--mono);
 		font-size: var(--text-s);
+	}
+	.ply:hover {
+		color: var(--yellow);
 	}
 	.num {
 		color: var(--fg-faint);

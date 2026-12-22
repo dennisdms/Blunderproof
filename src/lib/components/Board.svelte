@@ -20,6 +20,8 @@
 		lastMove?: Move;
 		/** A move to point out with an arrow, e.g. the book move after a miss. */
 		hint?: Move;
+		/** Moves to sketch as arrows, e.g. an engine line under the pointer; the last stands out. */
+		preview?: Move[];
 		/** Arrows and highlighted squares to show. */
 		shapes?: Shape[];
 		/** Makes `shapes` editable: right-click to draw, with Shift/Alt for other colors. */
@@ -32,6 +34,7 @@
 		orientation = 'white',
 		lastMove,
 		hint,
+		preview = [],
 		shapes = [],
 		onshapes,
 		onmove
@@ -46,7 +49,9 @@
 		red: brush('red', '#cc241d'),
 		blue: brush('blue', '#458588'),
 		yellow: brush('yellow', '#d79921'),
-		book: { ...brush('book', '#d65d0e'), opacity: 0.9 }
+		book: { ...brush('book', '#d65d0e'), opacity: 0.9 },
+		preview: { ...brush('preview', '#fabd2f'), opacity: 0.9 },
+		previewFaint: { ...brush('previewFaint', '#fabd2f'), opacity: 0.4 }
 	} as Partial<DrawBrushes> as DrawBrushes;
 
 	const colors: string[] = ['green', 'red', 'yellow', 'blue'] satisfies ShapeColor[];
@@ -83,7 +88,18 @@
 					...(onshapes ? [] : shapes.map(toDraw)),
 					...(hint && 'from' in hint
 						? [{ orig: makeSquare(hint.from), dest: makeSquare(hint.to), brush: 'book' }]
-						: [])
+						: []),
+					...preview.flatMap((move, i) =>
+						'from' in move
+							? [
+									{
+										orig: makeSquare(move.from),
+										dest: makeSquare(move.to),
+										brush: i === preview.length - 1 ? 'preview' : 'previewFaint'
+									}
+								]
+							: []
+					)
 				]
 			}
 		};

@@ -244,6 +244,12 @@
 			analysis.analyse(makeFen(position.pos.toSetup()), position.pos.turn);
 		}
 	});
+	// The analysis line under the pointer, sketched on the board. It belongs to the position it was
+	// shown in, so moving on or closing the tab clears it even without the pointer leaving the line.
+	let hovered = $state<{ pos: typeof position.pos; moves: Move[] }>();
+	const preview = $derived(
+		hovered?.pos === position.pos && tab === 'analysis' && analysisOn ? hovered.moves : undefined
+	);
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
 	const evaluation = $derived.by(() => {
@@ -294,6 +300,7 @@
 			orientation={color}
 			lastMove={position.lastMove}
 			{hint}
+			{preview}
 			{shapes}
 			{onshapes}
 			{onmove}
@@ -360,6 +367,7 @@
 						chosenRating = r;
 						remember('rating', String(r));
 					}}
+					onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
 				/>
 				{#if analysisOn && review}<div class="review">{@render review()}</div>{/if}
 			{:else}

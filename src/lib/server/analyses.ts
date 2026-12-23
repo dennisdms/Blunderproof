@@ -417,7 +417,7 @@ class Runner {
 }
 
 /**
- * The analysis running and those waiting, in the order they'll run, with what the Queue page
+ * The analysis running and those waiting, in the order they'll run, with what the queue
  * shows of each: the game's players, a database it's in, the engine, and progress.
  */
 export function analysisQueue(db: Db) {
@@ -470,7 +470,6 @@ export function analysisQueue(db: Db) {
 		if (home) Object.assign(r, { databaseId: home.id, databaseName: home.name });
 	}
 	const byId = new Map(rows.map((r) => [r.id, r]));
-	const waiting = order.filter((id) => id !== working);
 	return order.flatMap((id) => {
 		const r = byId.get(id);
 		return r
@@ -478,8 +477,6 @@ export function analysisQueue(db: Db) {
 					{
 						...r,
 						running: id === working,
-						/** Where it is in line among those waiting, from 1; 0 while running. */
-						place: waiting.indexOf(id) + 1,
 						analysed: Math.max(0, r.evals - 1),
 						/** While a review of it is prepared: how many of its moments are done. */
 						preparing:

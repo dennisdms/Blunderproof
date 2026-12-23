@@ -10,7 +10,6 @@
 	interface Item {
 		id: number;
 		running: boolean;
-		place: number;
 		analysed: number;
 		moves: number;
 		gameId: string;
@@ -24,18 +23,7 @@
 		preparing?: { done: number; total: number };
 	}
 
-	interface Props {
-		analyses: Item[];
-		/** Each one's database, when they're from several. */
-		databases?: boolean;
-		/** Its place in line among all waiting analyses, when not all are shown. */
-		places?: boolean;
-	}
-
-	let { analyses, databases = false, places = false }: Props = $props();
-
-	const ordinal = (n: number) =>
-		`${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+	let { analyses }: { analyses: Item[] } = $props();
 </script>
 
 <ol class="queue">
@@ -51,8 +39,7 @@
 				{/if}
 			</span>
 			<span class="muted from">
-				{#if databases}{a.databaseName ?? 'No database'} ·{/if}
-				{a.engineName} · {a.manual ? 'by hand' : 'automatic'}
+				{a.databaseName ?? 'No database'} · {a.engineName} · {a.manual ? 'by hand' : 'automatic'}
 			</span>
 			<span class="state">
 				{#if a.preparing}
@@ -60,7 +47,6 @@
 				{:else if a.running}
 					Move {a.analysed} of {a.moves}
 				{:else}
-					{#if places}<span class="muted">{ordinal(a.place)} in line</span>{/if}
 					<form method="POST" action="?/removeQueued" use:enhance>
 						<input type="hidden" name="id" value={a.id} />
 						<button class="link" aria-label="Remove {a.white} – {a.black}">Remove</button>

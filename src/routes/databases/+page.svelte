@@ -10,9 +10,8 @@
 	let { data }: PageProps = $props();
 
 	const q = $derived(data.queue);
-	const busy = $derived(
-		q.analyses.length > 0 || Boolean(q.syncs.running) || q.syncs.waiting.length > 0
-	);
+	const jobs = $derived(q.analyses.length + (q.syncs.running ? 1 : 0) + q.syncs.waiting.length);
+	const busy = $derived(jobs > 0);
 	// Kept up to date while the server is working.
 	$effect(() => {
 		if (!busy) return;
@@ -25,7 +24,12 @@
 </script>
 
 <div class="page">
-	<h1>Databases</h1>
+	<div class="title">
+		<h1>Databases</h1>
+		<button class="link open" popovertarget="queue">
+			Queue{#if jobs > 0}<span class="jobs">{jobs}</span>{/if}
+		</button>
+	</div>
 	<p class="intro muted">
 		A database is a collection of games to review, like one Chess.com player’s: yours, a student’s,
 		or an opponent’s.
@@ -61,9 +65,10 @@
 		</li>
 	</ul>
 
-	<section class="queue" aria-labelledby="queue">
+	<!-- What the server is working on: a detail, so it only shows when asked for. -->
+	<div class="queue" id="queue" popover role="dialog" aria-labelledby="queue-title">
 		<div class="heading">
-			<h2 id="queue">Queue</h2>
+			<h2 id="queue-title">Queue</h2>
 			{#if waiting > 0}
 				<form method="POST" action="?/clearQueued" use:enhance>
 					<button class="link">Clear {waiting} waiting</button>
@@ -101,13 +106,13 @@
 						{/each}
 					</ul>
 				{/if}
-				<AnalysisQueue analyses={q.analyses} databases />
+				<AnalysisQueue analyses={q.analyses} />
 			</div>
 			{#if q.syncs.automatic.length > 0 && q.syncs.next}
 				<p class="idle muted">Next automatic sync {time(q.syncs.next)}.</p>
 			{/if}
 		{/if}
-	</section>
+	</div>
 </div>
 
 <style>
@@ -173,9 +178,37 @@
 	.auto {
 		margin-left: auto;
 	}
+	.title {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+	.open {
+		color: var(--fg-muted);
+		font-size: var(--text-s);
+	}
+	.jobs {
+		margin-left: var(--space-2);
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
 	.queue {
-		margin-top: var(--space-8);
-		max-width: 48rem;
+		width: min(44rem, 100vw - 2 * var(--space-4));
+		max-height: 80svh;
+		overflow-y: auto;
+		padding: var(--space-4);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
+		background: var(--bg);
+		color: var(--fg);
+	}
+	.queue::backdrop {
+		background: rgb(0 0 0 / 0.5);
+	}
+	.queue h2 {
+		margin-top: 0;
 	}
 	.heading {
 		display: flex;

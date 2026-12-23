@@ -4,8 +4,8 @@ import type { Db } from './db/open';
 import { nextSync, syncQueue } from './syncs';
 
 /*
- * What the server is syncing and analysing, as the Databases pages show it: all of it on the
- * overview, and a database's own part on its page.
+ * What the server is syncing and analysing, as the Databases overview shows it. A database's own
+ * page only needs to know whether any of it is its own.
  */
 
 export function serverQueue(db: Db) {
@@ -23,6 +23,6 @@ export function serverQueue(db: Db) {
 	};
 }
 
-/** The analyses a database asked for, or of games it has. */
-export const databaseQueue = (db: Db, databaseId: string) =>
-	analysisQueue(db).filter((a) => a.databaseId === databaseId || hasGame(db, databaseId, a.gameId));
+/** Whether analyses a database asked for, or of games it has, are running or waiting. */
+export const databaseAnalysing = (db: Db, databaseId: string) =>
+	analysisQueue(db).some((a) => a.databaseId === databaseId || hasGame(db, databaseId, a.gameId));

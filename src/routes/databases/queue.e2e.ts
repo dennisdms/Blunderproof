@@ -58,7 +58,7 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 	// The one running finishes; the removed ones were never analysed.
 	await expect(all).toContainText('Nothing running', { timeout: 20_000 });
 	await page.goto(url);
-	await expect(accuracy('mated')).toHaveText(/^\d+\.\d$/);
+	await expect(accuracy('mated')).toHaveText(/^\d+\.\d · \d+\.\d$/);
 	await expect(accuracy('alpha')).toHaveText('—');
 	await expect(accuracy('beta')).toHaveText('—');
 });

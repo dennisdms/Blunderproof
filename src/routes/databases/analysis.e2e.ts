@@ -93,8 +93,8 @@ test('games a sync brings in are analysed automatically; the first import isn’
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
-	await expect(analysis('beta')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
-	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('beta')).toHaveText(/^\d+\.\d · \d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('epsilon')).toHaveText(/^\d+\.\d · \d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.
@@ -120,8 +120,8 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse all games' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
-	await expect(analysis('alpha')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
-	await expect(analysis('mated')).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('alpha')).toHaveText(/^\d+\.\d · \d+\.\d$/, { timeout: 30_000 });
+	await expect(analysis('mated')).toHaveText(/^\d+\.\d · \d+\.\d$/, { timeout: 30_000 });
 	// Analysing new games stays as it was.
 	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
 });

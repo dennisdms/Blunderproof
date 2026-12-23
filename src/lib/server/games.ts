@@ -121,7 +121,8 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 				side,
 				analysis: a && {
 					status: a.status,
-					accuracy: side === 'white' ? a.accuracyWhite : a.accuracyBlack
+					accuracy: side === 'white' ? a.accuracyWhite : a.accuracyBlack,
+					opponentAccuracy: side === 'white' ? a.accuracyBlack : a.accuracyWhite
 				}
 			};
 		}),

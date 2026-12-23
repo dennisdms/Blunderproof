@@ -181,7 +181,11 @@
 								{#if !g.analysis}
 									<span class="muted">—</span>
 								{:else if g.analysis.status === 'done'}
-									{g.analysis.accuracy?.toFixed(1) ?? '—'}
+									<span title="Your accuracy">{g.analysis.accuracy?.toFixed(1) ?? '—'}</span>
+									<span class="vs">·</span>
+									<span class="theirs" title="Opponent's accuracy">
+										{g.analysis.opponentAccuracy?.toFixed(1) ?? '—'}
+									</span>
 								{:else}
 									{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[g.analysis.status]}
 								{/if}
@@ -290,6 +294,10 @@
 	.analysis {
 		font-family: var(--mono);
 		font-size: var(--text-s);
+	}
+	.analysis .vs,
+	.analysis .theirs {
+		color: var(--fg-faint);
 	}
 	.analysis.queued,
 	.analysis.running {

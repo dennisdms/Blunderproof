@@ -45,9 +45,6 @@
 	/** The analysis with the engine picked. */
 	const current = $derived(analyses.find(engineId));
 	const accuracy = $derived(current?.status === 'done' ? gameAccuracy(current.evals) : undefined);
-	/** The game whose accuracy you've revealed: hidden until asked, so looking back doesn't spoil it. */
-	let revealedFor = $state<string>();
-	const revealed = $derived(revealedFor === g.id);
 	const analysed = $derived(Math.max(0, (current?.evals.length ?? 0) - 1));
 
 	const replayed = $derived(replay(g.moves));
@@ -299,21 +296,15 @@
 						<thead>
 							<tr>
 								<th scope="col"></th>
-								<th scope="col">White</th>
-								<th scope="col">Black</th>
+								<th scope="col" title="White: {g.white}">○ {g.white}</th>
+								<th scope="col" title="Black: {g.black}">● {g.black}</th>
 							</tr>
 						</thead>
 						<tbody>
 							<tr class="acc">
 								<th scope="row">Accuracy</th>
-								{#if revealed}
-									<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
-									<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
-								{:else}
-									<td colspan="2">
-										<button class="link reveal" onclick={() => (revealedFor = g.id)}>Reveal</button>
-									</td>
-								{/if}
+								<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
+								<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
 							</tr>
 							{#each counts as c (c.id)}
 								<tr>
@@ -469,9 +460,11 @@
 	thead th {
 		font-family: var(--mono);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--fg-faint);
+		color: var(--fg-muted);
+		max-width: 8rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	tbody th {
 		text-align: left;
@@ -483,10 +476,6 @@
 	tr.acc td {
 		font-weight: 600;
 		color: var(--fg);
-	}
-	.reveal {
-		font-family: var(--sans);
-		font-weight: 400;
 	}
 	h3 {
 		margin: 0;

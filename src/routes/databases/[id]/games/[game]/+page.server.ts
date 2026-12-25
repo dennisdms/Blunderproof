@@ -6,7 +6,7 @@ import { analysisSetup, engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
 import { getGame, setSide } from '#lib/server/games.js';
 import { openingOf } from '#lib/server/openings/index.js';
-import { getReview, requestReview, reviewOfGame } from '#lib/server/reviews.js';
+import { getReview, requestReview, reviewOfGame, reviewsOfGame } from '#lib/server/reviews.js';
 import { getSetting } from '#lib/server/settings.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,9 +16,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const game = getGame(db(), params.game, database.username)!;
 	const engines = await engineRefs();
 	const searchers = engines.filter((e) => e.kind === 'search');
-	const last = getSetting(db(), 'analysisEngine');
+	const engineSetting = getSetting(db(), 'analysisEngine');
 	const review = reviewOfGame(db(), game.id);
-	const done = review?.status === 'reviewed' ? getReview(db(), review.id) : undefined;
+	// The latest finished review, even while the game's being reviewed again.
+	const last = reviewsOfGame(db(), game.id).find((r) => r.status === 'reviewed');
+	const done = last && getReview(db(), last.id);
 	return {
 		/** The ply to open at, e.g. a review's moment. */
 		ply: Math.min(game.moves.length, Math.max(0, Number(url.searchParams.get('ply')) || 0)),
@@ -32,7 +34,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		...openingOf(game.moves),
 		analyses: listAnalyses(db(), game.id),
 		searchers,
-		engine: searchers.find((e) => e.id === last)?.id ?? searchers[0]?.id
+		engine: searchers.find((e) => e.id === engineSetting)?.id ?? searchers[0]?.id
 	};
 };
 

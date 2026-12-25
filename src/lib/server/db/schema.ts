@@ -205,9 +205,9 @@ export const review = sqliteTable(
 		id: text('id')
 			.primaryKey()
 			.$defaultFn(() => crypto.randomUUID()),
+		/** A game can be reviewed again: each review is its own. */
 		gameId: text('game_id')
 			.notNull()
-			.unique()
 			.references(() => game.id, { onDelete: 'cascade' }),
 		/** The database it was asked for from, for links to the game. */
 		databaseId: text('database_id').references(() => database.id, { onDelete: 'set null' }),
@@ -230,7 +230,7 @@ export const review = sqliteTable(
 			.$defaultFn(() => new Date()),
 		reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' })
 	},
-	(t) => [index('review_status').on(t.status, t.addedAt)]
+	(t) => [index('review_status').on(t.status, t.addedAt), index('review_game').on(t.gameId)]
 );
 
 export type ReviewRow = typeof review.$inferSelect;

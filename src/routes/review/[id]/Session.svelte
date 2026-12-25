@@ -4,10 +4,11 @@
 	import type { Move } from 'chessops/types';
 	import { makeSan } from 'chessops/san';
 	import { makeUci, parseUci } from 'chessops/util';
+	import Clock from '#lib/components/Clock.svelte';
 	import San from '#lib/components/San.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { evaluate, judgeMove } from '#lib/evaluate.js';
-	import { formatTimeControl, gameTree, replay } from '#lib/games.js';
+	import { clocksAt, formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { whiteWin, type PositionEval } from '#lib/review.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { Tab } from '#lib/study.js';
@@ -398,6 +399,35 @@
 		e.preventDefault();
 	}
 
+	/** Each side's clock where the board is, or where it left the game for a side line. */
+	const clocks = $derived.by(() => {
+		const off = path.findIndex((i) => i !== 0);
+		return clocksAt(
+			g.clocks,
+			g.timeControl,
+			Math.min(g.moves.length, off === -1 ? path.length : off)
+		);
+	});
+	/** Still to do: it can be skipped or archived. */
+	const inbox = $derived(step !== 'done' && review.status === 'inbox');
+	/** How long each of the game's moves took. */
+	const times = moveTimes(g.clocks, g.timeControl);
+	const spent = (p: Path) =>
+		p.length > 0 && p.every((i) => i === 0) ? times[p.length - 1] : undefined;
+
+	const day = (d: Date) =>
+		d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+	/** How one of the game's other reviews went, in a few words. */
+	function summary(r: PageData['reviews'][number]) {
+		if (r.status === 'waiting') return 'being prepared';
+		if (r.status === 'archived') return 'archived';
+		if (r.targets === 0) return 'nothing to review';
+		if (r.status === 'inbox') return 'not finished';
+		return r.found === null
+			? `${r.targets} moment${r.targets === 1 ? '' : 's'}`
+			: `found ${r.found} of ${r.targets} on the first look`;
+	}
+
 	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 	const gameHref = $derived(
 		review.databaseId
@@ -411,17 +441,34 @@
 
 {#snippet head()}
 	<div class="head">
-		<span class="crumb">
-			<a href={resolve('/inbox')}>Inbox</a> <span aria-hidden="true">/</span>
-		</span>
-		<h1>{g.white} <span class="vs">–</span> {g.black}</h1>
-		<span class="meta">
-			{[results[g.result], g.timeControl && formatTimeControl(g.timeControl)]
-				.filter(Boolean)
-				.join(' · ')}
-		</span>
-		{#if step === 'refute' || step === 'better' || step === 'diagnose'}
-			<span class="progress">Moment {index + 1} of {targets.length}</span>
+		<div class="title">
+			<h1>{g.white} <span class="vs">–</span> {g.black}</h1>
+			<span class="meta">
+				{[results[g.result], g.timeControl && formatTimeControl(g.timeControl)]
+					.filter(Boolean)
+					.join(' · ')}
+			</span>
+			{#if step === 'refute' || step === 'better' || step === 'diagnose'}
+				<span class="progress">Moment {index + 1} of {targets.length}</span>
+			{/if}
+		</div>
+		{#if clocks || inbox}
+			<div class="controls">
+				{#if clocks}
+					<Clock side="white" seconds={clocks.white} running={clocks.running === 'white'} />
+				{/if}
+				{#if inbox}
+					{#if data.next}
+						<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
+					{/if}
+					<form method="POST" action="?/archive" use:enhance>
+						<button>Archive</button>
+					</form>
+				{/if}
+				{#if clocks}
+					<Clock side="black" seconds={clocks.black} running={clocks.running === 'black'} />
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/snippet}
@@ -442,18 +489,12 @@
 	{/if}
 {/snippet}
 
-{#snippet corner()}
-	{#if step !== 'done' && review.status === 'inbox'}
-		<div class="corner">
-			{#if data.next}<a href={resolve('/review/[id]', { id: data.next })}>Skip</a>{/if}
-			<form method="POST" action="?/archive" use:enhance>
-				<button class="link">Archive</button>
-			</form>
-		</div>
-	{/if}
-{/snippet}
-
 {#snippet notesTab()}
+	{#if step === 'done' && !nothing && review.evals}
+		<form class="again" method="POST" action="?/again" use:enhance>
+			<button class="primary">New Review</button>
+		</form>
+	{/if}
 	{#if step === 'hunt' && pass !== 'revealed'}
 		<div class="hunt">
 			{#if markable}
@@ -508,6 +549,17 @@
 				<li>
 					<button class="link" onclick={() => (path = line(p))}>{moveName(p)}</button>
 					{notes[p]}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#if data.reviews.length}
+		<h3>Past reviews</h3>
+		<ul class="past">
+			{#each data.reviews as r (r.id)}
+				<li>
+					<a href={resolve('/review/[id]', { id: r.id })}>{day(r.reviewedAt ?? r.addedAt)}</a>
+					<span class="muted">· {summary(r)}</span>
 				</li>
 			{/each}
 		</ul>
@@ -683,8 +735,10 @@
 	shapes={hintShapes}
 	mark={step === 'done' && nothing ? undefined : mark}
 	{caption}
-	{corner}
+	{spent}
 	notes={notesTab}
+	notesLabel="Review"
+	notesFirst={false}
 	actions={step === 'hunt' && pass === 1 && review.evals && !saveError ? undefined : actions}
 	finish={step === 'hunt' && pass !== 'revealed' && ply === g.moves.length
 		? { label: pass === 1 ? 'Done flagging' : 'Done', onclick: submitMarks }
@@ -692,17 +746,25 @@
 />
 
 <style>
+	/* Like the game's page: the game on top, the clocks at the board's corners under it. */
 	.head {
+		flex: 1;
+		min-width: 0;
+		display: grid;
+		gap: var(--space-2);
+		padding-bottom: var(--space-2);
+	}
+	.title {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-4);
 	}
-	.crumb {
+	.controls {
 		display: flex;
+		align-items: center;
 		gap: var(--space-2);
-		font-size: var(--text-s);
-		color: var(--fg-faint);
+		min-height: 1.75rem;
 	}
 	h1 {
 		margin: 0;
@@ -727,10 +789,24 @@
 		margin-left: 0.3em;
 		color: var(--fg-muted);
 	}
-	.corner {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-4);
+	.again {
+		margin-bottom: var(--space-4);
+	}
+	h3 {
+		margin: var(--space-6) 0 var(--space-2);
+		font-family: var(--mono);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--fg-muted);
+	}
+	.past {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: var(--space-1);
 		font-size: var(--text-s);
 	}
 	.text {

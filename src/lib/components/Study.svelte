@@ -46,6 +46,10 @@
 		corner?: Snippet;
 		/** The Notes tab; without it there's no such tab. */
 		notes?: Snippet;
+		/** The Notes tab's name, e.g. Review on a game's review. */
+		notesLabel?: string;
+		/** Whether the Notes tab comes before Moves, rather than after. */
+		notesFirst?: boolean;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
@@ -83,6 +87,8 @@
 		caption,
 		corner,
 		notes,
+		notesLabel = 'Notes',
+		notesFirst = true,
 		actions,
 		engines,
 		analysisOn = $bindable(false),
@@ -208,8 +214,9 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
+		...(notes && notesFirst ? [{ id: 'notes' as const, label: notesLabel }] : []),
 		{ id: 'moves', label: 'Moves' },
+		...(notes && !notesFirst ? [{ id: 'notes' as const, label: notesLabel }] : []),
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 

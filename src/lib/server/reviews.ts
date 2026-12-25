@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import { replay } from '../games';
 import type { PositionEval } from '../review';
@@ -27,7 +27,8 @@ import { openingOf } from './openings';
 /*
  * Reviews of your games. One is asked for by hand from a game, or for each game a sync brings
  * in when its database reviews new games. It waits for the game's analysis and its moments'
- * lines, then sits in the inbox until you review or archive it, and is kept after.
+ * lines, then sits in the inbox until you review or archive it, and is kept after. A game can
+ * be reviewed again; the earlier reviews are kept beside the new one.
  */
 
 /** Games a database put in the inbox drop out after this long unreviewed. */
@@ -43,19 +44,91 @@ export interface ReviewRequest {
 	manual: boolean;
 }
 
+/** A game's latest review. */
 export const reviewOfGame = (db: Db, gameId: string): ReviewRow | undefined =>
-	db.select().from(review).where(eq(review.gameId, gameId)).get();
+	db
+		.select()
+		.from(review)
+		.where(eq(review.gameId, gameId))
+		.orderBy(desc(review.addedAt), desc(sql`rowid`))
+		.get();
+
+/** A game's reviews, latest first, with how many moments each had. */
+export function reviewsOfGame(db: Db, gameId: string) {
+	return db
+		.select({
+			id: review.id,
+			status: review.status,
+			found: review.found,
+			addedAt: review.addedAt,
+			reviewedAt: review.reviewedAt,
+			targets: count(reviewTarget.id)
+		})
+		.from(review)
+		.leftJoin(reviewTarget, eq(reviewTarget.reviewId, review.id))
+		.where(eq(review.gameId, gameId))
+		.groupBy(review.id)
+		.orderBy(desc(review.addedAt), desc(sql`${review}.rowid`))
+		.all();
+}
 
 /**
  * Asks for a review of a game; a game already in Review keeps the one it has. It waits until
  * the game is analysed with the engine and its moments' lines are worked out.
  */
 export function requestReview(db: Db, r: ReviewRequest): ReviewRow {
-	db.insert(review)
+	const had = reviewOfGame(db, r.gameId);
+	if (had) return had;
+	return db
+		.insert(review)
 		.values({ ...r, status: 'waiting' })
-		.onConflictDoNothing()
-		.run();
-	return reviewOfGame(db, r.gameId)!;
+		.returning()
+		.get();
+}
+
+/**
+ * Starts the game of review `id` over: a new review with the same moments and their lines, in
+ * the inbox, with nothing found or noted yet. A game already being reviewed keeps that review.
+ * Returns the review to go to, or nothing if `id` isn't a review with moments.
+ */
+export function reviewAgain(db: Db, id: string): string | undefined {
+	const r = db.select().from(review).where(eq(review.id, id)).get();
+	if (!r) return undefined;
+	const open = db
+		.select({ id: review.id })
+		.from(review)
+		.where(and(eq(review.gameId, r.gameId), inArray(review.status, ['waiting', 'inbox'])))
+		.get();
+	if (open) return open.id;
+	const targets = db.select().from(reviewTarget).where(eq(reviewTarget.reviewId, id)).all();
+	if (targets.length === 0) return undefined;
+	return db.transaction((tx) => {
+		const again = tx
+			.insert(review)
+			.values({
+				gameId: r.gameId,
+				databaseId: r.databaseId,
+				engineId: r.engineId,
+				side: r.side,
+				manual: true,
+				status: 'inbox'
+			})
+			.returning({ id: review.id })
+			.get();
+		tx.insert(reviewTarget)
+			.values(
+				targets.map((t) => ({
+					reviewId: again.id,
+					ply: t.ply,
+					kind: t.kind,
+					class: t.class,
+					loss: t.loss,
+					lines: t.lines
+				}))
+			)
+			.run();
+		return again.id;
+	});
 }
 
 /** A waiting review whose game is analysed: what's needed to work out its moments' lines. */

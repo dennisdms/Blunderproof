@@ -141,6 +141,39 @@ export function moveTimes(
 	});
 }
 
+/**
+ * Each side's clock at `ply`, in seconds, from the last move they made, or the starting time
+ * before their first; and whose is running. Unknown without clocks.
+ */
+export function clocksAt(
+	clocks: (number | null)[] | null,
+	tc: string | null,
+	ply: number
+): { white?: number; black?: number; running: 'white' | 'black' } | undefined {
+	if (!clocks) return undefined;
+	const start = Number(tc?.match(/^(\d+)(?:\+\d+)?$/)?.[1]) || undefined;
+	const at = (side: 0 | 1) => {
+		for (let i = ply - 1; i >= 0; i--) if (i % 2 === side && clocks[i] != null) return clocks[i]!;
+		return start;
+	};
+	return {
+		white: at(0),
+		black: at(1),
+		running: ply % 2 === 0 ? 'white' : 'black'
+	};
+}
+
+/** Seconds on a clock, as `m:ss`, or `h:mm:ss` from an hour. */
+export function formatClock(s: number | undefined): string {
+	if (s === undefined) return '—';
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const sec = Math.floor(s % 60);
+	return h
+		? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+		: `${m}:${String(sec).padStart(2, '0')}`;
+}
+
 /** A game's moves as UCI, and the position before each move and after the last, as FEN. */
 export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 	const pos = Chess.default();

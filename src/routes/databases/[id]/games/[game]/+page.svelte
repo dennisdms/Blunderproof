@@ -3,10 +3,11 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
 	import { resolve } from '$app/paths';
+	import Clock from '#lib/components/Clock.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
-	import { formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
+	import { clocksAt, formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
 	import { CAUSES } from '#lib/targets.js';
 	import type { Tab } from '#lib/study.js';
@@ -104,34 +105,12 @@
 		}))
 	);
 
-	/**
-	 * Each side's clock at the position on the board, from the last move they made, or the starting
-	 * time before their first; and whose is running.
-	 */
-	const clocks = $derived.by(() => {
-		if (!g.clocks || ply === undefined) return undefined;
-		const start = Number(g.timeControl?.match(/^(\d+)(?:\+\d+)?$/)?.[1]) || undefined;
-		const at = (side: 0 | 1) => {
-			for (let i = ply - 1; i >= 0; i--)
-				if (i % 2 === side && g.clocks![i] != null) return g.clocks![i]!;
-			return start;
-		};
-		return { white: at(0), black: at(1), running: ply % 2 === 0 ? 'white' : 'black' };
-	});
+	/** Each side's clock at the position on the board, and whose is running. */
+	const clocks = $derived(ply === undefined ? undefined : clocksAt(g.clocks, g.timeControl, ply));
 	/** How long each of the game's moves took. */
 	const times = $derived(moveTimes(g.clocks, g.timeControl));
 	const spent = (p: Path) =>
 		p.length > 0 && p.every((i) => i === 0) ? times[p.length - 1] : undefined;
-	const formatClock = (s: number | undefined) => {
-		if (s === undefined) return '—';
-		const h = Math.floor(s / 3600);
-		const m = Math.floor((s % 3600) / 60);
-		const sec = Math.floor(s % 60);
-		return h
-			? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
-			: `${m}:${String(sec).padStart(2, '0')}`;
-	};
-
 	function play(move: Move) {
 		const result = addMove(tree, path, move);
 		tree = result.tree;
@@ -162,16 +141,7 @@
 <svelte:head><title>{g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 {#snippet clock(side: 'white' | 'black')}
-	{#if clocks}
-		<span
-			class="clock {side}"
-			class:running={clocks.running === side}
-			title={side === 'white' ? 'White’s clock' : 'Black’s clock'}
-		>
-			{side === 'white' ? '○' : '●'}
-			{formatClock(clocks[side])}
-		</span>
-	{/if}
+	{#if clocks}<Clock {side} seconds={clocks[side]} running={clocks.running === side} />{/if}
 {/snippet}
 
 {#snippet head()}
@@ -414,26 +384,6 @@
 		stroke-width: 1.8;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-	}
-	/* The clocks, big like on a chess site, the one running lit like the white side of the eval. */
-	.clock {
-		margin-right: var(--space-2);
-		padding: 0 var(--space-3);
-		border-radius: var(--radius);
-		line-height: 1.75rem;
-		background: var(--bg-raised);
-		font-family: var(--mono);
-		font-size: var(--text-l);
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-		color: var(--fg-muted);
-	}
-	.clock.black {
-		margin: 0 0 0 auto;
-	}
-	.clock.running {
-		background: var(--eval-white);
-		color: var(--eval-black);
 	}
 	.verdict.inaccuracy {
 		color: var(--yellow);

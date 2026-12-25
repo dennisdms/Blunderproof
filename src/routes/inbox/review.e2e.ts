@@ -69,7 +69,7 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
 
 	await item(page, 'omega').getByRole('link').click();
-	await expect(page.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByRole('tab', { name: 'Review' })).toHaveAttribute('aria-selected', 'true');
 	// The engine stays out of it: no eval bar, no Analysis tab, no classes.
 	await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
@@ -164,6 +164,15 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 		'Refutation solved with help · Better move solved with help · Missed their threat'
 	);
 	await expect(moments).toContainText('Check what attacks the queen.');
+
+	// It can be reviewed again from the start; the first review is kept beside it.
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await page.getByRole('button', { name: 'New Review' }).click();
+	await expect(page.getByRole('heading', { name: 'Past reviews' })).toBeVisible();
+	await expect(page.getByText('found 1 of 1 on the first look')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'How this works' })).toBeVisible();
+	await page.getByRole('button', { name: 'Archive' }).click();
+	await expect(page).toHaveURL(/\/inbox$|\/review\//);
 });
 
 test('review any game, by hand: it waits for its analysis', async ({ page }) => {

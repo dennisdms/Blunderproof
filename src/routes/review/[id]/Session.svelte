@@ -84,6 +84,12 @@
 			!(pass === 2 && first.includes(ply))
 	);
 
+	// With nothing marked, the first look is done once you've stepped through to the end.
+	let reachedEnd = $state(false);
+	$effect(() => {
+		if (ply === g.moves.length) reachedEnd = true;
+	});
+
 	function toggleMark() {
 		if (!markable || ply === undefined) return;
 		const list = pass === 1 ? first : second;
@@ -520,7 +526,14 @@
 						<span class="key">M</span>
 						{ply !== undefined && marked.includes(ply) ? 'Unmark' : 'Mark'} this move
 					</button>
-					<button class="primary" onclick={submitMarks} disabled={pass === 1 && first.length === 0}>
+					<button
+						class="primary"
+						onclick={submitMarks}
+						disabled={pass === 1 && first.length === 0 && !reachedEnd}
+						title={pass === 1 && first.length === 0 && !reachedEnd
+							? 'Mark a move, or step through to the end of the game'
+							: undefined}
+					>
 						{pass === 1 ? `Done marking (${first.length})` : 'Done'}
 					</button>
 				{:else}

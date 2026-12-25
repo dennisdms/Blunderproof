@@ -74,6 +74,13 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 
+	// Done marking waits for a mark or for you to reach the end of the game.
+	const done = page.getByRole('button', { name: /^Done marking/ });
+	await expect(done).toBeDisabled();
+	await page.keyboard.press('End');
+	await expect(done).toBeEnabled();
+	await page.keyboard.press('Home');
+
 	// The hunt: a note on 1...e5, which gets marked (wrongly), then 2...Qh4.
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');

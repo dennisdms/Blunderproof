@@ -79,6 +79,8 @@
 				brushes,
 				// While editing, the shapes are the user's drawing and survive clicks to move pieces.
 				eraseOnClick: !onshapes,
+				// As on Chess.com, an arrow goes to any square, straight unless it's a knight's jump.
+				defaultSnapToValidMove: false,
 				shapes: onshapes ? shapes.map(toDraw) : [],
 				onChange: onshapes
 					? (drawn: DrawShape[]) =>
@@ -105,6 +107,41 @@
 		};
 	}
 
+	/** Redraws a straight knight-move arrow as an L: the long leg, then the short one. */
+	function bendKnightArrow(line: SVGLineElement) {
+		const n = (name: string) => Number(line.getAttribute(name));
+		const [x1, y1, x2, y2] = [n('x1'), n('y1'), n('x2'), n('y2')];
+		// The line stops short of the target square's center by under a third of a square, and
+		// squares are one unit apart, so rounding recovers the move.
+		const dx = Math.round(x2 - x1);
+		const dy = Math.round(y2 - y1);
+		if (Math.abs(dx * dy) !== 2) return;
+		const margin = Math.hypot(dx, dy) - Math.hypot(x2 - x1, y2 - y1);
+		const longX = Math.abs(dx) === 2;
+		const [cx, cy] = longX ? [x1 + dx, y1] : [x1, y1 + dy];
+		const [ex, ey] = longX
+			? [cx, y1 + dy - Math.sign(dy) * margin]
+			: [x1 + dx - Math.sign(dx) * margin, cy];
+		const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		for (const { name, value } of line.attributes)
+			if (!['x1', 'y1', 'x2', 'y2'].includes(name)) path.setAttribute(name, value);
+		path.setAttribute('d', `M${x1},${y1} L${cx},${cy} L${ex},${ey}`);
+		path.setAttribute('fill', 'none');
+		path.setAttribute('stroke-linejoin', 'round');
+		line.replaceWith(path);
+	}
+
+	// chessground draws every arrow as a straight line; bend the knight moves as they appear.
+	function bendKnightArrows(el: HTMLElement) {
+		const shapes = el.querySelector('svg.cg-shapes > g');
+		if (!shapes) return;
+		const bend = () => shapes.querySelectorAll('line').forEach(bendKnightArrow);
+		bend();
+		const observer = new MutationObserver(bend);
+		observer.observe(shapes, { childList: true });
+		return () => observer.disconnect();
+	}
+
 	// Created once; prop changes go through the effect below instead of re-running this attachment.
 	function board(el: HTMLElement) {
 		cg = untrack(() =>
@@ -125,7 +162,11 @@
 				}
 			})
 		);
-		return () => cg?.destroy();
+		const unbend = bendKnightArrows(el);
+		return () => {
+			unbend?.();
+			cg?.destroy();
+		};
 	}
 
 	$effect(() => {

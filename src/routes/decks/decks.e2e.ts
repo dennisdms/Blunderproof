@@ -135,6 +135,12 @@ test('draw arrows and highlight squares on a move; they persist', async ({ page 
 	await draw(page, 'f7', 'f7', 'Shift');
 	await expect(shapes(page, GREEN)).toHaveCount(1);
 	await expect(shapes(page, RED)).toHaveCount(1);
+	// A knight's arrow bends like its move: two squares up, then one to the left.
+	await expect(shapes(page, GREEN)).toHaveAttribute('d', /^M[^L]+L[^L]+L[^L]+$/);
+	// Any other arrow is straight, even to a square no piece could reach in one move.
+	await draw(page, 'a2', 'b5');
+	await expect(page.locator(`svg.cg-shapes line[stroke="${GREEN}"]`)).toHaveCount(1);
+	await draw(page, 'a2', 'b5');
 	await expect(page.getByText('Saved')).toBeVisible();
 
 	// A left click to play the next move keeps them on e4; the new move starts empty.

@@ -50,7 +50,6 @@
 	// Replaced, never changed in place: addMove clones it.
 	let tree = $state.raw<Tree>(gameTree(g.moves));
 	let path = $state<Path>([]);
-	let tab = $state<Tab>('moves');
 
 	// Where the review starts: the hunt, else the first moment not done, else it's done.
 	const resumeAt = review.targets.findIndex((t) => !t.cause);
@@ -63,6 +62,8 @@
 					? 'done'
 					: 'refute';
 	let step = $state<Step>(resume);
+	// The hunt starts on the notes, where you flag moves.
+	let tab = $state<Tab>(resume === 'hunt' ? 'notes' : 'moves');
 	let index = $state(Math.max(0, resumeAt));
 	const target = $derived(targets[index]);
 
@@ -84,11 +85,8 @@
 			!(pass === 2 && first.includes(ply))
 	);
 
-	// With nothing marked, the first look is done once you've stepped through to the end.
-	let reachedEnd = $state(false);
-	$effect(() => {
-		if (ply === g.moves.length) reachedEnd = true;
-	});
+	/** Whether the hunt's instructions are open, under the ? beside Flag. */
+	let help = $state(false);
 
 	function toggleMark() {
 		if (!markable || ply === undefined) return;
@@ -367,7 +365,7 @@
 					? { id: 'found', label: 'Found', symbol: '✓' }
 					: { id: 'wrong', label: 'Not here', symbol: '✗' };
 			}
-			return flagged ? { id: 'flag', label: 'Marked', symbol: '⚑' } : undefined;
+			return flagged ? { id: 'flag', label: 'Flagged', symbol: '⚑' } : undefined;
 		}
 		if (target) {
 			return target.found === 'revealed' || (!target.found && !flagged)
@@ -394,7 +392,7 @@
 		const el = e.target as HTMLElement | null;
 		if (el?.closest('input, textarea, select, [contenteditable]')) return;
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
-		if (step === 'hunt' && e.key === 'm') toggleMark();
+		if (step === 'hunt' && e.key === 'f') toggleMark();
 		else if (step === 'diagnose' && /^[1-7]$/.test(e.key)) cause = CAUSES[Number(e.key) - 1].id;
 		else return;
 		e.preventDefault();
@@ -456,6 +454,38 @@
 {/snippet}
 
 {#snippet notesTab()}
+	{#if step === 'hunt' && pass !== 'revealed'}
+		<div class="hunt">
+			{#if markable}
+				<button
+					class="flag"
+					class:flagged={ply !== undefined && marked.includes(ply)}
+					onclick={toggleMark}
+					aria-pressed={ply !== undefined && marked.includes(ply)}
+					title="F"
+				>
+					⚑ {ply !== undefined && marked.includes(ply) ? 'Flagged' : 'Flag this move'}
+				</button>
+			{/if}
+			<button
+				class="help"
+				onclick={() => (help = !help)}
+				aria-expanded={help}
+				aria-controls="hunt-help"
+				aria-label="How this works"
+				title="How this works"
+			>
+				?
+			</button>
+		</div>
+		{#if help}
+			<p id="hunt-help" class="muted">
+				Step through the game before the engine says anything. Flag the moves where you think you
+				went wrong: mistakes, and chances to punish theirs that you missed. Note what you were
+				thinking as you go. At the end of the game, the check finishes.
+			</p>
+		{/if}
+	{/if}
 	{#if ply && ply > 0 && mine(ply)}
 		<label class="note">
 			<span>What were you thinking at <San san={g.moves[ply - 1]} />?</span>
@@ -491,16 +521,10 @@
 				The analysis this review needs is gone. Analyse the game again with {engine.name}.
 			</p>
 		{:else if step === 'hunt'}
-			{#if pass === 1}
-				<p>
-					Step through the game before the engine says anything. Mark the moves where you think you
-					went wrong: mistakes, and chances to punish theirs that you missed. Note what you were
-					thinking as you go.
-				</p>
-			{:else if pass === 2}
+			{#if pass === 2}
 				<p class="verdict" role="status">
 					You found {foundFirst} of {targets.length}.{#if wrong.length}
-						{wrong.length} marked move{wrong.length === 1 ? ' isn’t' : 's aren’t'} critical.{/if}
+						{wrong.length} flagged move{wrong.length === 1 ? ' isn’t' : 's aren’t'} critical.{/if}
 					Look again: {targets.length - found.length} left.
 				</p>
 			{:else}
@@ -513,35 +537,16 @@
 						You found {found.length} of {targets.length}. The rest are marked in the move list.
 					{/if}
 					{#if wrong.length}
-						{wrong.length} marked move{wrong.length === 1 ? ' wasn’t' : 's weren’t'} critical.{/if}
+						{wrong.length} flagged move{wrong.length === 1 ? ' wasn’t' : 's weren’t'} critical.{/if}
 				</p>
 			{/if}
-			<div class="buttons">
-				{#if pass !== 'revealed'}
-					<button
-						onclick={toggleMark}
-						disabled={!markable}
-						aria-pressed={ply !== undefined && marked.includes(ply)}
-					>
-						<span class="key">M</span>
-						{ply !== undefined && marked.includes(ply) ? 'Unmark' : 'Mark'} this move
-					</button>
-					<button
-						class="primary"
-						onclick={submitMarks}
-						disabled={pass === 1 && first.length === 0 && !reachedEnd}
-						title={pass === 1 && first.length === 0 && !reachedEnd
-							? 'Mark a move, or step through to the end of the game'
-							: undefined}
-					>
-						{pass === 1 ? `Done marking (${first.length})` : 'Done'}
-					</button>
-				{:else}
+			{#if pass === 'revealed'}
+				<div class="buttons">
 					<button class="primary" disabled={saving} onclick={() => startMoments().catch(() => {})}>
 						Go through {targets.length === 1 ? 'it' : 'them'}
 					</button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		{:else if step === 'refute' || step === 'better'}
 			<p>
 				{#if step === 'refute'}
@@ -680,7 +685,10 @@
 	{caption}
 	{corner}
 	notes={notesTab}
-	{actions}
+	actions={step === 'hunt' && pass === 1 && review.evals && !saveError ? undefined : actions}
+	finish={step === 'hunt' && pass !== 'revealed' && ply === g.moves.length
+		? { label: pass === 1 ? 'Done flagging' : 'Done', onclick: submitMarks }
+		: undefined}
 />
 
 <style>
@@ -818,6 +826,36 @@
 		display: grid;
 		gap: var(--space-1);
 		font-size: var(--text-s);
+	}
+	.hunt {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	/* A small, quiet circled ? that brightens on hover or while open. */
+	.help {
+		display: grid;
+		place-items: center;
+		width: 1rem;
+		height: 1rem;
+		padding: 0;
+		border: 1px solid var(--fg-faint);
+		border-radius: 50%;
+		background: none;
+		font-size: var(--text-xs);
+		line-height: 1;
+		color: var(--fg-faint);
+	}
+	.help:hover:not(:disabled),
+	.help[aria-expanded='true'] {
+		background: none;
+		border-color: var(--fg-muted);
+		color: var(--fg-muted);
+	}
+	.flag.flagged {
+		border-color: var(--accent);
+		background: var(--accent-wash);
+		color: var(--fg);
 	}
 	.note textarea {
 		width: 100%;

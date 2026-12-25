@@ -62,6 +62,8 @@
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 		/** How long a move took, in seconds, for the move list. */
 		spent?: (path: Path) => number | undefined;
+		/** Turns Forward into a check that finishes, e.g. at the end of a game being reviewed. */
+		finish?: { label: string; onclick: () => void };
 	}
 
 	let {
@@ -88,7 +90,8 @@
 		evaluation: stored,
 		review,
 		mark,
-		spent
+		spent,
+		finish
 	}: Props = $props();
 
 	const GUTTER = 16;
@@ -282,9 +285,20 @@
 		<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 		</button>
-		<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-		</button>
+		{#if finish}
+			<button
+				class="finish"
+				onclick={finish.onclick}
+				aria-label={finish.label}
+				title={finish.label}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+			</button>
+		{:else}
+			<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+			</button>
+		{/if}
 		<button onclick={last} disabled={!next} aria-label="Last move" title="End">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7" /></svg>
 		</button>
@@ -553,6 +567,13 @@
 	.steps button:hover:not(:disabled) {
 		background: var(--bg-raised);
 		color: var(--fg);
+	}
+	.steps button.finish,
+	.steps button.finish:hover {
+		color: var(--green);
+	}
+	.steps button.finish svg {
+		stroke-width: 3;
 	}
 	.steps button:disabled {
 		color: var(--bg-hover);

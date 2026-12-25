@@ -21,6 +21,7 @@
 	--on-accent: #1d2021;
 	--danger: #fb4934;
 	--yellow: #fabd2f;
+	--green: #b8bb26;
 
 	/* The board: tan and rust, warm against the dark panels. */
 	--square-light: #c9a27a;
@@ -69,6 +70,7 @@
 		--on-accent: #fbf1c7;
 		--danger: #9d0006;
 		--yellow: #b57614;
+		--green: #79740e;
 		color-scheme: light;
 	}
 }

@@ -69,32 +69,34 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
 
 	await item(page, 'omega').getByRole('link').click();
-	await expect(page.getByText(/before the engine says anything/)).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true');
 	// The engine stays out of it: no eval bar, no Analysis tab, no classes.
 	await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 
-	// Done marking waits for a mark or for you to reach the end of the game.
-	const done = page.getByRole('button', { name: /^Done marking/ });
-	await expect(done).toBeDisabled();
-	await page.keyboard.press('End');
-	await expect(done).toBeEnabled();
-	await page.keyboard.press('Home');
+	// The instructions wait behind the ? beside Flag.
+	await expect(page.getByText(/before the engine says anything/)).toHaveCount(0);
+	await page.getByRole('button', { name: 'How this works' }).click();
+	await expect(page.getByText(/before the engine says anything/)).toBeVisible();
 
-	// The hunt: a note on 1...e5, which gets marked (wrongly), then 2...Qh4.
+	// The hunt: a note on 1...e5, which gets flagged (wrongly), then 2...Qh4, by its key.
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	await page.getByRole('tab', { name: 'Notes' }).click();
 	await page.getByRole('textbox').fill('Just a normal move.');
-	await page.getByRole('button', { name: 'Mark this move' }).click();
+	await page.getByRole('button', { name: 'Flag this move' }).click();
+	await expect(page.getByRole('button', { name: 'Flagged' })).toBeVisible();
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	await page.keyboard.press('m');
+	await page.keyboard.press('f');
 	await expect(page.locator('.moves .mark')).toHaveCount(2);
-	await page.getByRole('button', { name: 'Done marking (2)' }).click();
+	// At the end of the game, Forward turns into a check that finishes the hunt.
+	await expect(page.getByRole('button', { name: 'Done flagging' })).toHaveCount(0);
+	await page.keyboard.press('End');
+	await expect(page.getByRole('button', { name: 'Forward' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Done flagging' }).click();
 	await expect(page.getByRole('status')).toHaveText(
-		/You found it\.\s+1 marked move wasn’t critical/
+		/You found it\.\s+1 flagged move wasn’t critical/
 	);
 	await page.getByRole('button', { name: 'Go through it' }).click();
 

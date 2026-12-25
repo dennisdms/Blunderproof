@@ -103,6 +103,8 @@
 	/** The bar above can grow past `BAR` to fit what a page puts there; the board makes room. */
 	let aboveHeight = $state(BAR);
 	const BELOW = 8;
+	/** The bar below the board, if the page puts anything there. */
+	const below = $derived(caption || corner ? BAR : 0);
 	const PANEL_MIN = 300;
 	const PANEL_MAX = 440;
 	const STACKED = 760;
@@ -137,7 +139,7 @@
 	const board = $derived.by(() => {
 		// On a phone the board spans the screen, edge to edge.
 		if (stacked) return vw - 2 * left;
-		const tall = vh - top - Math.max(BAR, aboveHeight) - BAR - BELOW;
+		const tall = vh - top - Math.max(BAR, aboveHeight) - below - BELOW;
 		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
@@ -152,7 +154,7 @@
 			? undefined
 			: stacked
 				? `--board-size: ${board}px`
-				: `--board-size: ${board}px; --panel: ${panel}px; width: ${width}px; margin-left: ${shift}px`
+				: `--board-size: ${board}px; --panel: ${panel}px; --below: ${below}px; width: ${width}px; margin-left: ${shift}px`
 	);
 
 	const position = $derived(positionAt(tree, path));
@@ -206,9 +208,9 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : []),
 		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
-		{ id: 'moves', label: 'Moves' }
+		{ id: 'moves', label: 'Moves' },
+		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
@@ -409,7 +411,7 @@
 		--panel: minmax(18rem, 26rem);
 		display: grid;
 		grid-template-columns: var(--board-size) 24px var(--panel);
-		grid-template-rows: minmax(48px, auto) var(--board-size) 48px;
+		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px);
 		grid-template-areas:
 			'above . panel'
 			'board . panel'

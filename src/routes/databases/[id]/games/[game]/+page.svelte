@@ -192,10 +192,6 @@
 				{#if g.timeControl}<span>{formatTimeControl(g.timeControl)}</span>{/if}
 				{#if date}<span>{date}</span>{/if}
 				{#if data.opening}<span title={data.opening.eco}>{data.opening.name}</span>{/if}
-				{#if g.link}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another site -->
-					<a href={g.link} target="_blank" rel="noreferrer">View on {siteOf(g.link)}</a>
-				{/if}
 			</div>
 		</div>
 		<div class="controls">
@@ -216,12 +212,28 @@
 			{/if}
 			<form method="POST" action="?/side" use:enhance>
 				<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
-				<button class="flip" aria-label="Flip board" title="Flip board">
+				<button class="icon" aria-label="Flip board" title="Flip board">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
 					</svg>
 				</button>
 			</form>
+			{#if g.link}
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- another site -->
+				<a
+					href={g.link}
+					class="button icon"
+					target="_blank"
+					rel="noreferrer"
+					title="View on {siteOf(g.link)}"
+					aria-label="View on {siteOf(g.link)}"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+					</svg>
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{/if}
 			{#if form?.reviewError}<span class="error" role="alert">{form.reviewError}</span>{/if}
 			{@render clock('black')}
 		</div>
@@ -244,16 +256,6 @@
 	{evaluation}
 	mark={on ? mark : undefined}
 >
-	{#snippet caption()}
-		{#if ply === undefined}
-			Exploring a side line.
-		{:else}
-			{ply === 0
-				? 'Start of the game.'
-				: `Move ${Math.ceil(ply / 2)} of ${Math.ceil(g.moves.length / 2)}.`}
-		{/if}
-	{/snippet}
-
 	{#snippet review()}
 		<div class="analysis">
 			<h3>This game</h3>
@@ -361,17 +363,14 @@
 	}
 	.title {
 		display: grid;
-		justify-items: center;
 		gap: var(--space-1);
 		min-width: 0;
-		text-align: center;
 	}
 	h1 {
 		margin: 0;
 		font-size: var(--text-l);
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		gap: 0 var(--space-2);
 	}
 	.vs {
@@ -387,7 +386,6 @@
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		gap: 0 var(--space-3);
 		font-size: var(--text-s);
 		color: var(--fg-muted);
@@ -402,13 +400,13 @@
 		white-space: normal;
 		font-size: var(--text-s);
 	}
-	.flip {
+	.icon {
 		display: grid;
 		place-items: center;
 		height: 1.75rem;
 		padding: 0 var(--space-2);
 	}
-	.flip svg {
+	.icon svg {
 		width: 1rem;
 		height: 1rem;
 		fill: none;

@@ -186,6 +186,12 @@
 		min-width: 0;
 		padding: var(--space-6) var(--space-6) var(--space-12);
 	}
+	/* A board page fits the window: it sizes itself to end just above the bottom edge. */
+	@media (min-width: 761px) {
+		main:has(:global(.study)) {
+			padding-bottom: 0;
+		}
+	}
 	@media (max-width: 560px) {
 		.shell {
 			grid-template-columns: minmax(0, 1fr);

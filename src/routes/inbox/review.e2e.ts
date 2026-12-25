@@ -181,6 +181,7 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	const fan = `E2E-Fan-hand-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan, { until: '2024-01' });
 	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
+	await expect(page.locator('.cg-wrap')).toBeVisible(); // the list has Review buttons too
 
 	await page.getByRole('button', { name: 'Review', exact: true }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -193,4 +194,26 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	await expect(
 		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: 'mated' })
 	).toBeVisible();
+});
+
+test('review a game from its database’s list of games', async ({ page }) => {
+	test.setTimeout(60_000);
+	await install(page, 'Fake Stockfish');
+	const fan = `E2E-Fan-inbox-list-${test.info().repeatEachIndex}`;
+	await createDatabase(page, fan);
+	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
+	const game = page.getByRole('row', { name: /omega/ });
+	await expect(game.locator('.accuracy')).toHaveText('—');
+
+	// It's analysed first, which gives its accuracy too; then the button opens the review.
+	await game.getByRole('button', { name: 'Review' }).click();
+	await expect(game.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+	// The server analyses one game at a time, so other tests' analyses may go first.
+	await expect(game.getByRole('link', { name: 'Review', exact: true })).toBeVisible({
+		timeout: 30_000
+	});
+	await expect(game.locator('.accuracy')).toHaveText(/^\d+\.\d\s*\d+\.\d$/);
+	await game.getByRole('link', { name: 'Review', exact: true }).click();
+	await expect(page).toHaveURL(/\/review\//);
+	await expect(page.getByRole('button', { name: 'How this works' })).toBeVisible();
 });

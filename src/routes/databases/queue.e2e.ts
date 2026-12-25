@@ -26,10 +26,7 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 
 	// The database's page only says so beside each game.
 	const accuracy = (opponent: string) =>
-		page
-			.getByRole('row', { name: new RegExp(opponent) })
-			.getByRole('cell')
-			.last();
+		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await page.goto(url);
 	await expect(accuracy('mated')).toHaveText('analysing…');
 	await expect(accuracy('beta')).toHaveText('queued');
@@ -58,7 +55,7 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 	// The one running finishes; the removed ones were never analysed.
 	await expect(all).toContainText('Nothing running', { timeout: 20_000 });
 	await page.goto(url);
-	await expect(accuracy('mated')).toHaveText(/^\d+\.\d · \d+\.\d$/);
+	await expect(accuracy('mated')).toHaveText(/^\d+\.\d\s*\d+\.\d$/);
 	await expect(accuracy('alpha')).toHaveText('—');
 	await expect(accuracy('beta')).toHaveText('—');
 });

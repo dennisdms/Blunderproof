@@ -2,8 +2,10 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatMonth, formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
+	import { timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
 	import Sync from './Sync.svelte';
 
@@ -12,22 +14,30 @@
 	const d = $derived(data.database);
 	let confirming = $state(false);
 
-	// The games' analysis column follows the server while it has work here.
+	// The games' accuracy and reviews follow the server while it has work here.
 	$effect(() => {
-		if (!data.analysing) return;
+		if (!data.working) return;
 		const timer = setInterval(() => void invalidateAll(), 1000);
 		return () => clearInterval(timer);
 	});
 
-	/** The game's result for the database's player. */
-	function outcome(result: string, side: 'white' | 'black') {
-		if (result === '1/2-1/2') return { text: 'Draw', kind: 'draw' };
-		if (result === '1-0' || result === '0-1') {
-			const won = (result === '1-0') === (side === 'white');
-			return { text: won ? 'Won' : 'Lost', kind: won ? 'won' : 'lost' };
+	/** Each side's points, and how the game went for the database's player. */
+	function score(result: string, side: 'white' | 'black') {
+		if (result === '1/2-1/2') {
+			return { white: '½', black: '½', kind: 'draw', label: 'Draw', symbol: '=' };
 		}
-		return { text: '—', kind: '' };
+		if (result !== '1-0' && result !== '0-1') return undefined;
+		const won = (result === '1-0') === (side === 'white');
+		const [white, black] = result.split('-');
+		return {
+			white,
+			black,
+			...(won
+				? { kind: 'won', label: 'Won', symbol: '+' }
+				: { kind: 'lost', label: 'Lost', symbol: '−' })
+		};
 	}
+	const SIDES = ['white', 'black'] as const;
 	const date = (at: Date | null) =>
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -128,6 +138,7 @@
 		</p>
 	{/if}
 	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
+	{#if form?.reviewError}<p class="error notice" role="alert">{form.reviewError}</p>{/if}
 
 	<div class="filters">
 		<form method="GET" role="search">
@@ -149,45 +160,89 @@
 			<table>
 				<thead>
 					<tr>
-						<th scope="col">Date</th>
-						<th scope="col">Opponent</th>
-						<th scope="col">Color</th>
-						<th scope="col">Result</th>
-						<th scope="col">Time</th>
-						<th scope="col" class="n">Analysis</th>
+						<th scope="col" class="time"><span class="hidden">Time control</span></th>
+						<th scope="col">Players</th>
+						<th scope="col" class="c">Result</th>
+						<th scope="col" class="c">Accuracy</th>
+						<th scope="col" class="c moves">Moves</th>
+						<th scope="col" class="n date">Date</th>
+						<th scope="col"><span class="hidden">Review</span></th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.games as g (g.id)}
-						{@const white = g.side === 'white'}
-						{@const o = outcome(g.result, g.side)}
+						{@const s = score(g.result, g.side)}
 						<tr>
-							<td>
+							<td class="time">
+								<TimeIcon speed={timeClass(g.timeControl)} />
+								<span class="control">{formatTimeControl(g.timeControl)}</span>
+							</td>
+							<td class="players">
 								<a href={resolve('/databases/[id]/games/[game]', { id: d.id, game: g.id })}>
-									{date(g.playedAt)}
+									{#each SIDES as side (side)}
+										{@const elo = side === 'white' ? g.whiteElo : g.blackElo}
+										<span class="player">
+											<span
+												class="swatch {side}"
+												class:winner={s?.[side] === '1'}
+												title={side === 'white' ? 'White' : 'Black'}
+											></span>
+											<span class="name">{g[side]}</span>
+											{#if elo}<span class="elo">({elo})</span>{/if}
+										</span>
+									{/each}
 								</a>
 							</td>
-							<td>
-								{white ? g.black : g.white}{#if white ? g.blackElo : g.whiteElo}<span class="elo">
-										{white ? g.blackElo : g.whiteElo}
-									</span>{/if}
-							</td>
-							<td class="color">
-								<span class="swatch {g.side}" aria-hidden="true"></span>{white ? 'White' : 'Black'}
-							</td>
-							<td class="result {o.kind}">{o.text}</td>
-							<td class="mono">{formatTimeControl(g.timeControl)}</td>
-							<td class="n analysis {g.analysis?.status}">
-								{#if !g.analysis}
-									<span class="muted">—</span>
-								{:else if g.analysis.status === 'done'}
-									<span title="Your accuracy">{g.analysis.accuracy?.toFixed(1) ?? '—'}</span>
-									<span class="vs">·</span>
-									<span class="theirs" title="Opponent's accuracy">
-										{g.analysis.opponentAccuracy?.toFixed(1) ?? '—'}
+							<td class="c">
+								{#if s}
+									<span class="result">
+										<span class="pair"><span>{s.white}</span><span>{s.black}</span></span>
+										<span class="outcome {s.kind}" role="img" aria-label={s.label} title={s.label}>
+											{s.symbol}
+										</span>
 									</span>
 								{:else}
-									{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[g.analysis.status]}
+									<span class="muted">—</span>
+								{/if}
+							</td>
+							<td class="c accuracy">
+								{#if g.analysis?.status === 'done'}
+									<span class="pair">
+										{#each SIDES as side (side)}
+											<span title="{g[side]}’s accuracy">
+												{g.analysis[side]?.toFixed(1) ?? '—'}
+											</span>
+										{/each}
+									</span>
+								{:else if g.analysis}
+									<span class="status" class:error={g.analysis.status === 'failed'}>
+										{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[
+											g.analysis.status
+										]}
+									</span>
+								{:else}
+									<span class="muted">—</span>
+								{/if}
+							</td>
+							<td class="c moves">{g.moves}</td>
+							<td class="n date">{date(g.playedAt)}</td>
+							<td class="n review">
+								{#if g.review?.status === 'preparing'}
+									<button disabled>Preparing…</button>
+								{:else if g.review}
+									<a
+										class="button"
+										class:primary={g.review.status === 'inbox'}
+										href={resolve('/review/[id]', { id: g.review.id })}
+									>
+										{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
+									</a>
+								{:else}
+									<form method="POST" action="?/review" use:enhance>
+										<input type="hidden" name="game" value={g.id} />
+										<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
+										<button>Review</button>
+									</form>
 								{/if}
 							</td>
 						</tr>
@@ -291,20 +346,9 @@
 	td.n {
 		text-align: right;
 	}
-	.analysis {
-		font-family: var(--mono);
-		font-size: var(--text-s);
-	}
-	.analysis .vs,
-	.analysis .theirs {
-		color: var(--fg-faint);
-	}
-	.analysis.queued,
-	.analysis.running {
-		color: var(--fg-faint);
-	}
-	.analysis.failed {
-		color: var(--danger);
+	th.c,
+	td.c {
+		text-align: center;
 	}
 	.filters {
 		display: flex;
@@ -339,9 +383,15 @@
 		border-bottom: 1px solid var(--border);
 	}
 	td {
-		padding: var(--space-2) var(--space-4);
+		padding: var(--space-3) var(--space-4);
 		border-bottom: 1px solid var(--border);
 		white-space: nowrap;
+	}
+	tbody tr {
+		position: relative;
+	}
+	tbody tr:nth-child(even) {
+		background: var(--bg);
 	}
 	tbody tr:last-child td {
 		border-bottom: none;
@@ -349,23 +399,60 @@
 	tbody tr:hover {
 		background: var(--bg-raised);
 	}
-	.elo {
-		margin-left: var(--space-2);
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
+	.hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
-	.color {
+	/* The time control, under an icon for how fast it is. */
+	.time {
+		width: 1%;
+		text-align: center;
+	}
+	.control {
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--fg-muted);
+	}
+	/* White over Black, as are their points and accuracy beside them. */
+	.players {
+		width: 100%;
+		max-width: 0;
+	}
+	.players a {
+		display: grid;
+		gap: var(--space-1);
+		color: var(--fg);
+		text-decoration: none;
+	}
+	/* The whole row opens the game. */
+	.players a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.player {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-weight: 600;
+	}
+	.elo {
 		color: var(--fg-muted);
 	}
 	.swatch {
-		display: inline-block;
-		width: 0.7em;
-		height: 0.7em;
-		margin-right: var(--space-2);
-		border: 1px solid var(--fg-faint);
+		flex: none;
+		width: 0.8em;
+		height: 0.8em;
 		border-radius: 2px;
-		vertical-align: -0.05em;
+		box-shadow: 0 0 0 1px var(--fg-faint);
 	}
 	.swatch.white {
 		background: var(--eval-white);
@@ -373,17 +460,46 @@
 	.swatch.black {
 		background: var(--eval-black);
 	}
-	.result.won {
-		color: var(--fg);
+	.swatch.winner {
+		box-shadow: 0 0 0 2px var(--green);
+	}
+	.pair {
+		display: inline-grid;
+		gap: var(--space-1);
 		font-weight: 600;
 	}
-	.result.lost,
-	.result.draw {
+	.result {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.outcome {
+		display: grid;
+		place-items: center;
+		width: 1.1rem;
+		height: 1.1rem;
+		border-radius: 3px;
+		background: var(--fg-muted);
+		color: var(--bg-deep);
+		font-weight: 700;
+		line-height: 1;
+	}
+	.outcome.won {
+		background: var(--green);
+	}
+	.outcome.lost {
+		background: var(--danger);
+	}
+	.status {
+		font-size: var(--text-s);
+	}
+	.status:not(.error) {
 		color: var(--fg-muted);
 	}
-	.mono {
-		font-family: var(--mono);
-		font-size: var(--text-s);
+	/* Above the row's link. */
+	.review > * {
+		position: relative;
+		z-index: 1;
 	}
 	.pages {
 		display: flex;
@@ -403,14 +519,55 @@
 		align-items: baseline;
 		gap: var(--space-3);
 	}
-	@media (max-width: 560px) {
-		th:nth-child(5),
-		td:nth-child(5) {
-			display: none;
-		}
+	@media (max-width: 720px) {
 		th,
 		td {
 			padding-inline: var(--space-2);
+		}
+		.moves {
+			display: none;
+		}
+	}
+	/* On a phone the date and Review go under the players, leaving room for their names. */
+	@media (max-width: 560px) {
+		thead {
+			display: none;
+		}
+		table,
+		tbody {
+			display: block;
+		}
+		tbody tr {
+			display: grid;
+			grid-template-columns: 3.5rem minmax(0, 1fr) auto auto;
+			align-items: center;
+			gap: var(--space-2);
+			padding: var(--space-3) var(--space-2);
+			border-bottom: 1px solid var(--border);
+		}
+		tbody tr:last-child {
+			border-bottom: none;
+		}
+		tbody td {
+			padding: 0;
+			border: none;
+		}
+		.time,
+		.players {
+			width: auto;
+			max-width: none;
+		}
+		.accuracy {
+			min-width: 3rem;
+		}
+		td.date {
+			grid-column: 2;
+			text-align: left;
+			font-size: var(--text-s);
+			color: var(--fg-muted);
+		}
+		.review {
+			grid-column: 3 / -1;
 		}
 	}
 </style>

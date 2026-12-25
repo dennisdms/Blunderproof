@@ -1,13 +1,14 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { listAnalyses, prepareReviews, startAnalysis } from '#lib/server/analyses.js';
+import { listAnalyses } from '#lib/server/analyses.js';
 import { getDatabase, hasGame } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
-import { analysisSetup, engineRefs } from '#lib/server/engine-refs.js';
+import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
 import { getGame, setSide } from '#lib/server/games.js';
 import { openingOf } from '#lib/server/openings/index.js';
-import { getReview, requestReview, reviewOfGame, reviewsOfGame } from '#lib/server/reviews.js';
+import { getReview, reviewOfGame, reviewsOfGame } from '#lib/server/reviews.js';
 import { getSetting } from '#lib/server/settings.js';
+import { startReview } from '#lib/server/start-review.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -47,28 +48,14 @@ export const actions: Actions = {
 		const database = getDatabase(db(), params.id);
 		if (!database || !hasGame(db(), database.id, params.game)) error(404, 'Game not found');
 		const game = getGame(db(), params.game, database.username)!;
-		const analyses = listAnalyses(db(), game.id);
-		const picked = formText(await request.formData(), 'engine');
-		const engines = (await engineRefs()).filter((e) => e.kind === 'search');
-		const done =
-			analyses.find((a) => a.engineId === picked && a.status === 'done') ??
-			analyses.find((a) => a.status === 'done');
-		const engineId = reviewOfGame(db(), game.id)?.engineId ?? done?.engineId ?? picked;
-		const r = requestReview(db(), {
+		const { id, error: reviewError } = await startReview(db(), {
 			gameId: game.id,
 			databaseId: database.id,
-			engineId,
 			side: game.side,
-			manual: true
+			engine: formText(await request.formData(), 'engine')
 		});
-		if (r.status !== 'waiting') redirect(303, `/review/${r.id}`);
-		// Waiting: with the analysis done, its lines are worked out next; else the analysis comes first.
-		const mine = analyses.find((a) => a.engineId === r.engineId);
-		if (mine?.status === 'done') return prepareReviews(db(), analysisSetup);
-		if (mine?.status === 'queued' || mine?.status === 'running') return;
-		const engine = engines.find((e) => e.id === r.engineId);
-		if (!engine) return fail(400, { reviewError: 'Install an engine to analyse the game first.' });
-		startAnalysis(db(), analysisSetup, game.id, engine, getSetting(db(), 'analysisDepth'));
+		if (id) redirect(303, `/review/${id}`);
+		if (reviewError) return fail(400, { reviewError });
 	},
 	side: async ({ params, request }) => {
 		const side = (await request.formData()).get('side');

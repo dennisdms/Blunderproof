@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import type { ParsedGame } from '../games';
 import type { Db } from './db/open';
-import { analysis, databaseGame, game, type GameRow } from './db/schema';
+import { analysis, databaseGame, game, review, type GameRow } from './db/schema';
 
 export const PAGE_SIZE = 100;
 
@@ -91,7 +91,9 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			result: game.result,
 			timeControl: game.timeControl,
 			playedAt: game.playedAt,
-			side: game.side
+			side: game.side,
+			/** Full moves, a last one by White alone included. */
+			moves: sql<number>`(json_array_length(${game.moves}) + 1) / 2`
 		})
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
@@ -107,27 +109,53 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			.innerJoin(game, eq(game.id, databaseGame.gameId))
 			.where(and(...where))
 			.get()?.n ?? 0;
-	const shown = analysesShown(
-		db,
-		rows.map((g) => g.id),
-		filter.engine
-	);
+	const ids = rows.map((g) => g.id);
+	const shown = analysesShown(db, ids, filter.engine);
+	const reviews = reviewsShown(db, ids);
 	return {
 		games: rows.map((g) => {
-			const side = sideOf(g, player);
 			const a = shown.get(g.id);
 			return {
 				...g,
-				side,
-				analysis: a && {
-					status: a.status,
-					accuracy: side === 'white' ? a.accuracyWhite : a.accuracyBlack,
-					opponentAccuracy: side === 'white' ? a.accuracyBlack : a.accuracyWhite
-				}
+				side: sideOf(g, player),
+				analysis: a && { status: a.status, white: a.accuracyWhite, black: a.accuracyBlack },
+				review: reviews.get(g.id)
 			};
 		}),
 		total
 	};
+}
+
+/**
+ * Each game's latest review: `preparing` while its analysis or lines are worked out. One whose
+ * analysis failed or is gone is left out, as it has to be asked for again.
+ */
+function reviewsShown(db: Db, gameIds: string[]) {
+	const rows = db
+		.select({
+			id: review.id,
+			gameId: review.gameId,
+			status: review.status,
+			analysis: analysis.status
+		})
+		.from(review)
+		.leftJoin(
+			analysis,
+			and(eq(analysis.gameId, review.gameId), eq(analysis.engineId, review.engineId))
+		)
+		.where(inArray(review.gameId, gameIds))
+		.orderBy(asc(review.addedAt), asc(sql`${review}.rowid`))
+		.all();
+	const shown = new Map<
+		string,
+		{ id: string; status: 'preparing' | 'inbox' | 'reviewed' | 'archived' }
+	>();
+	for (const { id, gameId, status, analysis } of rows) {
+		if (status !== 'waiting') shown.set(gameId, { id, status });
+		else if (analysis && analysis !== 'failed') shown.set(gameId, { id, status: 'preparing' });
+		else shown.delete(gameId);
+	}
+	return shown;
 }
 
 /**

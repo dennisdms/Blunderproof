@@ -5,13 +5,13 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	const fan = `E2E-Fan-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan, { skip: ['bullet'] });
 
-	// Blitz and rapid come in; Chess960 and bullet don't. Each is seen from the fan's side.
+	// Blitz and rapid come in; Chess960 and bullet don't. White is always on top.
 	await expect(page.getByRole('status')).toHaveText('3 new games.');
 	await expect(page.getByText(/Through Feb 2024, synced just now/)).toBeVisible();
 	await expect(page).not.toHaveURL(/sync=/);
 	const row = (opponent: string) => page.getByRole('row', { name: new RegExp(opponent) });
-	await expect(row('alpha')).toContainText('White');
-	await expect(row('beta')).toContainText('Black');
+	await expect(row('alpha').locator('.name')).toHaveText([fan, 'alpha']);
+	await expect(row('beta').locator('.name')).toHaveText(['beta', fan]);
 	await expect(page.getByRole('row', { name: /gamma|delta/ })).toHaveCount(0);
 
 	// Sync fetches February again and everything since.

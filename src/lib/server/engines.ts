@@ -345,7 +345,7 @@ export async function deleteEngine(dir: string, id: string) {
 }
 
 export type SessionEvent =
-	| { type: 'ready'; name: string }
+	| { type: 'ready' }
 	| { type: 'info'; fen: string; line: string }
 	/** The search of a position finished, without being stopped for another one. */
 	| { type: 'done'; fen: string }
@@ -416,7 +416,7 @@ export class Session {
 			this.#proc.send('isready');
 		} else if (line === 'readyok' && !this.#ready) {
 			this.#ready = true;
-			this.emit({ type: 'ready', name: this.engine.name });
+			this.emit({ type: 'ready' });
 			this.#go();
 		} else if (line.startsWith('bestmove')) {
 			this.#searching = false;

@@ -370,6 +370,14 @@ export const finish = (db: Db, id: string) =>
 		.where(eq(review.id, id))
 		.run();
 
+/** Throws away the notes of a review under way; it stays in the inbox. */
+export const cancel = (db: Db, id: string) =>
+	db
+		.update(review)
+		.set({ notes: {} })
+		.where(and(eq(review.id, id), eq(review.status, 'inbox')))
+		.run();
+
 /** Takes a game out of the inbox without reviewing it. */
 export const archive = (db: Db, id: string) =>
 	db

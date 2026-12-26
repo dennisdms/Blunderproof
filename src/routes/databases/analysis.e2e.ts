@@ -53,6 +53,9 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.getByRole('switch', { name: 'Analysis' }).click();
 	await expect(graph).toHaveCount(0);
 	await expect(accuracy).toHaveCount(0);
+	// Only blurred stand-ins are left, with none of the game's numbers.
+	await expect(page.getByRole('rowheader', { name: 'Blunder' })).toBeVisible();
+	await expect(page.locator('table td .ghost').first()).toHaveText('80.0');
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await expect(page.locator('.moves .mark')).toHaveCount(0);

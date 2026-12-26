@@ -14,6 +14,8 @@
 		visible?: (path: Path) => boolean;
 		/** Shows comments inline after their moves. */
 		comments?: boolean;
+		/** Whether there's a note on the whole game: a way back to the start then leads the list. */
+		startNoted?: boolean;
 		/** Shown while there are no moves. */
 		empty?: string;
 		/** A mark after a move, like its class in a game review. */
@@ -29,6 +31,7 @@
 		onselect,
 		visible = () => true,
 		comments = true,
+		startNoted = false,
 		empty = 'No moves yet. Play the first move on the board.',
 		mark,
 		spent
@@ -100,17 +103,32 @@
 	because they aren't drilled.
 -->
 
+{#snippet noteIcon()}
+	<svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true">
+		<path d="M5 4h14v11l-5 5H5zM19 15h-5v5M9 9h6M9 13h3" />
+	</svg>
+{/snippet}
+
 {#snippet button(node: MoveNode, path: Path, ply: number, main: boolean)}
+	{@const noted = !comments && Boolean(node.comment)}
+	{@const drawn = !comments && !noted && Boolean(node.shapes?.length)}
 	<button
 		type="button"
 		class="move"
 		class:current={path.join(',') === currentKey}
 		class:undrilled={!main && turnAt(ply) === color}
-		class:noted={!comments && Boolean(node.comment || node.shapes?.length)}
+		class:noted
+		class:drawn
 		data-san={node.san}
 		aria-label={node.san}
 		aria-current={path.join(',') === currentKey ? 'step' : undefined}
-		title={!main && turnAt(ply) === color ? 'Alternative: kept, but not drilled' : undefined}
+		title={!main && turnAt(ply) === color
+			? 'Alternative: kept, but not drilled'
+			: noted
+				? 'Has a note'
+				: drawn
+					? 'Has arrows or highlights'
+					: undefined}
 		onclick={() => onselect(path)}
 	>
 		<San san={node.san} />
@@ -125,6 +143,7 @@
 				{m.symbol}
 			</span>
 		{/if}
+		{#if noted}{@render noteIcon()}{/if}
 	</button>
 {/snippet}
 
@@ -163,6 +182,18 @@
 {/snippet}
 
 <div class="moves">
+	{#if startNoted}
+		<button
+			type="button"
+			class="move start"
+			class:current={current.length === 0}
+			aria-label="Start"
+			title="Has a note"
+			onclick={() => onselect([])}
+		>
+			Start {@render noteIcon()}
+		</button>
+	{/if}
 	{#if shownChildren(tree, []).length === 0}
 		{#if empty}<p class="empty">{empty}</p>{/if}
 	{:else}
@@ -328,16 +359,35 @@
 		color: var(--accent);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 	}
-	/* A small dot marks moves with a note when notes aren't shown inline. */
-	.move.noted::after {
+	/* A small dot marks moves with only arrows or highlights on the board. */
+	.move.drawn::after {
 		content: '';
 		display: inline-block;
 		width: 0.3em;
 		height: 0.3em;
 		margin-left: 0.15em;
 		border-radius: 50%;
-		background: var(--yellow);
+		background: var(--fg-muted);
 		vertical-align: super;
+	}
+	/* Marks moves with a note when notes aren't shown inline. */
+	.note-icon {
+		width: 0.8125rem;
+		height: 0.8125rem;
+		margin-left: 0.3em;
+		vertical-align: -0.1em;
+		fill: none;
+		stroke: var(--fg-muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	/* Before the first move, when there's a note on the whole game. */
+	.start {
+		display: flex;
+		align-items: center;
+		margin: 0 0 var(--space-1) 4.4em;
+		color: var(--fg-muted);
 	}
 	.move.undrilled:not(.current) {
 		color: var(--fg-faint);

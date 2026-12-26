@@ -6,6 +6,8 @@ import { analysis, database, review } from './db/schema';
 import { storeGames } from './games';
 import {
 	archive,
+	cancel,
+	finish,
 	getReview,
 	inboxCount,
 	listArchived,
@@ -184,6 +186,17 @@ describe('reviews', () => {
 		expect(listReviewed(db)).toEqual([
 			expect.objectContaining({ id, found: 1, targets: 1, result: 'lost' })
 		]);
+	});
+
+	it('cancels a review under way, throwing its notes away, but never a finished one', () => {
+		const { db, id } = setup();
+		setNotes(db, id, { 0: 'Too fast.', 4: 'Oops.' });
+		cancel(db, id);
+		expect(getReview(db, id)).toMatchObject({ status: 'inbox', notes: {} });
+		setNotes(db, id, { 4: 'Oops.' });
+		finish(db, id);
+		cancel(db, id);
+		expect(getReview(db, id)!.notes).toEqual({ 4: 'Oops.' });
 	});
 
 	it('archives a game out of the inbox, and puts it back', () => {

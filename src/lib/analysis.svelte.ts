@@ -15,8 +15,6 @@ interface Position {
 export class Analysis {
 	status = $state<'starting' | 'ready' | 'error'>('starting');
 	error = $state<string>();
-	/** The name the engine gives itself. */
-	name = $state<string>();
 	/** The engine's best lines in the position last asked about, best first. */
 	lines = $state<EngineLine[]>([]);
 	/** For human-like engines: the moves people are likely to play there, most likely first. */
@@ -34,12 +32,8 @@ export class Analysis {
 		const query = `engine=${encodeURIComponent(engine.id)}${rating ? `&rating=${rating}` : ''}`;
 		this.#source = new EventSource(`/analysis?${query}`);
 		this.#source.addEventListener('ready', (e) => {
-			const { session, name } = JSON.parse((e as MessageEvent<string>).data) as {
-				session: string;
-				name: string;
-			};
+			const { session } = JSON.parse((e as MessageEvent<string>).data) as { session: string };
 			this.#session = session;
-			this.name = name;
 			this.status = 'ready';
 			this.#post();
 		});

@@ -10,7 +10,8 @@ import { install, preset } from '../engines.helpers';
 async function pick(page: Page, name: string) {
 	const picker = page.getByLabel('Engine');
 	if (await picker.count()) await picker.selectOption({ label: name });
-	else await expect(page.locator('.analysis')).toContainText(name);
+	// With one engine there's nothing to pick.
+	else await expect(page.getByRole('switch', { name: 'Analysis' })).toBeEnabled();
 }
 
 async function newDeck(page: Page) {
@@ -48,6 +49,7 @@ test('install Stockfish and analyse a deck with it', async ({ page }) => {
 	if ((await toggle.getAttribute('aria-checked')) === 'true') await toggle.click();
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
 	await pick(page, 'Fake Stockfish');
+	await expect(page.locator('.lines .ghost')).toHaveCount(5);
 	await toggle.click();
 	const lines = page.getByRole('list', { name: 'Engine lines' });
 	await expect(lines).toContainText('+0.35');
@@ -61,10 +63,25 @@ test('install Stockfish and analyse a deck with it', async ({ page }) => {
 	await click(page, 'd2');
 	await click(page, 'd4');
 	await expect(lines).toContainText('+1.20'); // −1.20 for Black, to move, is +1.20 from White's side
+	// The lines take the same room before the engine has started as after.
+	let start = () => {};
+	const held = new Promise<void>((resolve) => (start = resolve));
+	await page.route(/\/analysis\?/, async (route) => {
+		await held;
+		await route.continue();
+	});
 	await page.reload();
 	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	await expect(lines).toBeVisible();
+	// Every line is a blurred stand-in, until its own comes in.
+	const ghosts = page.locator('.lines .ghost.loading');
+	await expect(ghosts).toHaveCount(5);
+	const height = (await lines.boundingBox())!.height;
+	start();
 	await expect(lines).toContainText('+0.35');
+	await expect(ghosts).toHaveCount(4); // the stand-in engine gives one
+	expect((await lines.boundingBox())!.height).toBe(height);
 });
 
 test('install Maia and see the moves players at a rating are likely to make', async ({ page }) => {

@@ -73,7 +73,7 @@ describe('engines', () => {
 		});
 
 		expect(await events(engine, 3)).toEqual([
-			{ type: 'ready', name: 'Fake Stockfish' },
+			{ type: 'ready' },
 			{
 				type: 'info',
 				fen: START,

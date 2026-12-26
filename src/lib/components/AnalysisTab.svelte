@@ -53,7 +53,7 @@
 	const unpreview = () => onpreview?.([]);
 
 	// Always as many rows as lines asked for, empty until each comes in, so the list keeps its size
-	// as you move through a game instead of collapsing and growing back.
+	// from the engine starting up to moving through a game.
 	const lines = $derived(
 		Array.from({ length: LINES }, (_, i) => {
 			const l = analysis?.lines[i];
@@ -68,6 +68,22 @@
 			.slice(0, 8)
 			.flatMap((m) => pvSans(pos, [m.uci]).map((san) => ({ ...m, san })))
 	);
+	/** Whether what's missing is on its way, rather than waiting for the switch. */
+	const loading = $derived(on && analysis?.status !== 'error');
+	/** How many moves there are here, as there can't be more lines than that. */
+	const legal = $derived([...pos.allDests().values()].reduce((n, to) => n + to.size(), 0));
+	/** Rows with a stand-in for as long as they're empty. */
+	const expected = $derived(on ? legal : Infinity);
+
+	// Made up, to blur: the shape of lines and likely moves.
+	const GHOST_LINES = [
+		'1. e4 e5 2. ♘f3 ♘c6 3. ♗b5 a6',
+		'1. d4 d5 2. c4 e6 3. ♘c3 ♘f6',
+		'1. ♘f3 d5 2. g3 ♘f6 3. ♗g2 e6',
+		'1. c4 e5 2. ♘c3 ♘f6 3. ♘f3 ♘c6',
+		'1. e3 ♘f6 2. ♘f3 g6 3. d4 ♗g7'
+	];
+	const GHOST_LIKELY = [42, 21, 12, 9, 6, 4, 3, 2];
 </script>
 
 <div class="analysis">
@@ -82,8 +98,12 @@
 			<span class="track"><span class="knob"></span></span>
 			Analysis
 		</button>
-		{#if on && !human && analysis?.status === 'ready' && analysis.depth > 0}
-			<span class="depth">depth {analysis.depth}</span>
+		{#if engines.length > 0 && !human && !(on && (outcome || analysis?.status === 'error'))}
+			{#if on && analysis && analysis.depth > 0}
+				<span class="depth" title={engine?.name}>depth {analysis.depth}</span>
+			{:else}
+				<span class="depth ghost" class:loading aria-hidden="true">depth 20</span>
+			{/if}
 		{/if}
 	</div>
 
@@ -94,8 +114,6 @@
 				{#each engines as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
 			</select>
 		</label>
-	{:else if engine}
-		<p class="muted small">{analysis?.name ?? engine.name}</p>
 	{/if}
 	{#if engine?.ratings?.length && rating}
 		<label class="pick">
@@ -106,78 +124,80 @@
 		</label>
 	{/if}
 
-	{#if engines.length === 0}
-		<p class="muted">
-			The server has no engines yet. <a href={resolve('/settings')}>Add an engine</a> to see its evaluation
-			and best lines here.
-		</p>
-	{:else if !on}
-		<p class="muted">
-			{human
-				? 'Turn on analysis to see the moves players at this level are likely to make here.'
-				: 'Turn on analysis to see the engine’s best lines in this position.'}
-		</p>
-	{:else if analysis?.status === 'error'}
-		<p class="error" role="alert">{analysis.error}</p>
-	{:else if outcome}
-		<p>{outcome.winner ? 'Checkmate.' : 'Draw.'} There’s nothing to analyse.</p>
-	{:else if human}
-		{#if analysis?.status !== 'ready' || likely.length === 0}
-			<p class="muted">Thinking…</p>
-		{:else}
-			<ol class="likely" aria-label="Likely moves">
+	<!-- As tall whatever it says, so nothing under it moves. -->
+	<div class="result" class:human aria-busy={loading} style:--lines={LINES}>
+		{#if engines.length === 0}
+			<p class="muted">
+				The server has no engines yet. <a href={resolve('/settings')}>Add an engine</a> to see its evaluation
+				and best lines here.
+			</p>
+		{:else if on && analysis?.status === 'error'}
+			<p class="error" role="alert">{analysis.error}</p>
+		{:else if on && outcome}
+			<p>{outcome.winner ? 'Checkmate.' : 'Draw.'} There’s nothing to analyse.</p>
+		{:else if human}
+			<ol class="likely" aria-label={on ? 'Likely moves' : undefined} aria-hidden={!on}>
 				{#each likely as m (m.uci)}
 					<li onpointerenter={() => preview([m.uci])} onpointerleave={unpreview}>
 						<span class="move"><San san={m.san} /></span>
 						<span class="bar"><span style:width="{m.percent}%"></span></span>
 						<span class="percent">{Math.round(m.percent)}%</span>
 					</li>
+				{:else}
+					{#each GHOST_LIKELY.slice(0, expected) as percent (percent)}
+						<li class="ghost" class:loading aria-hidden="true">
+							<span class="move">♘f3</span>
+							<span class="bar"><span style:width="{percent}%"></span></span>
+							<span class="percent">{percent}%</span>
+						</li>
+					{/each}
 				{/each}
 			</ol>
 			<p class="muted small">
 				How often players rated about {rating} choose each move, as Maia predicts.
 			</p>
-		{/if}
-	{:else if analysis?.status !== 'ready'}
-		<p class="muted">Thinking…</p>
-	{:else}
-		<ol class="lines" aria-label="Engine lines">
-			{#each lines as l, rank (rank)}
-				{#if !l}
-					<li class="waiting" aria-hidden="true">
-						<span class="score"></span><span class="pv"></span>
-					</li>
-				{:else}
-					<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
-						<span
-							class="score"
-							class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
-						>
-							{formatScore(l.score)}
-						</span>
-						<span class="pv">
-							{#each l.sans as san, i (i)}
-								{@const p = ply + i}
-								<!-- A move and its number stay together when the line wraps. -->
-								<span class="step">
-									{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
-									{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
-									<span
-										class="ply"
-										role="presentation"
-										onpointerenter={() => preview(l.pv, i + 1)}
-										onpointerleave={() => preview(l.pv)}
-									>
-										<San {san} />
+		{:else}
+			<ol class="lines" aria-label={on ? 'Engine lines' : undefined} aria-hidden={!on}>
+				{#each lines as l, rank (rank)}
+					{#if !l}
+						<li class:ghost={rank < expected} class:loading aria-hidden="true">
+							{#if rank < expected}
+								<span class="score">+0.30</span>
+								<span class="pv">{GHOST_LINES[rank % GHOST_LINES.length]}</span>
+							{/if}
+						</li>
+					{:else}
+						<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
+							<span
+								class="score"
+								class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
+							>
+								{formatScore(l.score)}
+							</span>
+							<span class="pv">
+								{#each l.sans as san, i (i)}
+									{@const p = ply + i}
+									<!-- Kept whole: a move that doesn't fit is left out with its number. -->
+									<span class="step">
+										{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
+										{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
+										<span
+											class="ply"
+											role="presentation"
+											onpointerenter={() => preview(l.pv, i + 1)}
+											onpointerleave={() => preview(l.pv)}
+										>
+											<San {san} />
+										</span>
 									</span>
-								</span>
-							{/each}
-						</span>
-					</li>
-				{/if}
-			{/each}
-		</ol>
-	{/if}
+								{/each}
+							</span>
+						</li>
+					{/if}
+				{/each}
+			</ol>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -192,11 +212,24 @@
 	.analysis p {
 		margin: 0;
 	}
+	/* Room for every line, each a row. */
+	.result {
+		--row: 1.75rem;
+		position: relative;
+		min-height: calc(var(--lines) * var(--row));
+	}
+	/* Room for the eight likeliest moves, and what they are under them. */
+	.result.human {
+		display: grid;
+		grid-template-rows: 13.5rem auto;
+		gap: var(--space-3);
+		min-height: 16.5rem;
+	}
 	.head {
+		min-height: 1.5rem;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
+		gap: var(--space-3);
 	}
 	.switch {
 		display: inline-flex;
@@ -240,6 +273,7 @@
 		transform: translateX(0.875rem);
 	}
 	.depth {
+		margin-left: auto;
 		font-size: var(--text-xs);
 		color: var(--fg-muted);
 		padding: 0.05rem var(--space-2);
@@ -265,24 +299,21 @@
 		margin: 0 calc(-1 * var(--space-2));
 		padding: 0;
 	}
-	/* Tight rows, as chess.com has them, each line wrapping to a second row so more of it fits. */
+	/* One row each, cut off where the panel ends. */
 	.lines li {
 		display: flex;
 		gap: var(--space-2);
-		align-items: flex-start;
-		padding: 0.1875rem var(--space-2);
+		align-items: center;
+		height: var(--row);
+		padding: 0 var(--space-2);
 		border-radius: var(--radius);
-	}
-	/* A line still to come: its row, kept empty. */
-	.lines li.waiting .score {
-		visibility: hidden;
 	}
 	.lines li:hover {
 		background: var(--bg-raised);
 	}
 	.score {
 		flex: none;
-		min-width: 3rem;
+		width: 3.25rem;
 		padding: 0 0.25rem;
 		border-radius: 3px;
 		text-align: center;
@@ -298,14 +329,12 @@
 		box-shadow: inset 0 0 0 1px var(--border-strong);
 	}
 	.pv {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		flex: 1;
 		min-width: 0;
 		overflow: hidden;
-		line-height: 1.375rem;
-		min-height: 2.75rem;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		line-height: var(--row);
 		font-family: var(--sans);
 		font-size: var(--text-s);
 		font-weight: 500;
@@ -317,7 +346,6 @@
 	.step {
 		display: inline-block;
 		margin-right: 0.3em;
-		white-space: nowrap;
 	}
 	.ply:hover {
 		color: var(--yellow);
@@ -331,10 +359,12 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
+		align-content: start;
 		gap: var(--space-2);
 	}
 	.likely li {
 		display: grid;
+		height: 1.25rem;
 		grid-template-columns: 4.5rem 1fr 3rem;
 		gap: var(--space-3);
 		align-items: center;

@@ -14,7 +14,7 @@
 
 	/*
 	 * Laid out like a chess site's game view: the board as tall as the window allows, a bar above
-	 * and below it, and a panel the full height beside it with tabs for the moves and the notes, the
+	 * and below it, and a panel as tall as the board beside it with tabs for the moves and the notes, the
 	 * page's actions, and buttons to step through the moves. Given engines, an Analysis tab runs one
 	 * on the position and an eval bar sits beside the board.
 	 */
@@ -46,14 +46,16 @@
 		corner?: Snippet;
 		/** The Notes tab; without it there's no such tab. */
 		notes?: Snippet;
-		/** The Notes tab's name, e.g. Review on a game's review. */
-		notesLabel?: string;
-		/** Whether the Notes tab comes before Moves, rather than after. */
-		notesFirst?: boolean;
+		/** Whether there's a note on the whole game, for the move list to show. */
+		startNoted?: boolean;
+		/** Shown under the move list. */
+		underMoves?: Snippet;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
-		/** Whether the actions lead: a panel of their own over the tabs, rather than under them. */
-		actionsLead?: boolean;
+		/** Under the moves, or the open tab, e.g. for notes; its top edge drags to resize it. */
+		widget?: Snippet;
+		/** The bar at the bottom of the panel, under the steps. */
+		footer?: Snippet;
 		/** Each player's bar, over and under the board. It takes the place of `caption`. */
 		player?: Snippet<[Color]>;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
@@ -64,14 +66,12 @@
 		rememberAnalysis?: boolean;
 		/** An eval to show in the eval bar while analysis is on, until the live engine has one. */
 		evaluation?: { win: number; label: string };
-		/** More for the Analysis tab while analysis is on, e.g. a game's stored analysis. */
+		/** More for the Analysis tab, e.g. a game's stored analysis; blurred while analysis is off. */
 		review?: Snippet;
 		/** A mark after a move in the move list. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 		/** How long a move took, in seconds, for the move list. */
 		spent?: (path: Path) => number | undefined;
-		/** Turns Forward into a check that finishes, e.g. at the end of a game being reviewed. */
-		finish?: { label: string; onclick: () => void };
 	}
 
 	let {
@@ -91,10 +91,11 @@
 		caption,
 		corner,
 		notes,
-		notesLabel = 'Notes',
-		notesFirst = true,
+		startNoted,
+		underMoves,
 		actions,
-		actionsLead = false,
+		widget,
+		footer,
 		player,
 		engines,
 		analysisOn = $bindable(false),
@@ -102,8 +103,7 @@
 		evaluation: stored,
 		review,
 		mark,
-		spent,
-		finish
+		spent
 	}: Props = $props();
 
 	const GAP = 24;
@@ -169,6 +169,41 @@
 				: `--board-size: ${board}px; --panel: ${panel}px; --below: ${below}px; width: ${width}px; margin-left: ${shift}px`
 	);
 
+	// The widget under the open tab: as tall as it's dragged to, leaving room for the tab.
+	const WIDGET_MIN = 64;
+	const BODY_MIN = 120;
+	let widgetEl: HTMLElement | undefined = $state();
+	let widgetHeight = $state(120);
+	/** How tall the tab and the widget show, and so how tall the widget could be. */
+	let bodyShown = $state(0);
+	let widgetShown = $state(0);
+	const widgetMost = $derived(Math.max(WIDGET_MIN, bodyShown + widgetShown - BODY_MIN));
+	let grabbed: { y: number; height: number } | undefined;
+	function resizeWidget(height: number) {
+		widgetHeight = Math.round(Math.max(WIDGET_MIN, Math.min(widgetMost, height)));
+	}
+	function grab(e: PointerEvent) {
+		// From how tall it shows: a short window may leave it less than it was given.
+		grabbed = { y: e.clientY, height: widgetEl!.offsetHeight };
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function drag(e: PointerEvent) {
+		if (grabbed) resizeWidget(grabbed.height + grabbed.y - e.clientY);
+	}
+	function release() {
+		if (!grabbed) return;
+		grabbed = undefined;
+		remember('widget', String(widgetHeight));
+	}
+	function nudge(e: KeyboardEvent) {
+		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+		// Not a step through the moves.
+		e.preventDefault();
+		e.stopPropagation();
+		resizeWidget(widgetEl!.offsetHeight + (e.key === 'ArrowUp' ? 16 : -16));
+		remember('widget', String(widgetHeight));
+	}
+
 	const position = $derived(positionAt(tree, path));
 	const isPrefix = (a: Path, b: Path) => a.length < b.length && a.every((v, i) => v === b[i]);
 
@@ -220,9 +255,8 @@
 	});
 
 	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(notes && notesFirst ? [{ id: 'notes' as const, label: notesLabel }] : []),
+		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
 		{ id: 'moves', label: 'Moves' },
-		...(notes && !notesFirst ? [{ id: 'notes' as const, label: notesLabel }] : []),
 		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
 	]);
 
@@ -234,6 +268,7 @@
 			if (rememberAnalysis) analysisOn = localStorage.getItem('analysis') === 'on';
 			engineId = localStorage.getItem('engine') ?? undefined;
 			chosenRating = Number(localStorage.getItem('rating')) || undefined;
+			widgetHeight = Number(localStorage.getItem('widget')) || 120;
 		} catch {
 			// Storage can be blocked; analysis then starts off.
 		}
@@ -302,20 +337,9 @@
 		<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 		</button>
-		{#if finish}
-			<button
-				class="finish"
-				onclick={finish.onclick}
-				aria-label={finish.label}
-				title={finish.label}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
-			</button>
-		{:else}
-			<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-			</button>
-		{/if}
+		<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+		</button>
 		<button onclick={last} disabled={!next} aria-label="Last move" title="End">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l8 7-8 7" /></svg>
 		</button>
@@ -339,7 +363,7 @@
 		</div>
 	{/if}
 	<div class="above" bind:offsetHeight={aboveHeight}>
-		<div class="bar">{@render topBar?.()}</div>
+		{#if topBar}<div class="bar">{@render topBar()}</div>{/if}
 		{@render player?.(color === 'white' ? 'black' : 'white')}
 	</div>
 	<div class="board">
@@ -365,27 +389,39 @@
 			{#if corner}<div class="corner">{@render corner()}</div>{/if}
 		</div>
 	{/if}
-	{#if stacked && actions}<div class="actions">{@render actions()}</div>{/if}
+	{#if stacked && (widget || actions)}
+		<div class="actions" class:bare={widget}>
+			{@render widget?.()}
+			{@render actions?.()}
+		</div>
+	{/if}
 
 	<div class="side">
-		{#if actions && actionsLead && !stacked}
-			<div class="actions lead">{@render actions()}</div>
-		{/if}
 		<div class="panel">
-			<div class="tabs" role="tablist">
-				{#each tabs as t (t.id)}
-					<button
-						role="tab"
-						id="tab-{t.id}"
-						aria-selected={tab === t.id}
-						aria-controls="panel-{t.id}"
-						onclick={() => (tab = t.id)}
-					>
-						{t.label}
-					</button>
-				{/each}
-			</div>
-			<div class="body" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
+			<!-- With one there's nothing to switch between. -->
+			{#if tabs.length > 1}
+				<div class="tabs" role="tablist">
+					{#each tabs as t (t.id)}
+						<button
+							role="tab"
+							id="tab-{t.id}"
+							aria-selected={tab === t.id}
+							aria-controls="panel-{t.id}"
+							onclick={() => (tab = t.id)}
+						>
+							{t.label}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<div
+				class="body"
+				class:over={widget && !stacked}
+				bind:offsetHeight={bodyShown}
+				role={tabs.length > 1 ? 'tabpanel' : undefined}
+				id="panel-{tab}"
+				aria-labelledby={tabs.length > 1 ? `tab-${tab}` : undefined}
+			>
 				{#if tab === 'moves'}
 					<div class="notation" bind:this={list}>
 						<MoveTree
@@ -395,11 +431,13 @@
 							{onselect}
 							{visible}
 							comments={false}
+							{startNoted}
 							{empty}
 							{mark}
 							{spent}
 						/>
 					</div>
+					{#if underMoves}<div class="notes">{@render underMoves()}</div>{/if}
 				{:else if tab === 'analysis' && engines}
 					<AnalysisTab
 						{engines}
@@ -424,15 +462,45 @@
 						}}
 						onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
 					/>
-					{#if analysisOn && review}<div class="review">{@render review()}</div>{/if}
+					{#if review && engines.length}<div class="review">{@render review()}</div>{/if}
 				{:else}
 					<div class="notes">{@render notes?.()}</div>
 				{/if}
 			</div>
-			{#if actions && !actionsLead && !stacked}
+			{#if actions && !stacked}
 				<div class="actions">{@render actions()}</div>
 			{/if}
+			{#if widget && !stacked}
+				<!-- A focusable separator is a control: it drags, and the arrow keys move it. -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+				<div
+					class="grip"
+					role="separator"
+					tabindex="0"
+					aria-orientation="horizontal"
+					aria-label="Resize"
+					aria-controls="widget"
+					aria-valuenow={Math.min(widgetMost, Math.max(WIDGET_MIN, widgetShown))}
+					aria-valuemin={WIDGET_MIN}
+					aria-valuemax={widgetMost}
+					onpointerdown={grab}
+					onpointermove={drag}
+					onpointerup={release}
+					onpointercancel={release}
+					onkeydown={nudge}
+				></div>
+				<div
+					class="widget"
+					id="widget"
+					bind:this={widgetEl}
+					bind:offsetHeight={widgetShown}
+					style:height="{widgetHeight}px"
+				>
+					{@render widget()}
+				</div>
+			{/if}
 			{#if !stacked}{@render steps()}{/if}
+			{#if footer}<div class="footer">{@render footer()}</div>{/if}
 		</div>
 	</div>
 </div>
@@ -446,16 +514,16 @@
 		grid-template-columns: var(--board-size) 24px var(--panel);
 		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px);
 		grid-template-areas:
-			'above . panel'
+			'above . .'
 			'board . panel'
-			'below . panel';
+			'below . .';
 	}
 	.with-eval {
 		grid-template-columns: 24px 4px var(--board-size) 24px var(--panel);
 		grid-template-areas:
-			'. . above . panel'
+			'. . above . .'
 			'eval . board . panel'
-			'. . below . panel';
+			'. . below . .';
 	}
 	.eval {
 		grid-area: eval;
@@ -502,7 +570,6 @@
 		grid-area: panel;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
 		min-height: 0;
 		/* It fills the rows beside the board, but a long move list mustn't grow them: the bar above
 		   would stretch to fit it, and the board shrink to make room. */
@@ -550,6 +617,10 @@
 		scrollbar-width: thin;
 		scrollbar-color: var(--bg-hover) transparent;
 	}
+	/* On a short window the widget gives way before the moves do. */
+	.body.over {
+		min-height: 7.5rem;
+	}
 	.notation {
 		padding: var(--space-2) 0;
 	}
@@ -575,17 +646,46 @@
 		border-top: 1px solid var(--border);
 		font-size: var(--text-s);
 	}
-	/* On their own over the tabs, as big as they need to be while leaving some of the moves. */
-	.actions.lead {
+	.widget {
 		flex: 0 1 auto;
-		min-height: 0;
-		overflow-y: auto;
-		scrollbar-width: thin;
-		scrollbar-color: var(--bg-hover) transparent;
-		padding: 1.125rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
+		min-height: 4rem;
+		font-size: var(--text-s);
+	}
+	/* The line over the widget, with a short bar to drag; lit while you're writing under it. */
+	.grip {
+		flex: none;
+		display: grid;
+		place-items: center;
+		height: var(--space-3);
+		border-top: 1px solid var(--border);
+		cursor: ns-resize;
+		touch-action: none;
+	}
+	.grip:has(+ .widget:focus-within) {
+		border-top-color: var(--accent);
+	}
+	.grip::after {
+		content: '';
+		width: 2rem;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--border-strong);
+	}
+	.grip:hover::after,
+	.grip:focus-visible::after {
+		background: var(--accent);
+	}
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border-top: 1px solid var(--border);
+		font-size: var(--text-s);
+	}
+	.footer :global(p) {
+		margin: 0;
 	}
 	.actions:empty {
 		display: none;
@@ -614,13 +714,6 @@
 		background: var(--bg-raised);
 		color: var(--fg);
 	}
-	.steps button.finish,
-	.steps button.finish:hover {
-		color: var(--green);
-	}
-	.steps button.finish svg {
-		stroke-width: 3;
-	}
 	.steps button:disabled {
 		color: var(--bg-hover);
 	}
@@ -632,6 +725,15 @@
 		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	/* A window so short, e.g. a phone on its side, that the footer wouldn't fit otherwise. */
+	@media (max-height: 480px) {
+		.body.over {
+			min-height: 0;
+		}
+		.widget {
+			min-height: 2rem;
+		}
 	}
 	/* A phone: the board edge to edge, everything else full width and tight under it. */
 	@media (max-width: 760px) {
@@ -660,6 +762,13 @@
 			border-top: none;
 			border-bottom: 1px solid var(--border);
 			padding: var(--space-2) var(--space-3);
+		}
+		.study > .bare {
+			gap: 0;
+			padding: 0;
+		}
+		.study > .bare:focus-within {
+			border-bottom-color: var(--accent);
 		}
 		.study > .steps {
 			grid-area: steps;

@@ -9,7 +9,7 @@
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { timeClass } from '#lib/targets.js';
-	import type { PageProps } from './$types';
+	import type { PageProps, SubmitFunction } from './$types';
 	import AccuracyChart from './AccuracyChart.svelte';
 	import Head from './Head.svelte';
 
@@ -62,6 +62,12 @@
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
+
+	/** Saves without resetting the form, which would flip its switches back for a moment. */
+	const keep: SubmitFunction =
+		() =>
+		({ update }) =>
+			update({ reset: false });
 </script>
 
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
@@ -154,7 +160,7 @@
 		<section class="card" aria-labelledby="automation-title">
 			<header><h2 id="automation-title">Automation</h2></header>
 			<div class="switches">
-				<form method="POST" action="?/autoSync" use:enhance>
+				<form method="POST" action="?/autoSync" use:enhance={keep}>
 					<label>
 						<span>
 							Sync every hour
@@ -176,7 +182,7 @@
 					<noscript><button>Save</button></noscript>
 				</form>
 				{#if data.searchers.length > 0}
-					<form id="automation" method="POST" action="?/automation" use:enhance>
+					<form id="automation" method="POST" action="?/automation" use:enhance={keep}>
 						<label>
 							<span>
 								Analyse newly synced games <span class="muted">For accuracy and mistakes</span>

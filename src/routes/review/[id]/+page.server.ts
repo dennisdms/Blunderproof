@@ -1,16 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
+import { engineRefs } from '#lib/server/engine-refs.js';
 import { getGame } from '#lib/server/games.js';
-import {
-	archive,
-	getReview,
-	nextInInbox,
-	reviewAgain,
-	reviewsOfGame
-} from '#lib/server/reviews.js';
+import { cancel, getReview, nextInInbox, reviewAgain, reviewsOfGame } from '#lib/server/reviews.js';
+import { openingOf } from '#lib/server/openings/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = async ({ params }) => {
 	const review = getReview(db(), params.id);
 	if (!review) error(404, 'No such review');
 	// Still waiting for its analysis: the game's page says how that's going.
@@ -29,8 +25,12 @@ export const load: PageServerLoad = ({ params }) => {
 			databaseId: review.databaseId,
 			side: review.side,
 			status: review.status,
-			notes: review.notes
+			notes: review.notes,
+			/** The engine's evals, shown once you ask for them. */
+			evals: review.evals
 		},
+		bookPlies: openingOf(game.moves).bookPlies,
+		engines: await engineRefs(),
 		nothing,
 		next: nextInInbox(db(), review.id),
 		/** The game's other reviews, latest first. */
@@ -39,10 +39,10 @@ export const load: PageServerLoad = ({ params }) => {
 };
 
 export const actions: Actions = {
-	archive: ({ params }) => {
-		archive(db(), params.id);
-		const next = nextInInbox(db(), params.id);
-		redirect(303, next ? `/review/${next}` : '/inbox');
+	/** Leaves the review undone, its notes thrown away; the game stays in the inbox. */
+	cancel: ({ params }) => {
+		cancel(db(), params.id);
+		redirect(303, '/inbox');
 	},
 	/** Reviews the game again from the start, or goes to the review of it under way. */
 	again: ({ params }) => {

@@ -4,14 +4,13 @@
 	import type { Move } from 'chessops/types';
 	import { resolve } from '$app/paths';
 	import Player from '#lib/components/Player.svelte';
-	import EvalGraph from '#lib/components/EvalGraph.svelte';
+	import GameReport from '#lib/components/GameReport.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
-	import { clocksAt, formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
-	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
-	import { CAUSES, resultFor } from '#lib/targets.js';
+	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
+	import { gameReport } from '#lib/game-report.js';
+	import { CAUSES } from '#lib/targets.js';
 	import type { Tab } from '#lib/study.js';
-	import { formatScore } from '#lib/uci.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
@@ -45,65 +44,16 @@
 	let engineId = $derived(data.engine);
 	/** The analysis with the engine picked. */
 	const current = $derived(analyses.find(engineId));
-	const accuracy = $derived(current?.status === 'done' ? gameAccuracy(current.evals) : undefined);
 	const analysed = $derived(Math.max(0, (current?.evals.length ?? 0) - 1));
 
 	const replayed = $derived(replay(g.moves));
-	const ucis = $derived(replayed.ucis);
-	const evals = $derived(current?.evals ?? []);
-	const verdicts = $derived(judge(ucis, evals, data.bookPlies));
-	const positions = $derived(Array.from({ length: g.moves.length + 1 }, (_, i) => evals[i]));
-	const wins = $derived(positions.map((e) => e && whiteWin(e)));
-	const labels = $derived(
-		positions.map((e) =>
-			!e
-				? undefined
-				: e.end
-					? { white: '1–0', black: '0–1', draw: '½–½' }[e.end]
-					: e.score && formatScore(e.score)
-		)
-	);
+	const report = $derived(gameReport(replayed.ucis, current?.evals ?? [], data.bookPlies));
 
 	/** The position on the board as a ply of the game, or undefined in a side line. */
 	const ply = $derived(
 		path.length <= g.moves.length && path.every((i) => i === 0) ? path.length : undefined
 	);
-	const classOf = (id: MoveClass) => CLASSES.find((c) => c.id === id)!;
-	const SYMBOLS: Record<MoveClass, string> = {
-		book: '≡',
-		best: '★',
-		excellent: '✓',
-		good: '·',
-		inaccuracy: '?!',
-		mistake: '?',
-		blunder: '??'
-	};
-	function mark(p: Path) {
-		if (p.length === 0 || p.some((i) => i !== 0)) return undefined;
-		const v = verdicts[p.length - 1];
-		return v && { id: v.class, label: classOf(v.class).label, symbol: SYMBOLS[v.class] };
-	}
-	const marks = $derived(
-		verdicts.flatMap((v, i) =>
-			v && FLAGGED.includes(v.class)
-				? [{ ply: i + 1, id: v.class, label: classOf(v.class).label }]
-				: []
-		)
-	);
-	const evaluation = $derived(
-		on && ply !== undefined && wins[ply] !== undefined
-			? { win: wins[ply], label: labels[ply]! }
-			: undefined
-	);
-
-	/** Each side's move count per class. */
-	const counts = $derived(
-		CLASSES.map((c) => ({
-			...c,
-			white: verdicts.filter((v, i) => i % 2 === 0 && v?.class === c.id).length,
-			black: verdicts.filter((v, i) => i % 2 === 1 && v?.class === c.id).length
-		}))
-	);
+	const evaluation = $derived(on ? report.evaluation(ply) : undefined);
 
 	/** Each side's clock at the position on the board, and whose is running. */
 	const clocks = $derived(ply === undefined ? undefined : clocksAt(g.clocks, g.timeControl, ply));
@@ -117,24 +67,7 @@
 		path = result.path;
 	}
 
-	const date = $derived(
-		g.playedAt?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-	);
 	const opponent = $derived(data.playerSide === 'white' ? g.black : g.white);
-	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' };
-	/** How it went, how fast it was, when, and the opening, as far as they're known. */
-	const about = $derived.by(() => {
-		const result = resultFor(g.result, data.playerSide);
-		return [
-			result ? RESULTS[result] : 'Unfinished',
-			g.timeControl && formatTimeControl(g.timeControl),
-			date,
-			data.opening?.name
-		]
-			.filter(Boolean)
-			.join(', ');
-	});
-
 	const siteOf = (link: string) =>
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
 		new URL(link).hostname;
@@ -155,6 +88,9 @@
 
 <svelte:head><title>{g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
+<!-- The players are beside the board; this names the page for screen readers. -->
+<h1 class="sr-only">Game against {opponent}</h1>
+
 {#snippet player(side: 'white' | 'black')}
 	<Player
 		color={side}
@@ -166,10 +102,7 @@
 
 {#snippet head()}
 	<div class="head">
-		<div class="title">
-			<h1>Game against {opponent}</h1>
-			<p class="meta" title={data.opening?.eco}>{about}</p>
-		</div>
+		<p class="opening" title={data.opening?.eco}>{data.opening?.name}</p>
 		<div class="controls">
 			{#if data.review && data.review.status !== 'waiting'}
 				<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>
@@ -229,7 +162,7 @@
 	rememberAnalysis={false}
 	{spent}
 	{evaluation}
-	mark={on ? mark : undefined}
+	mark={on ? report.mark : undefined}
 >
 	{#snippet review()}
 		<div class="analysis">
@@ -239,7 +172,7 @@
 					<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
 				</p>
 			{:else}
-				<div class="row">
+				<div class="row" class:off={!on} inert={!on}>
 					<select bind:value={engineId} aria-label="Analyse with">
 						{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
 					</select>
@@ -256,45 +189,22 @@
 						</button>
 					{/if}
 				</div>
-				{#if current?.status === 'failed'}<p class="error" role="alert">{current.error}</p>{/if}
+				{#if on && current?.status === 'failed'}<p class="error" role="alert">
+						{current.error}
+					</p>{/if}
 				{#if analyses.error}<p class="error" role="alert">{analyses.error}</p>{/if}
-				{#if current && current.evals.length > 0}
-					<EvalGraph
-						{wins}
-						{labels}
-						sans={g.moves}
-						{marks}
-						current={ply}
-						onselect={(p: number) => (path = mainLine.slice(0, p))}
-					/>
-				{/if}
-				{#if current}
-					<table>
-						<thead>
-							<tr>
-								<th scope="col"></th>
-								<th scope="col" title="White: {g.white}">{g.white}</th>
-								<th scope="col" title="Black: {g.black}">{g.black}</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr class="acc">
-								<th scope="row">Accuracy</th>
-								<td>{accuracy ? accuracy.white.toFixed(1) : '…'}</td>
-								<td>{accuracy ? accuracy.black.toFixed(1) : '…'}</td>
-							</tr>
-							{#each counts as c (c.id)}
-								<tr>
-									<th scope="row">
-										<span class="class-icon {c.id}">{SYMBOLS[c.id]}</span>
-										{c.label}
-									</th>
-									<td>{c.white}</td>
-									<td>{c.black}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+				<GameReport
+					report={on && current?.evals.length ? report : undefined}
+					loading={on && (current?.status === 'queued' || current?.status === 'running')}
+					white={g.white}
+					black={g.black}
+					sans={g.moves}
+					current={ply}
+					onselect={(p: number) => (path = mainLine.slice(0, p))}
+				/>
+				{#if !on}
+					<p class="muted ghost" aria-hidden="true">Stockfish, depth 20.</p>
+				{:else if current}
 					<p class="muted">{current.engineName}, depth {current.depth}.</p>
 				{:else}
 					<p class="muted">
@@ -302,7 +212,7 @@
 						accuracy.
 					</p>
 				{/if}
-				{#if reviewed.length}
+				{#if on && reviewed.length}
 					<h3>Your review</h3>
 					<ul class="reviewed">
 						{#each reviewed as r (r.ply)}
@@ -338,22 +248,13 @@
 		justify-content: space-between;
 		gap: var(--space-1) var(--space-4);
 	}
-	.title {
-		flex: 1 1 12rem;
+	.opening {
+		flex: 1 1 8rem;
 		min-width: 0;
-	}
-	h1,
-	.meta {
 		margin: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	h1 {
-		font-size: var(--text-l);
-	}
-	.meta {
-		max-width: none;
 		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
@@ -392,33 +293,6 @@
 	.verdict.blunder {
 		color: var(--danger);
 	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		margin-bottom: var(--space-3);
-	}
-	th,
-	td {
-		padding: 2px var(--space-2);
-		text-align: right;
-		font-weight: 400;
-	}
-	thead th {
-		font-size: var(--text-xs);
-		color: var(--fg-muted);
-		max-width: 8rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	tbody th {
-		text-align: left;
-		color: var(--fg-muted);
-	}
-	tr.acc td {
-		font-weight: 600;
-		color: var(--fg);
-	}
 	h3 {
 		margin: 0;
 		font-size: var(--text-m);
@@ -439,6 +313,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
+	}
+	/* Readable, but not for use while analysis is off. */
+	.row.off {
+		filter: grayscale(1);
+		opacity: 0.5;
 	}
 	.reviewed {
 		margin: 0;

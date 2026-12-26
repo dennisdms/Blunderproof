@@ -51,7 +51,7 @@ export const GET: RequestHandler = ({ url, request }) => {
 				engine,
 				{ threads: ENGINE_THREADS, hash: ENGINE_HASH, depth: ENGINE_DEPTH, lines: LINES },
 				(e) => {
-					if (e.type === 'ready') send('ready', { session: s.id, name: e.name });
+					if (e.type === 'ready') send('ready', { session: s.id });
 					else if (e.type === 'info') send('info', { fen: e.fen, line: e.line });
 					else if (e.type === 'failed') {
 						send('failed', { error: e.error });

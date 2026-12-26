@@ -1,86 +1,106 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import GameReport from '#lib/components/GameReport.svelte';
 	import Player from '#lib/components/Player.svelte';
-	import San from '#lib/components/San.svelte';
 	import Study from '#lib/components/Study.svelte';
-	import { clocksAt, formatTimeControl, gameTree, moveTimes } from '#lib/games.js';
+	import { gameReport } from '#lib/game-report.js';
+	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
+	import { NoteKeeper } from '#lib/note-keeper.js';
 	import type { Tab } from '#lib/study.js';
-	import { resultFor } from '#lib/targets.js';
 	import type { MoveNode, Path } from '#lib/tree.js';
-	import type { PageData } from './$types';
+	import type { PageData, SubmitFunction } from './$types';
 
-	/** One game's review, notes on its moves; the page starts a new one for each game. */
+	/**
+	 * One game's review: notes on its moves, first on your own, then with the engine's analysis if
+	 * you like. The page starts a new one for each game.
+	 */
 	let { data }: { data: PageData } = $props();
 
 	// svelte-ignore state_referenced_locally
-	const { game: g, review, nothing } = data;
+	const { game: g, review, nothing, bookPlies } = data;
 	const side = review.side;
-	const opponent = side === 'white' ? 'black' : 'white';
 	const mainLine = g.moves.map(() => 0);
-	/** Whose move a ply is. */
-	const mine = (ply: number) => (ply % 2 === 1) === (side === 'white');
-	/** A ply's move with its number; ply 0 stands for the whole game. */
+	/** A ply's move with its number. */
 	const moveName = (ply: number) =>
-		ply === 0
-			? 'The game'
-			: `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'} ${g.moves[ply - 1]}`;
+		`${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'} ${g.moves[ply - 1]}`;
 
 	let path = $state<Path>([]);
 	let tab = $state<Tab>('moves');
 	const ply = $derived(path.length);
 	const status = $derived(data.review.status);
 
-	let saving = $state(false);
-	let saveError = $state<string>();
+	/** The Analysis tab's switch: off, nothing of the engine's shows, so your first look is your own. */
+	let on = $state(false);
+	const report = review.evals && gameReport(replay(g.moves).ucis, review.evals, bookPlies);
+	const analysis = $derived(on ? report : undefined);
+
+	/** Whether you're asked about cancelling, which throws the notes away. */
+	let cancelling = $state(false);
+	/** Whether they're being thrown away, when nothing can be written. */
+	let deleting = $state(false);
+	let footerEl = $state<HTMLElement>();
+
+	let finishing = $state(false);
+	/** Whether the last save of the notes failed; it's tried again. */
+	let failing = $state(false);
+	/** What went wrong with a button you pressed. */
+	let failed = $state<string>();
+	const problem = $derived(
+		failed ?? (failing ? 'Your notes aren’t saved yet. Trying again…' : undefined)
+	);
 
 	async function send(url: string, method: string, body?: unknown) {
-		saveError = undefined;
 		try {
 			const res = await fetch(url, {
 				method,
 				headers: { 'content-type': 'application/json' },
 				body: body === undefined ? undefined : JSON.stringify(body),
 				// Sent even while the page is closing.
-				keepalive: true
+				keepalive: true,
+				signal: AbortSignal.timeout(15_000)
 			});
-			if (!res.ok) throw new Error(String(res.status));
-			return true;
+			return res.ok;
 		} catch {
-			saveError = 'That wasn’t saved. Check the connection and try again.';
 			return false;
 		}
 	}
 
 	// Notes by ply, saved a moment after you stop typing, or at once when you leave or finish.
 	let notes = $state<Record<string, string>>({ ...review.notes });
-	let noteTimer: ReturnType<typeof setTimeout> | undefined;
-	let unsaved = false;
+	const draftKey = `notes:${review.id}`;
+	const keeper = new NoteKeeper({
+		saved: review.notes,
+		current: () => notes,
+		send: (all) => send(`/review/${review.id}/notes`, 'PUT', all),
+		draft: {
+			read: () => localStorage.getItem(draftKey),
+			write: (text) => {
+				try {
+					if (text === undefined) localStorage.removeItem(draftKey);
+					else localStorage.setItem(draftKey, text);
+				} catch {
+					// Storage can be blocked or full; the server still has all but the last edit.
+				}
+			}
+		},
+		onfailing: (f) => (failing = f)
+	});
 	function setNote(at: number, text: string) {
 		notes[at] = text;
-		unsaved = true;
-		clearTimeout(noteTimer);
-		noteTimer = setTimeout(() => void saveNotes(), 500);
+		keeper.changed();
 	}
-	async function saveNotes() {
-		clearTimeout(noteTimer);
-		if (!unsaved) return true;
-		unsaved = false;
-		const saved = await send(`/review/${review.id}/notes`, 'PUT', notes);
-		if (!saved) unsaved = true;
-		return saved;
-	}
-	onDestroy(() => void saveNotes());
+	onMount(() => {
+		const kept = keeper.restore();
+		if (Object.keys(kept).length === 0) return;
+		Object.assign(notes, kept);
+		keeper.changed();
+	});
+	onDestroy(() => keeper.close());
 
-	const noted = $derived(
-		Object.keys(notes)
-			.filter((p) => notes[p]?.trim())
-			.map(Number)
-			.sort((a, b) => a - b)
-	);
-	/** The game, its notes as comments, which puts a dot on their moves in the move list. */
+	/** The game, its notes as comments, which put an icon on their moves in the move list. */
 	const tree = $derived.by(() => {
 		const tree = gameTree(g.moves);
 		let node: MoveNode | undefined = tree.children[0];
@@ -90,14 +110,50 @@
 		return tree;
 	});
 
-	async function finish() {
-		if (saving) return;
-		saving = true;
-		if ((await saveNotes()) && (await send(`/review/${review.id}/done`, 'POST'))) {
-			await invalidateAll();
-		}
-		saving = false;
+	/**
+	 * Enter goes on to the next move, to write about each in turn; Shift+Enter starts a new line.
+	 * On a touch screen Enter is the only way to start one, and the steps are right by the box.
+	 */
+	function onEnter(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+		if (matchMedia('(pointer: coarse)').matches) return;
+		e.preventDefault();
+		if (ply < g.moves.length) path = mainLine.slice(0, ply + 1);
 	}
+
+	async function finish() {
+		if (finishing) return;
+		finishing = true;
+		failed = undefined;
+		if ((await keeper.save()) && (await send(`/review/${review.id}/done`, 'POST'))) {
+			await invalidateAll();
+		} else failed = 'That wasn’t saved. Check the connection and try again.';
+		finishing = false;
+	}
+
+	/** Asks about cancelling, or stops asking, keeping the keyboard where the buttons are. */
+	async function ask(open: boolean) {
+		cancelling = open;
+		await tick();
+		footerEl?.querySelector<HTMLElement>('[data-focus]')?.focus();
+	}
+
+	/** Deletes the notes, with none saved after that. */
+	const deleteNotes: SubmitFunction = async () => {
+		failed = undefined;
+		deleting = true;
+		await keeper.discard();
+		return async ({ result, update }) => {
+			if (result.type === 'redirect') {
+				keeper.forget();
+				await update();
+				return;
+			}
+			keeper.resume();
+			deleting = false;
+			failed = 'The notes weren’t deleted. Check the connection and try again.';
+		};
+	};
 
 	/** Each side's clock where the board is. */
 	const clocks = $derived(clocksAt(g.clocks, g.timeControl, ply));
@@ -115,56 +171,14 @@
 		if (r.found !== null) return `found ${r.found} of ${r.targets} on the first look`;
 		return r.notes === 0 ? 'no notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
 	}
-
-	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' };
-	const result = resultFor(g.result, side);
-	const about = $derived(
-		[
-			result ? RESULTS[result] : 'Unfinished',
-			g.timeControl && formatTimeControl(g.timeControl),
-			g.playedAt && day(g.playedAt),
-			status === 'reviewed' && 'reviewed'
-		]
-			.filter(Boolean)
-			.join(', ')
-	);
 </script>
 
-<svelte:window onpagehide={() => void saveNotes()} />
+<svelte:window onpagehide={() => keeper.flush()} />
 <svelte:head><title>Review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
-{#snippet head()}
-	<div class="head">
-		<div class="title">
-			<h1>Your game against {g[opponent]}</h1>
-			<p class="meta" role="status">{about}</p>
-		</div>
-		<div class="controls">
-			{#if status === 'inbox'}
-				<form method="POST" action="?/archive" use:enhance>
-					<button>Archive</button>
-				</form>
-				{#if data.next}
-					<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
-				{/if}
-			{:else}
-				{#if review.databaseId}
-					<a
-						class="button"
-						href={resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })}
-					>
-						See the analysis
-					</a>
-				{/if}
-				{#if data.next}
-					<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
-				{:else}
-					<a class="button primary" href={resolve('/inbox')}>Back to Inbox</a>
-				{/if}
-			{/if}
-		</div>
-	</div>
-{/snippet}
+<!-- The players are beside the board; this names the page for screen readers. -->
+<h1 class="sr-only">Review: {g.white} vs {g.black}</h1>
+<p class="sr-only" role="status">{status === 'reviewed' ? 'Game reviewed' : ''}</p>
 
 {#snippet player(color: 'white' | 'black')}
 	<Player
@@ -175,19 +189,7 @@
 	/>
 {/snippet}
 
-{#snippet reviewTab()}
-	{#if noted.length}
-		<ul class="noted" aria-label="Notes">
-			{#each noted as p (p)}
-				<li class:here={ply === p}>
-					<button class="link" onclick={() => (path = mainLine.slice(0, p))}>{moveName(p)}</button>
-					{notes[p]}
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="muted">No notes yet.</p>
-	{/if}
+{#snippet reviews()}
 	{#if status === 'reviewed' && !nothing}
 		<form method="POST" action="?/again" use:enhance>
 			<button>New Review</button>
@@ -206,29 +208,78 @@
 	{/if}
 {/snippet}
 
-<!-- Always there, whichever tab is open and whoever's move it is. -->
+<!-- One box for the note on where the board is: at the start, on the whole game. -->
 {#snippet noteBox()}
-	<label class="note">
-		<span>
-			{#if ply === 0}
-				Notes on the game
+	<textarea
+		class="note"
+		placeholder="Notes"
+		readonly={deleting}
+		aria-label={ply === 0 ? 'Note on the game' : `Note on ${moveName(ply)}`}
+		value={notes[ply] ?? ''}
+		oninput={(e) => setNote(ply, e.currentTarget.value)}
+		onkeydown={onEnter}></textarea>
+{/snippet}
+
+{#snippet gameTab()}
+	{#if report}
+		<div class="report">
+			<GameReport
+				report={analysis}
+				white={g.white}
+				black={g.black}
+				sans={g.moves}
+				current={ply}
+				onselect={(p: number) => (path = mainLine.slice(0, p))}
+			/>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet footer()}
+	{#if problem}<p class="error wide" role="alert">{problem}</p>{/if}
+	{#if cancelling}
+		<div class="ask" role="alertdialog" aria-labelledby="ask" bind:this={footerEl}>
+			<p class="wide" id="ask">
+				Cancel this review? Its notes are deleted and the game stays in your Inbox.
+			</p>
+			<form method="POST" action="?/cancel" use:enhance={deleteNotes}>
+				<button class="danger" disabled={deleting}>Delete notes</button>
+			</form>
+			<button onclick={() => ask(false)} disabled={deleting} data-focus>Keep reviewing</button>
+		</div>
+	{:else}
+		{#if status === 'inbox'}
+			{#if Object.values(notes).some((n) => n.trim())}
+				<span bind:this={footerEl}>
+					<button onclick={() => ask(true)} data-focus>Cancel</button>
+				</span>
 			{:else}
-				Notes on {mine(ply) ? 'your' : 'their'} move <San san={moveName(ply)} />
+				<a class="button" href={resolve('/inbox')}>Cancel</a>
 			{/if}
-		</span>
-		<textarea
-			rows="4"
-			value={notes[ply] ?? ''}
-			oninput={(e) => setNote(ply, e.currentTarget.value)}
-			placeholder={ply === 0 || mine(ply)
-				? 'What did you see, fear, plan?'
-				: 'What was the idea? Did you see it coming?'}></textarea>
-	</label>
-	{#if saveError}<p class="error" role="alert">{saveError}</p>{/if}
+		{:else if review.databaseId}
+			<a
+				class="button"
+				href={resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })}
+			>
+				Open game
+			</a>
+		{/if}
+		<div class="on">
+			{#if status !== 'reviewed'}
+				{#if data.next}
+					<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
+				{/if}
+				<button class="primary" onclick={finish} disabled={finishing}>Finish</button>
+			{:else if data.next}
+				<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
+			{:else}
+				<a class="button primary" href={resolve('/inbox')}>Back to Inbox</a>
+			{/if}
+		</div>
+	{/if}
 {/snippet}
 
 <Study
-	top={head}
 	{tree}
 	{path}
 	onselect={(p: Path) => (path = p)}
@@ -237,49 +288,19 @@
 	bind:tab
 	{player}
 	{spent}
-	notes={reviewTab}
-	notesLabel="Review"
-	notesFirst={false}
-	actions={noteBox}
-	finish={status !== 'reviewed' && ply === g.moves.length
-		? { label: 'Finish review', onclick: finish }
-		: undefined}
+	startNoted={Boolean(notes[0]?.trim())}
+	underMoves={(status === 'reviewed' && !nothing) || data.reviews.length ? reviews : undefined}
+	widget={noteBox}
+	{footer}
+	engines={data.engines}
+	bind:analysisOn={on}
+	rememberAnalysis={false}
+	evaluation={analysis?.evaluation(ply)}
+	mark={analysis?.mark}
+	review={gameTab}
 />
 
 <style>
-	.head {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-4);
-	}
-	.title {
-		flex: 1 1 12rem;
-		min-width: 0;
-	}
-	h1,
-	.meta {
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	h1 {
-		font-size: var(--text-l);
-	}
-	.meta {
-		max-width: none;
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.controls {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
 	h3 {
 		margin: var(--space-3) 0 0;
 		font-size: var(--text-m);
@@ -292,32 +313,48 @@
 		gap: var(--space-1);
 		font-size: var(--text-s);
 	}
+	/* The note is its whole widget, which is what resizes, and shows when it's being written in. */
 	.note {
-		display: grid;
-		gap: var(--space-1);
-		font-size: var(--text-s);
-	}
-	.note textarea {
+		display: block;
 		width: 100%;
-		resize: vertical;
+		height: 100%;
+		padding: var(--space-1) var(--space-4) var(--space-3);
+		border: none;
+		border-radius: 0;
+		outline: none;
+		background: none;
+		resize: none;
 	}
-	.noted {
-		margin: 0;
-		padding: 0;
-		list-style: none;
+	/* On a phone nothing resizes it, so it grows with what's written. */
+	@media (max-width: 760px) {
+		.note {
+			field-sizing: content;
+			height: auto;
+			min-height: 5.5rem;
+			max-height: 12rem;
+			padding-top: var(--space-3);
+		}
+	}
+	.note::placeholder {
+		color: var(--fg-faint);
+	}
+	.report {
 		display: grid;
 		gap: var(--space-2);
 		font-size: var(--text-s);
 	}
-	.noted li {
-		padding-left: var(--space-2);
-		border-left: 2px solid transparent;
-		white-space: pre-line;
+	.wide {
+		flex-basis: 100%;
 	}
-	.noted li.here {
-		border-left-color: var(--accent);
+	.ask {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
-	.noted button {
-		margin-right: var(--space-2);
+	/* What goes on from here, at the right end. */
+	.on {
+		display: flex;
+		gap: var(--space-2);
+		margin-left: auto;
 	}
 </style>

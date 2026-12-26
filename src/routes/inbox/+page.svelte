@@ -1,17 +1,16 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import GameFilter from '#lib/components/GameFilter.svelte';
+	import GameSummary from '#lib/components/GameSummary.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
-	import { formatTimeControl } from '#lib/games.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filtered = $derived(Boolean(data.filter.timeClass || data.filter.result));
-	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' } as const;
 	const VIEWS = [
 		{ id: 'inbox', label: 'Waiting' },
-		{ id: 'reviewed', label: 'Reviewed' },
 		{ id: 'archived', label: 'Archived' }
 	] as const;
 	const date = (at: Date | null) =>
@@ -20,15 +19,6 @@
 			: '—';
 	type Game = (typeof data.archived)[number];
 	const opponent = (g: Game) => (g.side === 'white' ? g.black : g.white);
-	const elo = (g: Game) => (g.side === 'white' ? g.blackElo : g.whiteElo);
-	/** What's known of a game after its result, e.g. "10+5 as White, dmsdennis". */
-	const about = (g: Game) =>
-		[
-			`${g.timeControl ? `${formatTimeControl(g.timeControl)} as` : 'As'} ${g.side === 'white' ? 'White' : 'Black'}`,
-			g.databaseName
-		]
-			.filter(Boolean)
-			.join(', ');
 	const dueSince = (at: Date) =>
 		at.toDateString() === new Date().toDateString() ? 'Due today' : `Due since ${date(at)}`;
 	const cards = (d: { due: number; newToday: number }) =>
@@ -36,20 +26,6 @@
 </script>
 
 <svelte:head><title>Inbox · Blunderproof</title></svelte:head>
-
-{#snippet game(g: Game)}
-	<span class="board"><MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} /></span>
-	<div class="what">
-		<span class="title">
-			Game against {opponent(g)}
-			{#if elo(g)}<span class="elo">{elo(g)}</span>{/if}
-		</span>
-		<span class="meta">
-			{#if g.result}<span class="result {g.result}">{RESULTS[g.result]}</span>,{/if}
-			{about(g)}
-		</span>
-	</div>
-{/snippet}
 
 <div class="page">
 	<h1>Inbox</h1>
@@ -66,29 +42,7 @@
 			{/each}
 		</nav>
 		{#if data.view === 'inbox'}
-			<form method="GET" role="search" aria-label="Filter games">
-				<select
-					name="time"
-					aria-label="Time control"
-					value={data.filter.timeClass ?? ''}
-					onchange={(e) => e.currentTarget.form?.requestSubmit()}
-				>
-					<option value="">Any time control</option>
-					{#each data.timeClasses as t (t)}<option value={t}>
-							{t[0].toUpperCase() + t.slice(1)}
-						</option>{/each}
-				</select>
-				<select
-					name="result"
-					aria-label="Result"
-					value={data.filter.result ?? ''}
-					onchange={(e) => e.currentTarget.form?.requestSubmit()}
-				>
-					<option value="">Any result</option>
-					{#each data.results as r (r)}<option value={r}>{RESULTS[r]}</option>{/each}
-				</select>
-				<noscript><button>Filter</button></noscript>
-			</form>
+			<GameFilter filter={data.filter} label="Filter games" />
 		{/if}
 	</div>
 
@@ -128,7 +82,7 @@
 							</div>
 						{:else}
 							{@const g = item.game}
-							{@render game(g)}
+							<GameSummary game={g} />
 							<span class="when">{date(g.playedAt)}</span>
 							<div class="act">
 								<form method="POST" action="?/archive" use:enhance>
@@ -150,38 +104,13 @@
 				{/each}
 			</ul>
 		{/if}
-	{:else if data.view === 'reviewed'}
-		{#if data.reviewed.length === 0}
-			<div class="card empty"><p>No reviews yet.</p></div>
-		{:else}
-			<ul class="items" aria-label="Reviewed">
-				{#each data.reviewed as g (g.id)}
-					<li>
-						{@render game(g)}
-						<span class="when">
-							{#if g.found !== null}Found {g.found} of {g.targets}{/if}
-							<span class="reviewed">Reviewed {date(g.reviewedAt)}</span>
-						</span>
-						<div class="act">
-							<a
-								class="button open"
-								href={resolve('/review/[id]', { id: g.id })}
-								aria-label="Open the review against {opponent(g)}"
-							>
-								Open
-							</a>
-						</div>
-					</li>
-				{/each}
-			</ul>
-		{/if}
 	{:else if data.archived.length === 0}
 		<div class="card empty"><p>Nothing archived.</p></div>
 	{:else}
 		<ul class="items" aria-label="Archived">
 			{#each data.archived as g (g.id)}
 				<li>
-					{@render game(g)}
+					<GameSummary game={g} />
 					<span class="when">{date(g.playedAt)}</span>
 					<div class="act">
 						<form method="POST" action="?/restore" use:enhance>
@@ -231,11 +160,6 @@
 		background: var(--bg-hover);
 		color: var(--fg);
 	}
-	.bar form {
-		display: flex;
-		gap: var(--space-2);
-		font-size: var(--text-s);
-	}
 	.items {
 		list-style: none;
 		margin: 0;
@@ -281,12 +205,6 @@
 		position: absolute;
 		inset: 0;
 	}
-	.elo {
-		margin-left: var(--space-1);
-		font-size: var(--text-s);
-		font-weight: 400;
-		color: var(--fg-muted);
-	}
 	.meta,
 	.when {
 		font-size: var(--text-s);
@@ -296,21 +214,9 @@
 		color: var(--accent);
 		font-weight: 600;
 	}
-	.result {
-		font-weight: 600;
-	}
-	.result.won {
-		color: var(--green);
-	}
-	.result.lost {
-		color: var(--danger);
-	}
 	.when {
 		white-space: nowrap;
 		text-align: right;
-	}
-	.reviewed {
-		display: block;
 	}
 	.act {
 		display: flex;

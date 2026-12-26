@@ -20,20 +20,26 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('button', { name: 'Sync' }).click();
 
 	// Once analysed, the games the sync brought in go to the Inbox: those with nothing critical in
-	// them (all book moves) straight to the reviewed games.
-	await page.goto('/inbox?view=reviewed');
+	// them (all book moves) are done at once.
+	const reviewed = (opponent: string) =>
+		page.getByRole('row', { name: new RegExp(opponent) }).getByRole('link', { name: 'Reviewed' });
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(async () => {
 		await page.reload();
 		for (const opponent of ['beta', 'delta', 'epsilon']) {
-			await expect(item(page, opponent)).toBeVisible({ timeout: 500 });
+			await expect(reviewed(opponent)).toBeVisible({ timeout: 500 });
 		}
 	}).toPass({ timeout: 45_000 });
-	await item(page, 'beta').getByRole('link').click();
+	await reviewed('beta').click();
 	await expect(page.getByRole('status')).toContainText('reviewed');
 	await expect(page.getByRole('textbox', { name: 'Note on the game' })).toBeVisible();
 
-	// The old address still leads there.
+	// You did nothing on those, so they aren't among your reviews.
+	await page.goto('/reviews');
+	await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: fan })).toHaveCount(0);
+
+	// The old address still leads to the Inbox.
 	await page.goto('/review');
 	await expect(page).toHaveURL(/\/inbox$/);
 	await expect(item(page, 'omega')).toBeVisible({ timeout: 30_000 });
@@ -61,6 +67,11 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
 
 	await item(page, 'omega').getByRole('link').click();
+	const sidebar = page.getByRole('navigation', { name: 'Main' });
+	await expect(sidebar.getByRole('link', { name: /^Inbox/ })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 	// The engine stays out of it until you turn analysis on: no classes, nothing to flag.
 	await expect(page.getByRole('tab', { name: 'Moves' })).toHaveAttribute('aria-selected', 'true');
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
@@ -141,6 +152,10 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('button', { name: 'Finish' }).click();
 	await expect(page.getByRole('status')).toContainText('reviewed');
 	await expect(page.getByRole('button', { name: 'Finish' })).toHaveCount(0);
+	await expect(sidebar.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 	await page.reload();
 	await expect(note).toHaveValue('Played too fast.');
 	await expect(noted).toHaveCount(3);
@@ -160,10 +175,31 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
 
-	// It's kept with the reviewed games, and can be opened again.
-	await page.getByRole('link', { name: 'Reviewed' }).click();
+	// It's kept on the Reviews page, where the Inbox's old view of them leads.
+	await page.goto('/inbox?view=reviewed');
+	await expect(page).toHaveURL(/\/reviews$/);
 	await expect(item(page, 'omega')).toContainText(/Reviewed \w+ \d+/);
-	await expect(item(page, 'omega')).not.toContainText('Found');
+	await expect(item(page, 'omega')).toContainText('4 notes');
+	await expect(item(page, 'omega')).toContainText('Played too fast.');
+	await expect(item(page, 'omega')).not.toContainText('found');
+
+	// It's found by its notes, and stays found after a reload.
+	const search = page.getByRole('searchbox', { name: 'Search opponents and notes' });
+	await search.fill('no such words');
+	await search.press('Enter');
+	await expect(page.getByText('No reviews match.')).toBeVisible();
+	await search.fill('should have SEEN');
+	await search.press('Enter');
+	await expect(item(page, 'omega')).toBeVisible();
+	await page.getByLabel('Result').selectOption('won');
+	await expect(item(page, 'omega')).toHaveCount(0);
+	await page.getByLabel('Result').selectOption('');
+	await expect(item(page, 'omega')).toBeVisible();
+	await page.reload();
+	await expect(search).toHaveValue('should have SEEN');
+	await expect(item(page, 'omega')).toBeVisible();
+
+	// It can be opened again.
 	await item(page, 'omega').getByRole('link').click();
 
 	// It can be reviewed again from the start; the first review is kept beside it.
@@ -202,9 +238,11 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible({ timeout: 30_000 });
 	await page.getByRole('link', { name: 'Your review' }).click();
 	await expect(page.getByRole('status')).toContainText('reviewed');
-	await expect(page.getByRole('textbox', { name: 'Note on the game' })).toBeVisible();
+	await page.getByRole('textbox', { name: 'Note on the game' }).fill('A quick mate.');
+	await expect(page.getByRole('status')).toContainText('reviewed');
 
-	await page.goto('/inbox?view=reviewed');
+	// With a note on it, it's among your reviews.
+	await page.getByRole('link', { name: 'Reviews', exact: true }).click();
 	await expect(
 		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: 'mated' })
 	).toBeVisible();

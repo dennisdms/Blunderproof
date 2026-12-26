@@ -1,9 +1,10 @@
 import { and, eq, lte, min, ne } from 'drizzle-orm';
+import type { GameFilter } from '../game-filter';
 import { State } from '../srs';
 import type { Db } from './db/open';
 import { card } from './db/schema';
 import { listDecks } from './decks';
-import { inboxCount as reviewCount, listInbox, type InboxFilter } from './reviews';
+import { inboxCount as reviewCount, listInbox } from './reviews';
 
 /** Decks with practice to do today: cards due, or new ones in today's allowance. */
 function dueDecks(db: Db, now: Date) {
@@ -26,7 +27,7 @@ function dueSince(db: Db, deckId: string, now: Date) {
  * Everything waiting for you, newest first: decks to practice and games to review. A filter is
  * about games, so filtering leaves the decks out.
  */
-export function listInboxItems(db: Db, filter: InboxFilter = {}, now = new Date()) {
+export function listInboxItems(db: Db, filter: GameFilter = {}, now = new Date()) {
 	const filtered = Boolean(filter.timeClass || filter.result);
 	const decks = filtered
 		? []

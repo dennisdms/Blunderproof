@@ -79,7 +79,7 @@ describe('NoteKeeper', () => {
 	it('sends at once when leaving, and keeps what fails for the next visit', async () => {
 		const t = setup({ 2: 'old' });
 		t.write(1, 'a');
-		t.keeper.close();
+		void t.keeper.close();
 		expect(t.sent).toEqual([{ 1: 'a', 2: 'old' }]);
 		await t.answer(false);
 		await vi.advanceTimersByTimeAsync(20_000);
@@ -96,7 +96,7 @@ describe('NoteKeeper', () => {
 		t.keeper.flush(); // under way already
 		expect(t.sent).toHaveLength(1);
 		t.write(1, 'ab');
-		t.keeper.close();
+		void t.keeper.close();
 		expect(t.sent).toEqual([{ 1: 'a' }, { 1: 'ab' }]);
 		await t.answer(true);
 		await t.answer(true);

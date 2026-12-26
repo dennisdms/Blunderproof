@@ -20,6 +20,10 @@
 	}
 
 	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);
+	/** Where an open review belongs: with the finished ones, or still in the Inbox. */
+	const finished = $derived(
+		(page.data as { review?: { status: string } }).review?.status === 'reviewed'
+	);
 </script>
 
 <svelte:head>
@@ -55,7 +59,11 @@
 					</svg>
 					<span class="text">Home</span>
 				</a>
-				<a href={resolve('/inbox')} title="Inbox" aria-current={at(/^\/(inbox|review)/)}>
+				<a
+					href={resolve('/inbox')}
+					title="Inbox"
+					aria-current={at(finished ? /^\/inbox/ : /^\/(inbox|review\/)/)}
+				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M3.5 13.5 6 5.5A1.5 1.5 0 0 1 7.4 4.5h9.2A1.5 1.5 0 0 1 18 5.5l2.5 8" />
 						<path
@@ -66,6 +74,19 @@
 					{#if data.inbox > 0}<span class="count due" aria-label="{data.inbox} waiting">
 							{data.inbox}
 						</span>{/if}
+				</a>
+				<a
+					href={resolve('/reviews')}
+					title="Reviews"
+					aria-current={at(finished ? /^\/review(s$|\/)/ : /^\/reviews$/)}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path
+							d="M12 6.5C10 5 7.5 4.5 4 4.5v13.5c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.5c-3.5 0-6 .5-8 2z"
+						/>
+						<path d="M12 6.5V20" />
+					</svg>
+					<span class="text">Reviews</span>
 				</a>
 				<a
 					href={resolve('/decks/(library)/[[id]]', {})}

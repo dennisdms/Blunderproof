@@ -40,6 +40,15 @@ function remembered<T>(work: (moves: string[]) => T) {
 /** How each game ended up on the board. */
 export const finalPositions = remembered(lastPosition);
 
+/** Games with a picture of how each ended up. */
+export function withBoards<T extends { gameId: string }>(db: Db, games: T[]) {
+	const boards = finalPositions(
+		db,
+		games.map((g) => g.gameId)
+	);
+	return games.map((g) => ({ ...g, ...boards.get(g.gameId)! }));
+}
+
 /** Each game's opening by its family, e.g. "Sicilian Defense" for any line of it. */
 const openings = remembered((moves) => openingOf(moves).opening?.name.split(':')[0]);
 

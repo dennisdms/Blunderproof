@@ -199,6 +199,35 @@ describe('reviews', () => {
 		expect(getReview(db, id)!.notes).toEqual({ 4: 'Oops.' });
 	});
 
+	it('lists finished reviews with their notes, and finds them by opponent or note', () => {
+		const { db, id } = setup();
+		// Keys out of order: the first note is the earliest in the game.
+		setNotes(db, id, { '10': 'Lost already.', '4': 'I missed the KNIGHT.' });
+		finish(db, id);
+		expect(listReviewed(db)).toEqual([
+			expect.objectContaining({ id, notes: 2, firstNote: 'I missed the KNIGHT.', found: null })
+		]);
+		const found = (filter: Parameters<typeof listReviewed>[1]) =>
+			listReviewed(db, filter).map((r) => r.id);
+		expect(found({ text: 'opp' })).toEqual([id]);
+		expect(found({ text: 'knight' })).toEqual([id]);
+		expect(found({ text: 'Fan' })).toEqual([]); // that's you
+		expect(found({ timeClass: 'blitz', result: 'lost' })).toEqual([id]);
+		expect(found({ timeClass: 'rapid' })).toEqual([]);
+		expect(found({ text: 'knight', result: 'won' })).toEqual([]);
+	});
+
+	it('leaves out finished reviews with nothing critical, until they have notes', () => {
+		const { db, id } = setup({ analysed: false });
+		ready(db, id, []);
+		expect(getReview(db, id)!.status).toBe('reviewed');
+		expect(listReviewed(db)).toEqual([]);
+		setNotes(db, id, { '0': 'A quiet game.' });
+		expect(listReviewed(db)).toEqual([
+			expect.objectContaining({ id, targets: 0, notes: 1, firstNote: 'A quiet game.' })
+		]);
+	});
+
 	it('archives a game out of the inbox, and puts it back', () => {
 		const { db, id } = setup();
 		archive(db, id);

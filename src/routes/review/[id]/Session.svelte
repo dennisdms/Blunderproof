@@ -98,7 +98,8 @@
 		Object.assign(notes, kept);
 		keeper.changed();
 	});
-	onDestroy(() => keeper.close());
+	// The page you left for may have loaded before the last note was saved: load it again with it.
+	onDestroy(() => void keeper.close().then((saved) => (saved ? invalidateAll() : undefined)));
 
 	/** The game, its notes as comments, which put an icon on their moves in the move list. */
 	const tree = $derived.by(() => {

@@ -1,16 +1,9 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
+import { matches, type GameFilter } from '../game-filter';
 import { replay } from '../games';
 import type { PositionEval } from '../review';
-import {
-	findTargets,
-	resultFor,
-	timeClass,
-	type GameResult,
-	type MomentLines,
-	type Target,
-	type TimeClass
-} from '../targets';
+import { findTargets, resultFor, timeClass, type MomentLines, type Target } from '../targets';
 import type { Db } from './db/open';
 import {
 	analysis,
@@ -207,11 +200,6 @@ const inInbox = (now: Date) =>
 		or(eq(review.manual, true), gte(review.addedAt, inboxSince(now)))
 	);
 
-export interface InboxFilter {
-	timeClass?: TimeClass;
-	result?: GameResult;
-}
-
 const listed = {
 	id: review.id,
 	gameId: game.id,
@@ -247,38 +235,66 @@ const select = (db: Db) =>
 const newestPlayed = desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`);
 
 /** Reviews to do, newest games first, filtered; ones a database put there too long ago are left out. */
-export function listInbox(db: Db, filter: InboxFilter = {}, now = new Date()) {
+export function listInbox(db: Db, filter: GameFilter = {}, now = new Date()) {
 	return select(db)
 		.where(inInbox(now))
 		.orderBy(newestPlayed)
 		.all()
 		.map((g) => withGame(g))
-		.filter(
-			(g) =>
-				(!filter.timeClass || g.timeClass === filter.timeClass) &&
-				(!filter.result || g.result === filter.result)
-		);
+		.filter((g) => matches(filter, g));
 }
 
 export const inboxCount = (db: Db, now = new Date()) =>
 	db.select({ n: count() }).from(review).where(inInbox(now)).get()?.n ?? 0;
 
-/** Finished reviews, latest first, with how many moments each had. */
-export function listReviewed(db: Db) {
-	const rows = select(db)
+/** How much of a review's first note its listing carries. */
+const EXCERPT = 200;
+
+export interface ReviewedFilter extends GameFilter {
+	/** Found in the opponent's name or in a note, in any case. */
+	text?: string;
+}
+
+/**
+ * Finished reviews, latest first, filtered, with how many moments and notes each has and how its
+ * first note starts. Games marked reviewed because nothing in them was critical are left out,
+ * unless you wrote notes on them.
+ */
+export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
+	const targets = db
+		.select({ id: reviewTarget.reviewId, n: count().as('n') })
+		.from(reviewTarget)
+		.groupBy(reviewTarget.reviewId)
+		.as('targets');
+	const text = filter.text?.toLowerCase();
+	return db
+		.select({ ...listed, notes: review.notes, targets: sql<number>`coalesce(${targets.n}, 0)` })
+		.from(review)
+		.innerJoin(game, eq(game.id, review.gameId))
+		.leftJoin(database, eq(database.id, review.databaseId))
+		.leftJoin(targets, eq(targets.id, review.id))
 		.where(eq(review.status, 'reviewed'))
 		.orderBy(desc(review.reviewedAt))
 		.all()
-		.map((g) => withGame(g));
-	const targets = new Map(
-		db
-			.select({ id: reviewTarget.reviewId, n: count() })
-			.from(reviewTarget)
-			.groupBy(reviewTarget.reviewId)
-			.all()
-			.map((r) => [r.id, r.n])
-	);
-	return rows.map((r) => ({ ...r, targets: targets.get(r.id) ?? 0 }));
+		.map((r) => {
+			// By ply, the note on the whole game first.
+			const notes = Object.entries(r.notes)
+				.sort(([a], [b]) => Number(a) - Number(b))
+				.map(([, note]) => note);
+			return { game: withGame(r), notes };
+		})
+		.filter(({ game: g, notes }) => {
+			if (g.targets === 0 && notes.length === 0) return false;
+			if (!matches(filter, g)) return false;
+			if (!text) return true;
+			const opponent = g.side === 'white' ? g.black : g.white;
+			return [opponent, ...notes].some((s) => s.toLowerCase().includes(text));
+		})
+		.map(({ game: g, notes }) => ({
+			...g,
+			notes: notes.length,
+			firstNote: notes[0]?.trim().slice(0, EXCERPT)
+		}));
 }
 
 /** Archived reviews, newest games first. */

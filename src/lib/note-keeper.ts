@@ -78,10 +78,11 @@ export class NoteKeeper {
 		void this.#put();
 	}
 
-	/** Leaves the review. */
-	close() {
+	/** Leaves the review; whether there was something left to save, and it was. */
+	async close(): Promise<boolean> {
 		this.flush();
 		this.#closed = true;
+		return this.#sending ? this.#sending.done : false;
 	}
 
 	/** Stops saving, once nothing is under way, so the notes can be deleted for good. */

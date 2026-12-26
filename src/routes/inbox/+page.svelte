@@ -69,9 +69,7 @@
 						<div class="act">
 							<form method="POST" action="?/pass" use:enhance>
 								<input type="hidden" name="id" value={g.id} />
-								<button class="quiet" aria-label="Pass on {opponent(g)}, {date(g.playedAt)}">
-									Pass
-								</button>
+								<button aria-label="Pass on {opponent(g)}, {date(g.playedAt)}"> Pass </button>
 							</form>
 							<a
 								class="button primary open"
@@ -177,11 +175,6 @@
 	.act .primary.open:hover {
 		background: color-mix(in srgb, var(--accent) 92%, white);
 		filter: none;
-	}
-	.quiet:not(:hover) {
-		background: none;
-		border-color: transparent;
-		color: var(--fg-muted);
 	}
 	.empty p {
 		margin: 0;

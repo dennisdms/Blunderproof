@@ -315,7 +315,7 @@
 								{:else if g.review}
 									<a
 										class="button"
-										class:primary={g.review.status === 'inbox'}
+										class:primary={g.review.status !== 'reviewed'}
 										href={resolve('/review/[id]', { id: g.review.id })}
 									>
 										{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
@@ -324,7 +324,7 @@
 									<form method="POST" action="?/review" use:enhance>
 										<input type="hidden" name="game" value={g.id} />
 										<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
-										<button>Review</button>
+										<button class="primary">Review</button>
 									</form>
 								{/if}
 							</td>

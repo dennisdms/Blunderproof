@@ -105,7 +105,11 @@
 		<p class="opening" title={data.opening?.eco}>{data.opening?.name}</p>
 		<div class="controls">
 			{#if data.review && data.review.status !== 'waiting'}
-				<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>
+				<a
+					class="button"
+					class:primary={data.review.status !== 'reviewed'}
+					href={resolve('/review/[id]', { id: data.review.id })}
+				>
 					{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
 				</a>
 			{:else if data.review && !reviewStuck}
@@ -115,7 +119,7 @@
 			{:else if data.searchers.length > 0}
 				<form method="POST" action="?/review" use:enhance>
 					<input type="hidden" name="engine" value={engineId ?? ''} />
-					<button>Review</button>
+					<button class="primary">Review</button>
 				</form>
 			{/if}
 			<form method="POST" action="?/side" use:enhance>

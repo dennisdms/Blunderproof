@@ -92,7 +92,7 @@
 									</button>
 								</form>
 								<a
-									class="button open"
+									class="button primary open"
 									href={resolve('/review/[id]', { id: g.id })}
 									aria-label="Review against {opponent(g)}"
 								>
@@ -226,9 +226,14 @@
 	}
 	/* Above the row's link. */
 	.act form,
-	.act .primary {
+	.act .primary:not(.open) {
 		position: relative;
 		z-index: 1;
+	}
+	/* A filter would shrink the row-wide link to the button, so lighten the background instead. */
+	.act .primary.open:hover {
+		background: color-mix(in srgb, var(--accent) 92%, white);
+		filter: none;
 	}
 	.quiet:not(:hover) {
 		background: none;

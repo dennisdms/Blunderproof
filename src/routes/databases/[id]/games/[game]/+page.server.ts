@@ -6,7 +6,13 @@ import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
 import { getGame, playerSide, setSide } from '#lib/server/games.js';
 import { openingOf } from '#lib/server/openings/index.js';
-import { getReview, reviewOfGame, reviewsOfGame } from '#lib/server/reviews.js';
+import {
+	deleteReview,
+	getReview,
+	reviewAgain,
+	reviewOfGame,
+	reviewsOfGame
+} from '#lib/server/reviews.js';
 import { getSetting } from '#lib/server/settings.js';
 import { startReview } from '#lib/server/start-review.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -20,13 +26,18 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const engineSetting = getSetting(db(), 'analysisEngine');
 	const review = reviewOfGame(db(), game.id);
 	// The latest finished review, even while the game's being reviewed again.
-	const last = reviewsOfGame(db(), game.id).find((r) => r.status === 'reviewed');
+	const reviews = reviewsOfGame(db(), game.id);
+	const last = reviews.find((r) => r.status === 'reviewed');
 	const done = last && getReview(db(), last.id);
 	return {
 		/** The ply to open at, e.g. a review's moment. */
 		ply: Math.min(game.moves.length, Math.max(0, Number(url.searchParams.get('ply')) || 0)),
 		/** The game's review, if it has one. */
 		review: review && { id: review.id, status: review.status, engineId: review.engineId },
+		/** All its reviews, latest first. */
+		reviews,
+		/** Whether it can be reviewed again: nothing's under way, and it has moments to go through. */
+		again: review?.status === 'reviewed' && Boolean(done?.targets.length),
 		/** What you made of the game, once reviewed. */
 		reviewed: done && {
 			notes: done.notes,
@@ -62,6 +73,16 @@ export const actions: Actions = {
 		});
 		if (id) redirect(303, `/review/${id}`);
 		if (reviewError) return fail(400, { reviewError });
+	},
+	/** Starts a new review beside the finished ones, or goes to the one under way. */
+	again: ({ params }) => {
+		const last = reviewsOfGame(db(), params.game).find((r) => r.status === 'reviewed');
+		const id = last && reviewAgain(db(), last.id);
+		if (!id) return fail(400, { reviewError: 'There’s nothing to review again.' });
+		redirect(303, `/review/${id}`);
+	},
+	deleteReview: async ({ request }) => {
+		deleteReview(db(), formText(await request.formData(), 'id'));
 	},
 	side: async ({ params, request }) => {
 		const side = (await request.formData()).get('side');

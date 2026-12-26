@@ -68,6 +68,8 @@
 		evaluation?: { win: number; label: string };
 		/** More for the Analysis tab, e.g. a game's stored analysis; blurred while analysis is off. */
 		review?: Snippet;
+		/** The Review tab, e.g. a game's reviews; without it there's no such tab. */
+		reviews?: Snippet;
 		/** A mark after a move in the move list. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 		/** How long a move took, in seconds, for the move list. */
@@ -102,6 +104,7 @@
 		rememberAnalysis = true,
 		evaluation: stored,
 		review,
+		reviews,
 		mark,
 		spent
 	}: Props = $props();
@@ -257,7 +260,8 @@
 	const tabs = $derived<{ id: Tab; label: string }[]>([
 		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
 		{ id: 'moves', label: 'Moves' },
-		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : [])
+		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : []),
+		...(reviews ? [{ id: 'review' as const, label: 'Review' }] : [])
 	]);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
@@ -463,6 +467,8 @@
 						onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
 					/>
 					{#if review && engines.length}<div class="review">{@render review()}</div>{/if}
+				{:else if tab === 'review'}
+					<div class="notes">{@render reviews?.()}</div>
 				{:else}
 					<div class="notes">{@render notes?.()}</div>
 				{/if}

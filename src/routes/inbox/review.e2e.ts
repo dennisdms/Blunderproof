@@ -170,7 +170,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	// It's kept on the Reviews page, where the Inbox's old view of them leads.
 	await page.goto('/inbox?view=reviewed');
 	await expect(page).toHaveURL(/\/reviews$/);
-	await expect(item(page, 'omega')).toContainText(/Reviewed \w+ \d+/);
+	await expect(item(page, 'omega')).toContainText(/\w+ \d+, \d{4}/);
 	await expect(item(page, 'omega')).toContainText('4 notes');
 	await expect(item(page, 'omega')).toContainText('Played too fast.');
 
@@ -213,6 +213,51 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page.getByRole('heading', { name: 'Past reviews' })).toHaveCount(0);
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
+
+	// The game's Review tab lists its reviews, opens them, and starts and deletes them.
+	await page.goto('/reviews');
+	await item(page, 'omega').getByRole('link').click();
+	await page.getByRole('link', { name: 'Open game' }).click();
+	await expect(page.getByRole('heading', { name: 'Game against omega' })).toBeVisible();
+	const game = page.url();
+	const listed = page.getByRole('list', { name: 'Your reviews' }).getByRole('listitem');
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await expect(listed).toHaveText([/4 notes/]);
+	await page.getByRole('button', { name: 'New Review' }).click();
+	await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+	await page.goto(game);
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await expect(listed).toHaveText([/Not finished/, /4 notes/]);
+	await expect(page.getByRole('button', { name: 'New Review' })).toHaveCount(0); // one's under way
+	await listed
+		.first()
+		.getByRole('button', { name: /^Delete/ })
+		.click();
+	await listed
+		.first()
+		.getByRole('button', { name: /and its notes$/ })
+		.click();
+	await expect(listed).toHaveText([/4 notes/]);
+	await listed.getByRole('link').click();
+	await expect(note).toHaveValue('Played too fast.');
+
+	// The Reviews page deletes them too, once you're sure.
+	await page.goto('/reviews');
+	await item(page, 'omega')
+		.getByRole('button', { name: /^Delete/ })
+		.click();
+	await item(page, 'omega').getByRole('button', { name: 'Keep' }).click();
+	await item(page, 'omega')
+		.getByRole('button', { name: /^Delete/ })
+		.click();
+	await item(page, 'omega')
+		.getByRole('button', { name: /and its notes$/ })
+		.click();
+	await expect(item(page, 'omega')).toHaveCount(0);
+	await page.goto(game);
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await expect(page.getByText('You haven’t reviewed this game yet.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'New Review' })).toBeVisible();
 });
 
 test('review any game, by hand: it waits for its analysis', async ({ page }) => {

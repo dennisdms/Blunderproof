@@ -6,6 +6,7 @@ import { analysis, database } from './db/schema';
 import { storeGames } from './games';
 import {
 	cancel,
+	deleteReview,
 	finish,
 	getReview,
 	inboxCount,
@@ -235,6 +236,30 @@ describe('reviews', () => {
 		finish(db, id);
 		pass(db, id);
 		expect(getReview(db, id)!.status).toBe('reviewed');
+	});
+
+	it('deletes a finished review with its notes, leaving the game’s others', () => {
+		const { db, id, gameId } = setup();
+		finish(db, id);
+		const again = reviewAgain(db, id)!;
+		finish(db, again);
+		deleteReview(db, id);
+		expect(reviewsOfGame(db, gameId).map((r) => r.id)).toEqual([again]);
+		expect(getReview(db, again)!.targets).toHaveLength(1);
+		expect(listReviewed(db).map((r) => r.id)).toEqual([again]);
+	});
+
+	it('can be deleted while its moments are prepared', () => {
+		const { db, id, gameId } = setup({ analysed: false });
+		analyse(db, gameId, 'sf');
+		const [r] = reviewsToPrepare(db);
+		deleteReview(db, id);
+		ready(
+			db,
+			id,
+			r.targets.map((t) => ({ ...t, lines: null }))
+		);
+		expect(reviewsOfGame(db, gameId)).toEqual([]);
 	});
 
 	it('cancels reviewing a game again, leaving only the review before', () => {

@@ -1,5 +1,5 @@
 /** The tabs in the panel beside the board. */
-export type Tab = 'moves' | 'notes' | 'analysis';
+export type Tab = 'moves' | 'notes' | 'analysis' | 'review';
 
 /** An engine on the server, as the browser picks it. */
 export interface EngineRef {

@@ -172,7 +172,8 @@ export function reviewsToPrepare(db: Db): ReviewToPrepare[] {
 export function ready(db: Db, id: string, targets: (Target & { lines: MomentLines | null })[]) {
 	const now = new Date();
 	db.transaction((tx) => {
-		tx.update(review)
+		const { changes } = tx
+			.update(review)
 			.set(
 				targets.length
 					? { status: 'inbox', addedAt: now }
@@ -180,7 +181,8 @@ export function ready(db: Db, id: string, targets: (Target & { lines: MomentLine
 			)
 			.where(and(eq(review.id, id), eq(review.status, 'waiting')))
 			.run();
-		if (targets.length) {
+		// It can be deleted while its lines are worked out.
+		if (changes && targets.length) {
 			tx.insert(reviewTarget)
 				.values(targets.map((t) => ({ reviewId: id, ...t })))
 				.onConflictDoNothing()
@@ -370,6 +372,10 @@ export const pass = (db: Db, id: string) =>
 		.delete(review)
 		.where(and(eq(review.id, id), eq(review.status, 'inbox')))
 		.run();
+
+/** Deletes a review and its notes, finished or not; the game's other reviews stay. */
+export const deleteReview = (db: Db, id: string) =>
+	db.delete(review).where(eq(review.id, id)).run();
 
 /** The review in the inbox after `id`, or the first if it's the last. */
 export function nextInInbox(db: Db, id: string): string | undefined {

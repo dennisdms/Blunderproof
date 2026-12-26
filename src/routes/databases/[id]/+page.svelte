@@ -5,10 +5,12 @@
 	import { resolve } from '$app/paths';
 	import { ACCURACY_RANGES } from '#lib/accuracy.js';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
+	import Players from '#lib/components/Players.svelte';
+	import Score from '#lib/components/Score.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
-	import { timeClass } from '#lib/targets.js';
+	import { resultFor, timeClass } from '#lib/targets.js';
 	import type { PageProps, SubmitFunction } from './$types';
 	import AccuracyChart from './AccuracyChart.svelte';
 	import Head from './Head.svelte';
@@ -43,20 +45,6 @@
 		return () => clearInterval(timer);
 	});
 
-	/** Each side's points, and how the game went for the database's player. */
-	function score(result: string, side: 'white' | 'black') {
-		if (result === '1/2-1/2') {
-			return { white: '½', black: '½', kind: 'draw', label: 'Drawn' };
-		}
-		if (result !== '1-0' && result !== '0-1') return undefined;
-		const won = (result === '1-0') === (side === 'white');
-		const [white, black] = result.split('-');
-		return {
-			white,
-			black,
-			...(won ? { kind: 'won', label: 'Won' } : { kind: 'lost', label: 'Lost' })
-		};
-	}
 	const SIDES = ['white', 'black'] as const;
 	const date = (at: Date | null) =>
 		at
@@ -258,7 +246,6 @@
 				</thead>
 				<tbody>
 					{#each data.games as g (g.id)}
-						{@const s = score(g.result, g.side)}
 						<tr>
 							<td class="board">
 								<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
@@ -268,25 +255,10 @@
 								<span class="control">{formatTimeControl(g.timeControl)}</span>
 							</td>
 							<td class="players">
-								<a href={gameHref(g.id)}>
-									{#each SIDES as side (side)}
-										{@const elo = side === 'white' ? g.whiteElo : g.blackElo}
-										<span class="player">
-											<span class="swatch {side}" title={side === 'white' ? 'White' : 'Black'}
-											></span>
-											<span class="name" class:you={side === g.side}>{g[side]}</span>
-											{#if elo}<span class="elo">{elo}</span>{/if}
-										</span>
-									{/each}
-								</a>
+								<a href={gameHref(g.id)}><Players game={g} /></a>
 							</td>
 							<td class="result">
-								{#if s}
-									<span class="pair"><span>{s.white}</span><span>{s.black}</span></span>
-									<span class="outcome {s.kind}">{s.label}</span>
-								{:else}
-									<span class="muted">—</span>
-								{/if}
+								<Score result={resultFor(g.result, g.side)} side={g.side} />
 							</td>
 							<td class="n accuracy">
 								{#if g.analysis?.status === 'done'}
@@ -510,66 +482,16 @@
 		width: 100%;
 		max-width: 0;
 	}
-	.players a {
-		display: grid;
-		gap: 2px;
-		color: var(--fg);
-		text-decoration: none;
-	}
 	/* The whole row opens the game. */
 	.players a::after {
 		content: '';
 		position: absolute;
 		inset: 0;
 	}
-	.player {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-width: 0;
-	}
-	.name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.name.you {
-		font-weight: 600;
-	}
-	.elo {
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.swatch {
-		flex: none;
-		width: 0.75em;
-		height: 0.75em;
-		border-radius: 2px;
-		box-shadow: 0 0 0 1px var(--fg-faint);
-	}
-	.swatch.white {
-		background: var(--eval-white);
-	}
-	.swatch.black {
-		background: var(--eval-black);
-	}
 	.pair {
 		display: inline-grid;
 		gap: 2px;
 		vertical-align: middle;
-	}
-	.outcome {
-		margin-left: var(--space-2);
-		font-size: var(--text-s);
-		font-weight: 600;
-	}
-	.outcome.won {
-		color: var(--green);
-	}
-	.outcome.draw {
-		color: var(--fg-muted);
-	}
-	.outcome.lost {
-		color: var(--danger);
 	}
 	.status {
 		font-size: var(--text-s);
@@ -639,9 +561,6 @@
 			width: auto;
 			min-width: 0;
 			max-width: none;
-		}
-		.outcome {
-			margin-left: var(--space-1);
 		}
 		.time {
 			grid-row: 2;

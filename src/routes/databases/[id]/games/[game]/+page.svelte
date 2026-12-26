@@ -3,6 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
 	import { resolve } from '$app/paths';
+	import DeleteReview from '#lib/components/DeleteReview.svelte';
 	import Player from '#lib/components/Player.svelte';
 	import GameReport from '#lib/components/GameReport.svelte';
 	import Study from '#lib/components/Study.svelte';
@@ -71,6 +72,15 @@
 	const siteOf = (link: string) =>
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
 		new URL(link).hostname;
+
+	const day = (d: Date) =>
+		d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+	/** How one of the game's reviews went, in a few words. */
+	function summary(r: (typeof data.reviews)[number]) {
+		if (r.status === 'waiting') return reviewStuck ? 'Not analysed' : 'Being prepared';
+		if (r.status === 'inbox') return 'Not finished';
+		return r.notes === 0 ? 'No notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
+	}
 
 	const moveName = (p: number) =>
 		p === 0 ? 'The game' : `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
@@ -151,6 +161,43 @@
 	</div>
 {/snippet}
 
+{#snippet reviews()}
+	{#if data.reviews.length}
+		<ul class="reviews" aria-label="Your reviews">
+			{#each data.reviews as r (r.id)}
+				{@const date = day(r.reviewedAt ?? r.addedAt)}
+				<li>
+					<span class="which">
+						{#if r.status === 'waiting'}
+							{date}
+						{:else}
+							<a href={resolve('/review/[id]', { id: r.id })}>{date}</a>
+						{/if}
+						<span class="muted">{summary(r)}</span>
+					</span>
+					<DeleteReview id={r.id} name="the review of {date}" />
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="muted">You haven’t reviewed this game yet.</p>
+	{/if}
+	{#if data.again}
+		<form method="POST" action="?/again" use:enhance>
+			<button>New Review</button>
+		</form>
+	{:else if !data.review || reviewStuck}
+		{#if data.searchers.length > 0}
+			<form method="POST" action="?/review" use:enhance>
+				<input type="hidden" name="engine" value={engineId ?? ''} />
+				<button>New Review</button>
+			</form>
+		{:else}
+			<p class="muted"><a href={resolve('/settings')}>Install an engine</a> to review the game.</p>
+		{/if}
+	{/if}
+{/snippet}
+
 <Study
 	top={head}
 	{player}
@@ -166,6 +213,7 @@
 	rememberAnalysis={false}
 	{spent}
 	{evaluation}
+	{reviews}
 	mark={on ? report.mark : undefined}
 >
 	{#snippet review()}
@@ -323,6 +371,43 @@
 		filter: grayscale(1);
 		opacity: 0.5;
 	}
+	/* Rows across the whole panel, as in the lists of games and reviews. */
+	.reviews {
+		margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* The whole row opens the review, but for its buttons. */
+	.reviews li {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-bottom: 1px solid var(--border);
+	}
+	.reviews li:hover {
+		background: var(--bg-raised);
+	}
+	.which {
+		display: grid;
+		gap: 2px;
+	}
+	.which a {
+		color: var(--fg);
+		text-decoration: none;
+	}
+	.which a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.reviews :global(form) {
+		position: relative;
+		z-index: 1;
+	}
 	.reviewed {
 		margin: 0;
 		padding: 0;
@@ -353,5 +438,14 @@
 	.row select {
 		flex: 1 1 8rem;
 		min-width: 0;
+	}
+	/* The panel's padding is less there. */
+	@media (max-width: 760px) {
+		.reviews {
+			margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
+		}
+		.reviews li {
+			padding-inline: var(--space-3);
+		}
 	}
 </style>

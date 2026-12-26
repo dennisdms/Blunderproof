@@ -53,7 +53,7 @@ export const reviewOfGame = (db: Db, gameId: string): ReviewRow | undefined =>
 		.orderBy(desc(review.addedAt), desc(sql`rowid`))
 		.get();
 
-/** A game's reviews, latest first, with how many moments each had. */
+/** A game's reviews, latest first, with how many moments and notes each has. */
 export function reviewsOfGame(db: Db, gameId: string) {
 	return db
 		.select({
@@ -62,6 +62,7 @@ export function reviewsOfGame(db: Db, gameId: string) {
 			found: review.found,
 			addedAt: review.addedAt,
 			reviewedAt: review.reviewedAt,
+			notes: review.notes,
 			targets: count(reviewTarget.id)
 		})
 		.from(review)
@@ -69,7 +70,8 @@ export function reviewsOfGame(db: Db, gameId: string) {
 		.where(eq(review.gameId, gameId))
 		.groupBy(review.id)
 		.orderBy(desc(review.addedAt), desc(sql`${review}.rowid`))
-		.all();
+		.all()
+		.map((r) => ({ ...r, notes: Object.keys(r.notes).length }));
 }
 
 /**

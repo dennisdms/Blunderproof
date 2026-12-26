@@ -28,7 +28,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		/** The game's review, if it has one. */
 		review: review && { id: review.id, status: review.status, engineId: review.engineId },
 		/** What you made of the game, once reviewed. */
-		reviewed: done && { notes: done.notes, targets: done.targets },
+		reviewed: done && {
+			notes: done.notes,
+			// Moments you didn't go through say nothing of your review.
+			targets: done.targets.filter((t) => t.found || t.cause)
+		},
 		database: { id: database.id, name: database.name },
 		game,
 		/** The side the database's player had, however the board is turned. */

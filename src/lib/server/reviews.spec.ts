@@ -222,8 +222,8 @@ describe('reviews', () => {
 		expect(reviewAgain(db, id)).toBe(again);
 		expect(reviewOfGame(db, gameId)!.id).toBe(again);
 		expect(reviewsOfGame(db, gameId)).toEqual([
-			expect.objectContaining({ id: again, status: 'inbox', targets: 1 }),
-			expect.objectContaining({ id, status: 'reviewed', found: 1, targets: 1 })
+			expect.objectContaining({ id: again, status: 'inbox', targets: 1, notes: 0 }),
+			expect.objectContaining({ id, status: 'reviewed', found: 1, targets: 1, notes: 1 })
 		]);
 		expect(getReview(db, id)!.targets[0]).toMatchObject({ cause: 'threat' });
 		expect(inboxCount(db)).toBe(1);

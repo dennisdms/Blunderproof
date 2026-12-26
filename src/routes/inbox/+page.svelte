@@ -159,7 +159,7 @@
 					<li>
 						{@render game(g)}
 						<span class="when">
-							{g.targets ? `Found ${g.found ?? 0} of ${g.targets}` : 'Nothing critical'}
+							{#if g.found !== null}Found {g.found} of {g.targets}{/if}
 							<span class="reviewed">Reviewed {date(g.reviewedAt)}</span>
 						</span>
 						<div class="act">

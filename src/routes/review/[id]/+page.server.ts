@@ -1,8 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
-import { engineRefs } from '#lib/server/engine-refs.js';
 import { getGame } from '#lib/server/games.js';
-import { openingOf } from '#lib/server/openings/index.js';
 import {
 	archive,
 	getReview,
@@ -12,7 +10,7 @@ import {
 } from '#lib/server/reviews.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = ({ params }) => {
 	const review = getReview(db(), params.id);
 	if (!review) error(404, 'No such review');
 	// Still waiting for its analysis: the game's page says how that's going.
@@ -24,13 +22,16 @@ export const load: PageServerLoad = async ({ params }) => {
 	}
 	const game = getGame(db(), review.gameId, '')!;
 	const nothing = review.targets.length === 0;
-	const engine = (await engineRefs()).find((e) => e.id === review.engineId);
 	return {
 		game: { ...game, side: review.side },
-		review,
-		bookPlies: openingOf(game.moves).bookPlies,
+		review: {
+			id: review.id,
+			databaseId: review.databaseId,
+			side: review.side,
+			status: review.status,
+			notes: review.notes
+		},
 		nothing,
-		engine: engine ?? { id: review.engineId, name: review.engineId, missing: true },
 		next: nextInInbox(db(), review.id),
 		/** The game's other reviews, latest first. */
 		reviews: reviewsOfGame(db(), review.gameId).filter((r) => r.id !== review.id)

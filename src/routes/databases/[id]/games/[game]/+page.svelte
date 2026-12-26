@@ -139,7 +139,8 @@
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
 		new URL(link).hostname;
 
-	const moveName = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
+	const moveName = (p: number) =>
+		p === 0 ? 'The game' : `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
 	const causeLabel = (id: string | null) => CAUSES.find((c) => c.id === id)?.label;
 	/** Your review's notes and critical moments, in the order played. */
 	const reviewed = $derived.by(() => {
@@ -317,7 +318,7 @@
 										</span>{/if}
 									{#if r.target.lesson}<p class="lesson">{r.target.lesson}</p>{/if}
 								{/if}
-								{#if r.note}<p class="note">You thought: “{r.note}”</p>{/if}
+								{#if r.note}<p class="note">{r.note}</p>{/if}
 							</li>
 						{/each}
 					</ul>

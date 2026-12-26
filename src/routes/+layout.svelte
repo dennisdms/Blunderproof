@@ -146,6 +146,12 @@
 				{/each}
 			</div>
 			<div class="group end">
+				<a href={resolve('/settings')} title="Settings" aria-current={at(/^\/settings/)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />
+					</svg>
+					<span class="text">Settings</span>
+				</a>
 				<button popovertarget="jobs" title="Jobs">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M3 12h4l3-7 4 14 3-7h4" />
@@ -155,12 +161,6 @@
 							{jobs}
 						</span>{/if}
 				</button>
-				<a href={resolve('/settings')} title="Settings" aria-current={at(/^\/settings/)}>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />
-					</svg>
-					<span class="text">Settings</span>
-				</a>
 			</div>
 		</nav>
 	</header>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DeleteReview from '#lib/components/DeleteReview.svelte';
+	import Empty from '#lib/components/Empty.svelte';
 	import GameFilter from '#lib/components/GameFilter.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import Players from '#lib/components/Players.svelte';
@@ -72,18 +73,13 @@
 			{/each}
 		</ul>
 	{:else if filtered}
-		<div class="card empty">
-			<p>No reviews match.</p>
-			<p><a href={resolve('/reviews')}>Show all reviews</a></p>
-		</div>
+		<Empty icon="reviews" title="No reviews match">
+			<a href={resolve('/reviews')}>Show all reviews</a>
+		</Empty>
 	{:else}
-		<div class="card empty">
-			<p>No reviews yet.</p>
-			<p class="muted">
-				Games you finish reviewing are kept here with your notes. Those waiting for you are in the
-				<a href={resolve('/inbox')}>Inbox</a>.
-			</p>
-		</div>
+		<Empty icon="reviews" title="No reviews yet">
+			Games you finish reviewing are kept here with your notes.
+		</Empty>
 	{/if}
 </div>
 
@@ -171,13 +167,6 @@
 	.act {
 		position: relative;
 		z-index: 1;
-	}
-	.empty p {
-		margin: 0;
-	}
-	.empty p + p {
-		margin-top: var(--space-2);
-		font-size: var(--text-s);
 	}
 	/* With less room, the notes' start goes first. */
 	@media (min-width: 641px) and (max-width: 900px) {

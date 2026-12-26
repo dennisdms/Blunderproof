@@ -178,7 +178,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	const search = page.getByRole('searchbox', { name: 'Search opponents and notes' });
 	await search.fill('no such words');
 	await search.press('Enter');
-	await expect(page.getByText('No reviews match.')).toBeVisible();
+	await expect(page.getByText('No reviews match')).toBeVisible();
 	await search.fill('should have SEEN');
 	await search.press('Enter');
 	await expect(item(page, 'omega')).toBeVisible();

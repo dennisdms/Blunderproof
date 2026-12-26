@@ -4,7 +4,7 @@ import { withBoards } from '#lib/server/database-stats.js';
 import { db } from '#lib/server/db/index.js';
 import { getDeck, passDeck } from '#lib/server/decks.js';
 import { listInboxItems } from '#lib/server/inbox.js';
-import { INBOX_DAYS, pass } from '#lib/server/reviews.js';
+import { pass } from '#lib/server/reviews.js';
 import { openingFen } from '#lib/tree.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -22,8 +22,7 @@ export const load: PageServerLoad = ({ url }) => {
 	const filter = filterFrom(url.searchParams);
 	return {
 		inbox: waiting(filter),
-		filter,
-		days: INBOX_DAYS
+		filter
 	};
 };
 

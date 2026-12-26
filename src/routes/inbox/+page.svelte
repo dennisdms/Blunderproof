@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import Empty from '#lib/components/Empty.svelte';
 	import GameFilter from '#lib/components/GameFilter.svelte';
 	import GameSummary from '#lib/components/GameSummary.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
@@ -30,19 +31,14 @@
 	</div>
 
 	{#if data.inbox.length === 0}
-		<div class="card empty">
-			{#if filtered}
-				<p>No games to review match.</p>
-			{:else}
-				<p>Nothing waiting.</p>
-				<p class="muted">
-					<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> show up here when they have
-					moves due. For games, open any game in a <a href={resolve('/databases')}>database</a>
-					and press <em>Review</em>, or turn on <em>Add newly synced games to Inbox</em> for a
-					database and the games its syncs bring in show up here. Those wait {data.days} days.
-				</p>
-			{/if}
-		</div>
+		{#if filtered}
+			<Empty icon="inbox" title="No games to review match" />
+		{:else}
+			<Empty icon="inbox" title="Nothing waiting">
+				<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> with moves due and
+				<a href={resolve('/databases')}>games</a> to review show up here.
+			</Empty>
+		{/if}
 	{:else}
 		<ul class="items" aria-label="Waiting">
 			{#each data.inbox as item (item.kind === 'deck' ? item.deck.id : item.game.id)}
@@ -179,13 +175,6 @@
 	.act .primary.open:hover {
 		background: color-mix(in srgb, var(--accent) 92%, white);
 		filter: none;
-	}
-	.empty p {
-		margin: 0;
-	}
-	.empty p + p {
-		margin-top: var(--space-2);
-		font-size: var(--text-s);
 	}
 	/* On a phone, when and what to do go under what it is. */
 	@media (max-width: 640px) {

@@ -6,100 +6,100 @@
 	let { data, form }: PageProps = $props();
 </script>
 
+<svelte:head><title>Settings · Blunderproof</title></svelte:head>
+
 <div class="page">
 	<h1>Settings</h1>
 
-	<section aria-labelledby="analysis">
-		<h2 id="analysis">Game analysis</h2>
-		<form
-			class="panel depth"
-			method="POST"
-			action="?/depth"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
-			<label>
-				Depth
-				<input name="depth" type="number" min="8" max="40" value={data.depth} required />
-			</label>
-			<button>Save</button>
-			<span class="muted">
-				How deep the engine searches each position of a game. Deeper is slower and surer.
-			</span>
-		</form>
-		{#if form?.depthError}<p class="error" role="alert">{form.depthError}</p>{/if}
-		{#if form?.depthSaved}<p role="status">Saved.</p>{/if}
-	</section>
+	<div class="cards">
+		<section class="card" aria-labelledby="board">
+			<header><h2 id="board">Board</h2></header>
+			<form
+				method="POST"
+				action="?/theme"
+				use:enhance={() =>
+					({ update }) =>
+						update({ reset: false })}
+			>
+				<label>
+					<span>
+						Coordinates
+						<span class="muted">Ranks and files along the board’s edges</span>
+					</span>
+					<input
+						class="switch"
+						name="coordinates"
+						type="checkbox"
+						checked={data.coordinates}
+						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+					/>
+				</label>
+				<noscript><button>Save</button></noscript>
+			</form>
+		</section>
 
-	<section aria-labelledby="theme">
-		<h2 id="theme">Theme</h2>
-		<form
-			class="panel theme"
-			method="POST"
-			action="?/theme"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
-			<label>
-				<input
-					name="coordinates"
-					type="checkbox"
-					checked={data.coordinates}
-					onchange={(e) => e.currentTarget.form?.requestSubmit()}
-				/>
-				Coordinates
-			</label>
-			<span class="muted">Ranks and files along the board’s edges.</span>
-			<noscript><button>Save</button></noscript>
-		</form>
-	</section>
+		<section class="card" aria-labelledby="analysis">
+			<header><h2 id="analysis">Game analysis</h2></header>
+			<form
+				method="POST"
+				action="?/depth"
+				use:enhance={() =>
+					({ update }) =>
+						update({ reset: false })}
+			>
+				<label>
+					<span>
+						Depth
+						<span class="muted">
+							How far the engine looks ahead in each position. Deeper is slower and surer.
+						</span>
+					</span>
+					<input name="depth" type="number" min="8" max="40" value={data.depth} required />
+				</label>
+				<div class="save">
+					{#if form?.depthError}<span class="error" role="alert">{form.depthError}</span>{/if}
+					{#if form?.depthSaved}<span class="muted" role="status">Saved.</span>{/if}
+					<button>Save</button>
+				</div>
+			</form>
+		</section>
+	</div>
 
 	<Engines {data} {form} />
 </div>
 
 <style>
 	.page {
-		max-width: 52rem;
+		max-width: 64rem;
+	}
+	.cards {
 		display: grid;
-		gap: var(--space-8);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+		gap: var(--space-4);
 	}
-	h1 {
-		margin-bottom: 0;
-	}
-	h2 {
-		margin-top: 0;
-	}
-	.depth,
-	.theme {
-		max-width: 40rem;
-	}
-	.depth,
-	.theme {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3) var(--space-4);
-		padding: var(--space-4);
-	}
-	.depth input {
-		width: 5rem;
-		margin-left: var(--space-2);
-	}
-	.theme label {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.depth .muted,
-	.theme .muted {
+	form {
+		display: grid;
+		gap: var(--space-3);
 		font-size: var(--text-s);
-		flex: 1 1 16rem;
 	}
-	.panel {
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg-panel);
+	label {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+	label .muted {
+		display: block;
+		font-size: var(--text-xs);
+	}
+	input[type='number'] {
+		flex: none;
+		width: 4.5rem;
+	}
+	.save {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3);
 	}
 </style>

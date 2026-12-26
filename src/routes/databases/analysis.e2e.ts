@@ -45,8 +45,8 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.keyboard.press('Home');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.clock.white')).toHaveText(/○\s*3:00/);
-	await expect(page.locator('.clock.black')).toHaveText(/●\s*2:58/);
+	await expect(page.locator('.clock.white')).toHaveText('3:00');
+	await expect(page.locator('.clock.black')).toHaveText('2:58');
 
 	// Off again, it all goes: marks, eval bar, graph.
 	await page.getByRole('tab', { name: 'Analysis' }).click();
@@ -86,7 +86,7 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	const analysis = (opponent: string) =>
 		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await expect(analysis('alpha')).toHaveText('—');
-	await expect(page.getByLabel('Analyse new games with')).toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).toBeChecked();
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -95,9 +95,9 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.
-	await page.getByLabel('Analyse new games with').uncheck();
+	await page.getByLabel('Analyse new games').uncheck();
 	await page.reload();
-	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
 	await expect(analysis('zeta')).toHaveText('—');
@@ -116,6 +116,15 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(analysis('alpha')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('mated')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
+	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(/\d+% average/);
+	// Touching the start of the accuracy line opens the game there, not the latest.
+	const chart = page.getByRole('region', { name: 'Accuracy' }).locator('a.plot');
+	const latest = await chart.getAttribute('href');
+	const box = (await chart.boundingBox())!;
+	const touch = { pointerType: 'touch', clientX: box.x + 1, clientY: box.y + box.height / 2 };
+	await chart.dispatchEvent('pointerdown', touch);
+	await chart.dispatchEvent('pointerleave', touch);
+	await expect(chart).not.toHaveAttribute('href', latest!);
 	// Analysing new games stays as it was.
-	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
 });

@@ -1,5 +1,5 @@
 import { Chess } from 'chessops/chess';
-import { makeFen } from 'chessops/fen';
+import { makeBoardFen, makeFen } from 'chessops/fen';
 import { emptyHeaders, makePgn, parseComment, parsePgn, startingPosition } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
 import { makeUci } from 'chessops/util';
@@ -187,6 +187,19 @@ export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 		fens.push(makeFen(pos.toSetup()));
 	}
 	return { ucis, fens };
+}
+
+/** The pieces where a game's moves end, as FEN, and its last move, as UCI. */
+export function lastPosition(sans: string[]): { fen: string; lastMove?: string } {
+	const pos = Chess.default();
+	let last: string | undefined;
+	for (const san of sans) {
+		const move = parseSan(pos, san);
+		if (!move) break;
+		last = makeUci(move);
+		pos.play(move);
+	}
+	return { fen: makeBoardFen(pos.board), lastMove: last };
 }
 
 /** A month as `YYYY-MM`, the way people say it: `Mar 2024`. */

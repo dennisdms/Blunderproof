@@ -168,7 +168,7 @@
 		gap: var(--space-4);
 		padding: var(--space-4);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 	}
 	.field {

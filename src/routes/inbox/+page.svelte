@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import { formatTimeControl } from '#lib/games.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const filtered = $derived(Boolean(data.filter.timeClass || data.filter.result));
-	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Draw' } as const;
+	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' } as const;
 	const VIEWS = [
 		{ id: 'inbox', label: 'Waiting' },
 		{ id: 'reviewed', label: 'Reviewed' },
@@ -17,48 +18,54 @@
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
-	const opponent = (g: { side: string; white: string; black: string }) =>
-		g.side === 'white' ? g.black : g.white;
+	type Game = (typeof data.archived)[number];
+	const opponent = (g: Game) => (g.side === 'white' ? g.black : g.white);
+	const elo = (g: Game) => (g.side === 'white' ? g.blackElo : g.whiteElo);
+	/** What's known of a game after its result, e.g. "10+5 as White, dmsdennis". */
+	const about = (g: Game) =>
+		[
+			`${g.timeControl ? `${formatTimeControl(g.timeControl)} as` : 'As'} ${g.side === 'white' ? 'White' : 'Black'}`,
+			g.databaseName
+		]
+			.filter(Boolean)
+			.join(', ');
 	const dueSince = (at: Date) =>
 		at.toDateString() === new Date().toDateString() ? 'Due today' : `Due since ${date(at)}`;
+	const cards = (d: { due: number; newToday: number }) =>
+		[d.due > 0 && `${d.due} due`, d.newToday > 0 && `${d.newToday} new`].filter(Boolean).join(', ');
 </script>
 
 <svelte:head><title>Inbox · Blunderproof</title></svelte:head>
 
-{#snippet players(g: (typeof data.archived)[number])}
-	{@const white = g.side === 'white'}
-	<td>
-		{opponent(g)}{#if white ? g.blackElo : g.whiteElo}<span class="elo">
-				{white ? g.blackElo : g.whiteElo}
-			</span>{/if}
-	</td>
-	<td class="color">
-		<span class="swatch {g.side}" aria-hidden="true"></span>{white ? 'White' : 'Black'}
-	</td>
-	<td class="result {g.result}">{g.result ? RESULTS[g.result] : '—'}</td>
-	<td class="mono">{formatTimeControl(g.timeControl)}</td>
+{#snippet game(g: Game)}
+	<span class="board"><MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} /></span>
+	<div class="what">
+		<span class="title">
+			Game against {opponent(g)}
+			{#if elo(g)}<span class="elo">{elo(g)}</span>{/if}
+		</span>
+		<span class="meta">
+			{#if g.result}<span class="result {g.result}">{RESULTS[g.result]}</span>,{/if}
+			{about(g)}
+		</span>
+	</div>
 {/snippet}
 
 <div class="page">
 	<h1>Inbox</h1>
-	<p class="muted intro">
-		What’s waiting for you, newest first: decks with moves to practice, and games to review. Review
-		any game from its page, or have a database put its new games here.
-	</p>
 
-	<nav class="views" aria-label="Inbox">
-		{#each VIEWS as v (v.id)}
-			<a
-				href="{resolve('/inbox')}{v.id === 'inbox' ? '' : `?view=${v.id}`}"
-				aria-current={data.view === v.id ? 'page' : undefined}
-			>
-				{v.label}
-			</a>
-		{/each}
-	</nav>
-
-	{#if data.view === 'inbox'}
-		<div class="filters">
+	<div class="bar">
+		<nav class="views" aria-label="Inbox">
+			{#each VIEWS as v (v.id)}
+				<a
+					href="{resolve('/inbox')}{v.id === 'inbox' ? '' : `?view=${v.id}`}"
+					aria-current={data.view === v.id ? 'page' : undefined}
+				>
+					{v.label}
+				</a>
+			{/each}
+		</nav>
+		{#if data.view === 'inbox'}
 			<form method="GET" role="search" aria-label="Filter games">
 				<select
 					name="time"
@@ -82,81 +89,62 @@
 				</select>
 				<noscript><button>Filter</button></noscript>
 			</form>
-			<span class="muted count-games">{data.inbox.length} waiting</span>
-		</div>
+		{/if}
+	</div>
+
+	{#if data.view === 'inbox'}
 		{#if data.inbox.length === 0}
-			<div class="empty">
+			<div class="card empty">
 				{#if filtered}
 					<p>No games to review match.</p>
 				{:else}
 					<p>Nothing waiting.</p>
 					<p class="muted">
-						<a href={resolve('/decks')}>Decks</a> show up here when they have moves due. For games,
-						open any game in a <a href={resolve('/databases')}>database</a> and press
-						<em>Review</em>, or turn on <em>Review new games</em> for a database and the games its
-						syncs bring in show up here. Those wait {data.days} days.
+						<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> show up here when they have
+						moves due. For games, open any game in a <a href={resolve('/databases')}>database</a>
+						and press <em>Review</em>, or turn on <em>Review new games</em> for a database and the
+						games its syncs bring in show up here. Those wait {data.days} days.
 					</p>
 				{/if}
 			</div>
 		{:else}
-			<ul class="panel items" aria-label="Waiting">
+			<ul class="items" aria-label="Waiting">
 				{#each data.inbox as item (item.kind === 'deck' ? item.deck.id : item.game.id)}
 					<li>
 						{#if item.kind === 'deck'}
 							{@const d = item.deck}
-							<svg class="kind" viewBox="0 0 24 24" role="img" aria-label="Deck">
-								<rect x="4" y="7" width="12" height="14" rx="1.5" />
-								<path d="M8 3.5h10.5A1.5 1.5 0 0 1 20 5v13" />
-							</svg>
+							<span class="board"><MiniBoard fen={item.picture} orientation={d.color} /></span>
 							<div class="what">
-								<a class="title" href={resolve('/decks/[id]', { id: d.id })}>{d.name}</a>
-								<span class="meta">
-									Plays {d.color}{#if d.due > 0}
-										<span class="sep">·</span><span class="due">
-											{d.due} due
-										</span>{/if}{#if d.newToday > 0}
-										<span class="sep">·</span>{d.newToday} new{/if}
-								</span>
+								<a class="title" href={resolve('/decks/(library)/[[id]]', { id: d.id })}>
+									{d.name}
+								</a>
+								<span class="meta"><span class="due">{cards(d)}</span>, plays {d.color}</span>
 							</div>
 							<span class="when">{dueSince(item.at)}</span>
-							<a class="button primary" href={resolve('/decks/[id]/practice', { id: d.id })}>
-								Practice
-							</a>
+							<div class="act">
+								<a class="button primary" href={resolve('/decks/[id]/practice', { id: d.id })}>
+									Practice
+								</a>
+							</div>
 						{:else}
 							{@const g = item.game}
-							{@const white = g.side === 'white'}
-							<svg class="kind" viewBox="0 0 24 24" role="img" aria-label="Game to review">
-								<circle cx="10.5" cy="10.5" r="6.5" />
-								<path d="M15.5 15.5 20.5 20.5M8 10.5l2 2 3.5-4" />
-							</svg>
-							<div class="what">
-								<span>
-									<a class="title" href={resolve('/review/[id]', { id: g.id })}>
-										Review against {opponent(g)}
-									</a>{#if white ? g.blackElo : g.whiteElo}<span class="elo">
-											{white ? g.blackElo : g.whiteElo}
-										</span>{/if}
-								</span>
-								<span class="meta">
-									<span class="swatch {g.side}" aria-hidden="true"></span>{white
-										? 'White'
-										: 'Black'}{#if g.result}
-										<span class="sep">·</span><span class="result {g.result}">
-											{RESULTS[g.result]}
-										</span>{/if}{#if g.timeControl}
-										<span class="sep">·</span>{formatTimeControl(
-											g.timeControl
-										)}{/if}{#if g.databaseName}
-										<span class="sep">·</span>{g.databaseName}{/if}
-								</span>
-							</div>
+							{@render game(g)}
 							<span class="when">{date(g.playedAt)}</span>
-							<form method="POST" action="?/archive" use:enhance>
-								<input type="hidden" name="id" value={g.id} />
-								<button class="link" aria-label="Archive {opponent(g)}, {date(g.playedAt)}">
-									Archive
-								</button>
-							</form>
+							<div class="act">
+								<form method="POST" action="?/archive" use:enhance>
+									<input type="hidden" name="id" value={g.id} />
+									<button class="quiet" aria-label="Archive {opponent(g)}, {date(g.playedAt)}">
+										Archive
+									</button>
+								</form>
+								<a
+									class="button open"
+									href={resolve('/review/[id]', { id: g.id })}
+									aria-label="Review against {opponent(g)}"
+								>
+									Review
+								</a>
+							</div>
 						{/if}
 					</li>
 				{/each}
@@ -164,199 +152,182 @@
 		{/if}
 	{:else if data.view === 'reviewed'}
 		{#if data.reviewed.length === 0}
-			<div class="empty"><p>No reviews yet.</p></div>
+			<div class="card empty"><p>No reviews yet.</p></div>
 		{:else}
-			<div class="panel">
-				<table>
-					<thead>
-						<tr>
-							<th scope="col">Reviewed</th>
-							<th scope="col">Opponent</th>
-							<th scope="col">Color</th>
-							<th scope="col">Result</th>
-							<th scope="col">Time</th>
-							<th scope="col">Database</th>
-							<th scope="col" class="n">Found</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.reviewed as g (g.id)}
-							<tr>
-								<td>
-									<a href={resolve('/review/[id]', { id: g.id })}>{date(g.reviewedAt)}</a>
-								</td>
-								{@render players(g)}
-								<td class="database">{g.databaseName ?? '—'}</td>
-								<td class="n mono" title="Found on the first look">
-									{g.targets ? `${g.found ?? 0} of ${g.targets}` : '—'}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			<ul class="items" aria-label="Reviewed">
+				{#each data.reviewed as g (g.id)}
+					<li>
+						{@render game(g)}
+						<span class="when">
+							{g.targets ? `Found ${g.found ?? 0} of ${g.targets}` : 'Nothing critical'}
+							<span class="reviewed">Reviewed {date(g.reviewedAt)}</span>
+						</span>
+						<div class="act">
+							<a
+								class="button open"
+								href={resolve('/review/[id]', { id: g.id })}
+								aria-label="Open the review against {opponent(g)}"
+							>
+								Open
+							</a>
+						</div>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	{:else if data.archived.length === 0}
-		<div class="empty"><p>Nothing archived.</p></div>
+		<div class="card empty"><p>Nothing archived.</p></div>
 	{:else}
-		<div class="panel">
-			<table>
-				<thead>
-					<tr>
-						<th scope="col">Date</th>
-						<th scope="col">Opponent</th>
-						<th scope="col">Color</th>
-						<th scope="col">Result</th>
-						<th scope="col">Time</th>
-						<th scope="col">Database</th>
-						<th scope="col" aria-label="Actions"></th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.archived as g (g.id)}
-						<tr>
-							<td>{date(g.playedAt)}</td>
-							{@render players(g)}
-							<td class="database">{g.databaseName ?? '—'}</td>
-							<td class="n">
-								<form method="POST" action="?/restore" use:enhance>
-									<input type="hidden" name="id" value={g.id} />
-									<button
-										class="link"
-										aria-label="Back to the inbox: {opponent(g)}, {date(g.playedAt)}"
-									>
-										Back to the inbox
-									</button>
-								</form>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		<ul class="items" aria-label="Archived">
+			{#each data.archived as g (g.id)}
+				<li>
+					{@render game(g)}
+					<span class="when">{date(g.playedAt)}</span>
+					<div class="act">
+						<form method="POST" action="?/restore" use:enhance>
+							<input type="hidden" name="id" value={g.id} />
+							<button aria-label="Back to the inbox: {opponent(g)}, {date(g.playedAt)}">
+								Back to the inbox
+							</button>
+						</form>
+					</div>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </div>
 
 <style>
 	.page {
-		max-width: 56rem;
+		max-width: 64rem;
 	}
-	h1 {
-		margin: 0;
-	}
-	.intro {
-		max-width: var(--measure);
-		margin: var(--space-2) 0 var(--space-6);
-		font-size: var(--text-s);
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-bottom: var(--space-4);
 	}
 	.views {
 		display: flex;
-		gap: var(--space-4);
-		margin-bottom: var(--space-4);
-		border-bottom: 1px solid var(--border);
+		padding: 3px;
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) + 3px);
+		background: var(--bg-panel);
 	}
 	.views a {
-		padding: var(--space-2) 0;
-		margin-bottom: -1px;
-		border-bottom: 2px solid transparent;
+		padding: var(--space-1) var(--space-3);
+		border-radius: var(--radius);
 		color: var(--fg-muted);
 		font-size: var(--text-s);
+		font-weight: 500;
 		text-decoration: none;
 	}
 	.views a:hover {
 		color: var(--fg);
 	}
 	.views a[aria-current='page'] {
+		background: var(--bg-hover);
 		color: var(--fg);
-		border-bottom-color: var(--accent);
+	}
+	.bar form {
+		display: flex;
+		gap: var(--space-2);
+		font-size: var(--text-s);
 	}
 	.items {
 		list-style: none;
 		margin: 0;
 		padding: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-l);
+		background: var(--bg-panel);
+		overflow: hidden;
 	}
 	.items li {
+		position: relative;
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto 6.5rem;
+		grid-template-columns: 4rem minmax(0, 1fr) auto minmax(10rem, auto);
 		align-items: center;
 		gap: var(--space-4);
 		padding: var(--space-3) var(--space-4);
-		border-bottom: 1px solid var(--border);
 	}
-	.items li:last-child {
-		border-bottom: none;
+	.items li + li {
+		border-top: 1px solid var(--border);
 	}
 	.items li:hover {
 		background: var(--bg-raised);
 	}
-	.kind {
-		width: 1.25rem;
-		height: 1.25rem;
-		fill: none;
-		stroke: var(--fg-faint);
-		stroke-width: 1.5;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
 	.what {
 		display: grid;
-		gap: var(--space-1);
+		gap: 2px;
 		min-width: 0;
+	}
+	.title,
+	.meta {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	.title {
 		font-weight: 600;
 		color: var(--fg);
 	}
-	.meta {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+	/* The whole row opens the deck, or the game's review. */
+	a.title::after,
+	.open::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.elo {
+		margin-left: var(--space-1);
 		font-size: var(--text-s);
+		font-weight: 400;
 		color: var(--fg-muted);
 	}
-	.sep {
-		margin: 0 0.4em;
-		color: var(--fg-faint);
-	}
-	.due {
-		color: var(--accent);
-		font-weight: 700;
-	}
+	.meta,
 	.when {
 		font-size: var(--text-s);
 		color: var(--fg-muted);
+	}
+	.due {
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.result {
+		font-weight: 600;
+	}
+	.result.won {
+		color: var(--fg);
+	}
+	.result.lost {
+		color: var(--danger);
+	}
+	.when {
 		white-space: nowrap;
-	}
-	.items li > :last-child {
-		justify-self: end;
-	}
-	.items button {
-		font-size: var(--text-s);
-	}
-	th.n,
-	td.n {
 		text-align: right;
 	}
-	.filters {
+	.reviewed {
+		display: block;
+	}
+	.act {
 		display: flex;
 		align-items: center;
-		gap: var(--space-4);
-		margin-bottom: var(--space-3);
-	}
-	.filters form {
-		display: flex;
+		justify-content: flex-end;
 		gap: var(--space-2);
 	}
-	.count-games {
-		margin-left: auto;
-		font-size: var(--text-s);
+	/* Above the row's link. */
+	.act form,
+	.act .primary {
+		position: relative;
+		z-index: 1;
 	}
-	.empty {
-		max-width: var(--measure);
-		padding: var(--space-4) var(--space-6);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg-panel);
+	.quiet:not(:hover) {
+		background: none;
+		border-color: transparent;
+		color: var(--fg-muted);
 	}
 	.empty p {
 		margin: 0;
@@ -365,106 +336,22 @@
 		margin-top: var(--space-2);
 		font-size: var(--text-s);
 	}
-	.panel {
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg-panel);
-		overflow: hidden;
-	}
-	table {
-		border-collapse: collapse;
-		width: 100%;
-	}
-	th {
-		text-align: left;
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		font-weight: 500;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--fg-faint);
-		padding: var(--space-2) var(--space-4);
-		background: var(--bg-deep);
-		border-bottom: 1px solid var(--border);
-	}
-	td {
-		padding: var(--space-2) var(--space-4);
-		border-bottom: 1px solid var(--border);
-		white-space: nowrap;
-	}
-	td.n {
-		text-align: right;
-	}
-	td.n button {
-		font-size: var(--text-s);
-	}
-	tbody tr:last-child td {
-		border-bottom: none;
-	}
-	tbody tr:hover {
-		background: var(--bg-raised);
-	}
-	.elo {
-		margin-left: var(--space-2);
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
-	}
-	.color {
-		color: var(--fg-muted);
-	}
-	.swatch {
-		display: inline-block;
-		width: 0.7em;
-		height: 0.7em;
-		margin-right: var(--space-2);
-		border: 1px solid var(--fg-faint);
-		border-radius: 2px;
-		vertical-align: -0.05em;
-	}
-	.swatch.white {
-		background: var(--eval-white);
-	}
-	.swatch.black {
-		background: var(--eval-black);
-	}
-	.result.won {
-		color: var(--fg);
-		font-weight: 600;
-	}
-	.result.lost,
-	.result.drawn {
-		color: var(--fg-muted);
-	}
-	.mono {
-		font-family: var(--mono);
-		font-size: var(--text-s);
-	}
-	.database {
-		color: var(--fg-muted);
-		font-size: var(--text-s);
-	}
-	@media (max-width: 560px) {
+	/* On a phone, when and what to do go under what it is. */
+	@media (max-width: 640px) {
 		.items li {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: var(--space-1) var(--space-3);
+			grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+			gap: var(--space-2) var(--space-3);
 		}
-		.kind {
-			display: none;
+		.what {
+			grid-column: 2 / -1;
 		}
 		.when {
-			grid-row: 2;
-			font-size: var(--text-xs);
+			grid-column: 1 / 3;
+			white-space: normal;
+			text-align: left;
 		}
-		th:nth-child(5),
-		td:nth-child(5),
-		th:nth-child(6),
-		td:nth-child(6) {
-			display: none;
-		}
-		th,
-		td {
-			padding-inline: var(--space-2);
+		.act {
+			grid-column: 3;
 		}
 	}
 </style>

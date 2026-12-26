@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
 </script>
 
 <div class="page">
-	<p class="crumb"><a href={resolve('/decks')}>Decks</a> /</p>
-	<h1>New deck</h1>
+	<div class="head">
+		<Back href={resolve('/decks/(library)/[[id]]', {})} label="All decks" />
+		<h2>New deck</h2>
+	</div>
 	<p class="intro muted">
 		A deck is one repertoire for one color, like “Black against 1.e4”. Play its moves on the board,
 		or import them from games.
@@ -43,7 +46,9 @@
 	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 	{#if form?.created}
 		<p role="status">
-			Created <a href={resolve('/decks/[id]', { id: form.created.id })}>{form.created.name}</a>
+			Created <a href={resolve('/decks/(library)/[[id]]', { id: form.created.id })}>
+				{form.created.name}
+			</a>
 			from
 			{form.created.games}
 			game{form.created.games === 1 ? '' : 's'}.
@@ -63,10 +68,16 @@
 	.page {
 		max-width: 36rem;
 	}
-	.crumb {
-		margin: 0 0 var(--space-1);
-		font-size: var(--text-s);
-		color: var(--fg-faint);
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 3rem;
+	}
+	h2 {
+		margin: 0;
+		font-size: var(--text-l);
+		color: var(--fg);
 	}
 	.intro {
 		margin-top: 0;
@@ -76,7 +87,7 @@
 		gap: var(--space-4);
 		padding: var(--space-4);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 	}
 	.field {

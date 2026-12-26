@@ -149,7 +149,10 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back href={resolve('/decks/[id]', { id: data.deck.id })} label="Back to the deck" />
+		<Back
+			href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}
+			label="Back to the deck"
+		/>
 		<h1>{data.deck.name}</h1>
 		<p class="meta">
 			<span>
@@ -256,7 +259,7 @@
 			{/if}
 		{/if}
 		<p class="links">
-			<a href={resolve('/decks/[id]', { id: data.deck.id })}>Back to the deck</a>
+			<a href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}>Back to the deck</a>
 		</p>
 	</div>
 {/if}
@@ -283,7 +286,6 @@
 		gap: var(--space-1) var(--space-4);
 	}
 	.count {
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		align-self: center;
 		padding: 0 var(--space-2);
@@ -326,7 +328,7 @@
 		margin-top: var(--space-6);
 		padding: var(--space-4) var(--space-6);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 	}
 	.misses {

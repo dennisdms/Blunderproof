@@ -3,7 +3,7 @@ import { parseGames } from '../games';
 import { deleteDatabase, hasGame, listDatabases } from './databases';
 import { openDb } from './db/open';
 import { analysis, database, game } from './db/schema';
-import { getGame, listGames, setSide, sideOf, storeGames } from './games';
+import { getGame, listGames, playerSide, setSide, sideOf, storeGames } from './games';
 
 const pgn = (white: string, black: string, link: string, moves = '1. e4 e5 *') =>
 	`[White "${white}"]\n[Black "${black}"]\n[Link "${link}"]\n[Date "2024.01.0${link.length % 9}"]\n\n${moves}`;
@@ -86,21 +86,23 @@ describe('databases', () => {
 		expect(hasGame(db, 'm', db.select().from(game).get()!.id)).toBe(true);
 	});
 
-	it('keeps a chosen side', () => {
+	it('turns the board to a chosen side, but the player’s stays theirs', () => {
 		const { db, store } = setup();
 		store('h', pgn('Hikaru', 'Magnus', 'L1'));
 		const [g] = listGames(db, 'h', 'Hikaru').games;
 		setSide(db, g.id, 'black');
 		expect(getGame(db, g.id, 'Hikaru')?.side).toBe('black');
+		expect(listGames(db, 'h', 'Hikaru').games).toMatchObject([{ side: 'white' }]);
 	});
 });
 
-describe('sideOf', () => {
-	const g = { side: null, white: 'Hikaru', black: 'Magnus' };
-	it('is the chosen side, else the player’s, else White', () => {
-		expect(sideOf(g, 'magnus')).toBe('black');
-		expect(sideOf(g, 'Hikaru')).toBe('white');
-		expect(sideOf(g, 'someone')).toBe('white');
+describe('playerSide', () => {
+	const g = { white: 'Hikaru', black: 'Magnus' };
+	it('is the player’s, else White; the board can be seen from the other', () => {
+		expect(playerSide(g, 'magnus')).toBe('black');
+		expect(playerSide(g, 'Hikaru')).toBe('white');
+		expect(playerSide(g, 'someone')).toBe('white');
+		expect(sideOf({ ...g, side: null }, 'magnus')).toBe('black');
 		expect(sideOf({ ...g, side: 'black' }, 'Hikaru')).toBe('black');
 	});
 });

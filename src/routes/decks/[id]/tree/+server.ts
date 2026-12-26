@@ -15,5 +15,5 @@ export const PUT: RequestHandler = async ({ params, request }) => {
 		error(400, (e as Error).message);
 	}
 	saveTree(db(), params.id, tree);
-	return json({ stats: deckStats(db(), deck) });
+	return json({ stats: deckStats(db(), deck), at: Date.now() });
 };

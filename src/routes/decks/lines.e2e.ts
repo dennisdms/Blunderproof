@@ -79,7 +79,7 @@ test('play through lines, returning to the branch, and go over misses', async ({
 
 	await page.goto('/decks');
 	// Every card was reviewed.
-	await expect(page.getByRole('link', { name })).toContainText('0 unseen');
+	await expect(page.getByRole('link', { name })).not.toContainText('new');
 });
 
 test('practice only the lines below a position', async ({ page }) => {

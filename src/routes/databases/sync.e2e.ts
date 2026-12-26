@@ -29,7 +29,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 
 	// A game opens from the fan's side.
 	await row('alpha').getByRole('link').click();
-	await expect(page.getByRole('heading', { level: 1 })).toContainText(fan);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Game against alpha');
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-white/);
 	await expect(page.getByRole('link', { name: 'View on Chess.com' })).toHaveAttribute(
 		'href',
@@ -37,13 +37,33 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	);
 
 	await page.goto('/databases');
-	const card = page.getByRole('link', { name: new RegExp(`^${fan}\\b`) });
+	const card = page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) });
 	await expect(card).toContainText('5 games');
 	await card.click();
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
 	await expect(card).toHaveCount(0);
+});
+
+test('what one database is asked or says doesn’t carry over to the next', async ({ page }) => {
+	const n = test.info().repeatEachIndex;
+	await createDatabase(page, `E2E-Fan-one-${n}`, { until: '2024-01' });
+	await createDatabase(page, `E2E-Fan-two-${n}`, { until: '2024-01' });
+	await page.route('**/databases/*/sync', (r) => r.fulfill({ status: 500 }));
+	await page.getByRole('button', { name: 'Sync' }).click();
+	await expect(page.getByText('Something went wrong (500).')).toBeVisible();
+	await page.getByRole('button', { name: 'Delete database' }).click();
+	await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: `E2E-Fan-one-${n}` })
+		.click();
+	await expect(page.getByRole('heading', { name: `E2E-Fan-one-${n}`, level: 1 })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete database' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+	await expect(page.getByText('Something went wrong (500).')).toHaveCount(0);
 });
 
 test('unknown players are reported before anything is created; rate limits when syncing', async ({
@@ -62,8 +82,13 @@ test('unknown players are reported before anything is created; rate limits when 
 		'Last sync failed just now: Chess.com is limiting requests right now. Try again in a minute.'
 	);
 	await page.goto('/databases');
-	await expect(page.getByRole('link', { name: /^slowpoke/ })).toContainText('sync failed');
-	await page.getByRole('link', { name: /^slowpoke/ }).click();
+	await expect(page.getByRole('main').getByRole('link', { name: /^slowpoke/ })).toContainText(
+		'sync failed'
+	);
+	await page
+		.getByRole('main')
+		.getByRole('link', { name: /^slowpoke/ })
+		.click();
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
@@ -83,7 +108,9 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 	await page.reload();
 	await expect(page.getByLabel('Sync automatically')).toBeChecked();
 	await page.goto('/databases');
-	await expect(page.getByRole('link', { name: new RegExp(`^${fan}\\b`) })).toContainText('auto');
+	await expect(
+		page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) })
+	).toContainText('auto');
 
 	const other = `E2E-Fan-auto2-${test.info().repeatEachIndex}`;
 	await createDatabase(page, other, { auto: true });

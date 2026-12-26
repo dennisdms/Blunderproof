@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { click, draw } from '../board.helpers';
+import { install } from '../engines.helpers';
 
 /** Plays `uci` on the board and waits until it's the selected move (`san`) in the tree. */
 async function play(
@@ -57,8 +58,8 @@ test('build a deck by playing moves; it persists', async ({ page }) => {
 	const href = new URL(page.url()).pathname;
 	await page.goto('/decks');
 	const card = page.locator(`a[href="${href}"]`);
-	await expect(card).toContainText('Plays white');
-	await expect(card).toContainText('2 unseen');
+	await expect(card).toContainText('White');
+	await expect(card).toContainText('2 new');
 });
 
 test('variations: answer is the main line; promote and delete', async ({ page }) => {
@@ -122,6 +123,76 @@ test('create a deck from PGN, import more, rename and delete', async ({ page }) 
 	await page.getByRole('button', { name: 'Delete deck permanently' }).click();
 	await expect(page).toHaveURL('/decks');
 	await expect(page.getByRole('link', { name: 'London System' })).toHaveCount(0);
+});
+
+test('all decks are one page: the list stays while the deck beside it changes', async ({
+	page
+}) => {
+	await createDeck(page, 'One page A');
+	await play(page, 'e2e4', 'e4');
+	const row = (name: string) => page.getByRole('main').getByRole('link', { name });
+	// The list follows edits at once.
+	await expect(row('One page A')).toContainText('1 new');
+	await createDeck(page, 'One page B', 'Black');
+	await expect(row('One page B')).toHaveAttribute('aria-current', 'page');
+
+	await row('One page A').click();
+	await expect(row('One page A')).toHaveAttribute('aria-current', 'page');
+	await expect(row('One page B')).not.toHaveAttribute('aria-current');
+	await expect(page.getByRole('heading', { name: 'One page A' })).toBeVisible();
+	await expectMoves(page, ['e4']);
+
+	// `/decks` opens on a deck. A phone shows the list, then the deck in its place.
+	await page.goto('/decks');
+	await expect(page.locator('cg-board')).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(page.locator('cg-board')).toBeHidden();
+	await row('One page A').click();
+	await expect(page.locator('cg-board')).toBeVisible();
+	await expect(row('One page B')).toBeHidden();
+	await page.getByRole('link', { name: 'All decks' }).click();
+	await expect(row('One page B')).toBeVisible();
+});
+
+test('a deck loaded before the last edits doesn’t undo them', async ({ page }) => {
+	// First by name, so it's the deck `/decks` opens on.
+	const name = `0 Preloaded ${test.info().repeatEachIndex}`;
+	await createDeck(page, name);
+	await page.goto('/decks');
+	await expect(page.getByRole('heading', { name })).toBeVisible();
+	const row = page.getByRole('main').getByRole('link', { name });
+	// Pointing at the link loads the deck ahead of the click.
+	const loaded = page.waitForResponse((r) => r.url().includes('__data.json'));
+	await row.hover();
+	await (await loaded).finished();
+	await play(page, 'e2e4', 'e4');
+	await expect(page.getByText('Saved')).toBeVisible();
+	await row.click();
+	await expectMoves(page, ['e4']);
+	await play(page, 'e7e5', 'e5');
+	await expect(page.getByText('Saved')).toBeVisible();
+	await page.reload();
+	await expectMoves(page, ['e4', 'e5']);
+});
+
+test('on a phone, the engine rests while the list hides the board', async ({ page }) => {
+	test.setTimeout(60_000);
+	await install(page, 'Fake Stockfish');
+	await createDeck(page, 'Hidden board');
+	await page.evaluate(() => localStorage.setItem('analysis', 'on'));
+	const streams: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().includes('/analysis?')) streams.push(r.url());
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/decks');
+	const row = page.getByRole('main').getByRole('link', { name: 'Hidden board' });
+	await expect(row).toBeVisible();
+	await page.waitForTimeout(500);
+	expect(streams).toEqual([]);
+	await row.click();
+	await expect(page.locator('cg-board')).toBeVisible();
+	await expect.poll(() => streams.length).toBe(1);
 });
 
 const shapes = (page: Page, color: string) => page.locator(`svg.cg-shapes [stroke="${color}"]`);

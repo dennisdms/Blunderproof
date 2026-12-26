@@ -4,7 +4,7 @@ import { getDatabase, hasGame } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
-import { getGame, setSide } from '#lib/server/games.js';
+import { getGame, playerSide, setSide } from '#lib/server/games.js';
 import { openingOf } from '#lib/server/openings/index.js';
 import { getReview, reviewOfGame, reviewsOfGame } from '#lib/server/reviews.js';
 import { getSetting } from '#lib/server/settings.js';
@@ -31,6 +31,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		reviewed: done && { notes: done.notes, targets: done.targets },
 		database: { id: database.id, name: database.name },
 		game,
+		/** The side the database's player had, however the board is turned. */
+		playerSide: playerSide(game, database.username),
 		engines,
 		...openingOf(game.moves),
 		analyses: listAnalyses(db(), game.id),
@@ -51,7 +53,7 @@ export const actions: Actions = {
 		const { id, error: reviewError } = await startReview(db(), {
 			gameId: game.id,
 			databaseId: database.id,
-			side: game.side,
+			side: playerSide(game, database.username),
 			engine: formText(await request.formData(), 'engine')
 		});
 		if (id) redirect(303, `/review/${id}`);

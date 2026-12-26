@@ -1,5 +1,5 @@
 import { Chess } from 'chessops/chess';
-import { makeFen } from 'chessops/fen';
+import { makeBoardFen, makeFen } from 'chessops/fen';
 import {
 	ChildNode,
 	defaultGame,
@@ -58,6 +58,15 @@ export function positionAt(tree: Tree, path: Path): { pos: Chess; lastMove?: Mov
 		node = child;
 	}
 	return { pos, lastMove };
+}
+
+/** Pieces on the board after the main line's first `plies` moves, as FEN: a deck's picture. */
+export function openingFen(tree: Tree, plies = 8): string {
+	const path: Path = [];
+	for (let n: Tree | MoveNode = tree; n.children.length && path.length < plies; n = n.children[0]) {
+		path.push(0);
+	}
+	return makeBoardFen(positionAt(tree, path).pos.board);
 }
 
 /** Position key shared by transpositions: the FEN without move counters. */

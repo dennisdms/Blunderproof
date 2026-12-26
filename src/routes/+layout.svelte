@@ -1,9 +1,7 @@
 <script lang="ts">
-	import '@fontsource-variable/ibm-plex-sans/wght.css';
-	import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
-	import '@fontsource-variable/jetbrains-mono/wght.css';
 	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '../app.css';
@@ -13,6 +11,15 @@
 
 	// A deck's own pages give a phone's whole screen to the board, with a back button of their own.
 	const immersive = $derived(/^\/decks\/(?!new$)[^/]+/.test(page.url.pathname));
+
+	// svelte-ignore state_referenced_locally
+	let collapsed = $state(data.collapsed);
+	function toggle() {
+		collapsed = !collapsed;
+		document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
+	}
+
+	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);
 </script>
 
 <svelte:head>
@@ -20,70 +27,117 @@
 	<title>Blunderproof</title>
 </svelte:head>
 
-<!-- An editor's shell: an activity bar of icons on the left, the page beside it. -->
-<div class="shell" class:immersive>
+<div class="shell" class:immersive class:collapsed>
 	<header>
-		<a class="logo" href={resolve('/')} title="Blunderproof">
-			<img src={favicon} alt="Blunderproof" width="28" height="28" />
-		</a>
+		<div class="brand">
+			<a class="logo" href={resolve('/')} title="Blunderproof">
+				<img src={favicon} alt="" width="24" height="24" />
+				<span class="text">Blunderproof</span>
+			</a>
+			<button
+				class="toggle"
+				onclick={toggle}
+				aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+				title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="4" y="5" width="16" height="14" rx="2" />
+					<path d="M9.5 5v14" />
+				</svg>
+			</button>
+		</div>
 		<nav aria-label="Main">
-			<a
-				href={resolve('/decks')}
-				title="Decks"
-				aria-current={page.url.pathname.startsWith('/decks') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<rect x="4" y="7" width="12" height="14" rx="1.5" />
-					<path d="M8 3.5h10.5A1.5 1.5 0 0 1 20 5v13" />
-				</svg>
-				<span class="label">Decks</span>
-			</a>
-			<a
-				href={resolve('/inbox')}
-				title="Inbox"
-				aria-current={/^\/(inbox|review)/.test(page.url.pathname) ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M3.5 13.5 6 5.5A1.5 1.5 0 0 1 7.4 4.5h9.2A1.5 1.5 0 0 1 18 5.5l2.5 8" />
-					<path
-						d="M3.5 13.5V18A1.5 1.5 0 0 0 5 19.5h14a1.5 1.5 0 0 0 1.5-1.5v-4.5h-5a3.5 3.5 0 0 1-7 0z"
-					/>
-				</svg>
-				<span class="label">Inbox</span>
-				{#if data.inbox > 0}<span class="count" aria-label="{data.inbox} waiting">
-						{data.inbox}
-					</span>{/if}
-			</a>
-			<a
-				href={resolve('/databases')}
-				title="Databases"
-				aria-current={page.url.pathname.startsWith('/databases') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
-					<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
-					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
-				</svg>
-				<span class="label">Databases</span>
-				{#if data.queued > 0}<span class="count" aria-label="{data.queued} analysing or waiting">
-						{data.queued}
-					</span>{/if}
-			</a>
-		</nav>
-		<nav class="end" aria-label="Settings">
-			<a
-				href={resolve('/settings')}
-				title="Settings"
-				aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<circle cx="12" cy="12" r="3" />
-					<path
-						d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"
-					/>
-				</svg>
-				<span class="label">Settings</span>
-			</a>
+			<div class="group">
+				<a href={resolve('/')} title="Home" aria-current={at(/^\/$/)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M4 11 12 4l8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />
+						<path d="M9.5 20.5V14h5v6.5" />
+					</svg>
+					<span class="text">Home</span>
+				</a>
+				<a href={resolve('/inbox')} title="Inbox" aria-current={at(/^\/(inbox|review)/)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M3.5 13.5 6 5.5A1.5 1.5 0 0 1 7.4 4.5h9.2A1.5 1.5 0 0 1 18 5.5l2.5 8" />
+						<path
+							d="M3.5 13.5V18A1.5 1.5 0 0 0 5 19.5h14a1.5 1.5 0 0 0 1.5-1.5v-4.5h-5a3.5 3.5 0 0 1-7 0z"
+						/>
+					</svg>
+					<span class="text">Inbox</span>
+					{#if data.inbox > 0}<span class="count due" aria-label="{data.inbox} waiting">
+							{data.inbox}
+						</span>{/if}
+				</a>
+				<a
+					href={resolve('/decks/(library)/[[id]]', {})}
+					title="Decks"
+					aria-current={at(/^\/decks/)}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<rect x="4" y="7" width="12" height="14" rx="1.5" />
+						<path d="M8 3.5h10.5A1.5 1.5 0 0 1 20 5v13" />
+					</svg>
+					<span class="text">Decks</span>
+					{#if data.practice > 0}<span class="count due" aria-label="{data.practice} to practice">
+							{data.practice}
+						</span>{/if}
+				</a>
+			</div>
+			<div class="group databases">
+				<div class="heading">
+					<a
+						href={resolve('/databases')}
+						title="Databases"
+						aria-current={at(/^\/databases(\/new)?$/)}
+						class:within={at(/^\/databases/)}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
+							<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
+							<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
+						</svg>
+						<span class="text">Databases</span>
+						{#if data.queued > 0}<span
+								class="count due"
+								title="{data.queued} analysing or waiting"
+								aria-label="{data.queued} analysing or waiting"
+							>
+								{data.queued}
+							</span>{/if}
+					</a>
+					<a
+						class="add"
+						href={resolve('/databases/new')}
+						aria-label="Add database"
+						title="Add database"
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+					</a>
+				</div>
+				{#each data.databases as d (d.id)}
+					<a
+						class="entry"
+						href={resolve('/databases/[id]', { id: d.id })}
+						title={d.name}
+						aria-current={page.params.id === d.id ? 'page' : undefined}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
+							<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
+							<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
+						</svg>
+						<span class="text">{d.name}</span>
+						<span class="count" aria-label="{d.games} games">{d.games.toLocaleString('en')}</span>
+					</a>
+				{/each}
+			</div>
+			<div class="group end">
+				<a href={resolve('/settings')} title="Settings" aria-current={at(/^\/settings/)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />
+					</svg>
+					<span class="text">Settings</span>
+				</a>
+			</div>
 		</nav>
 	</header>
 
@@ -94,143 +148,317 @@
 
 <style>
 	.shell {
+		--sidebar: 14rem;
+		--inset: 0.875rem;
 		display: grid;
-		grid-template-columns: 3.5rem minmax(0, 1fr);
+		grid-template-columns: var(--sidebar) minmax(0, 1fr);
 		min-height: 100svh;
+		padding-left: var(--inset);
+	}
+	.collapsed {
+		--sidebar: 3.75rem;
 	}
 	header {
+		/* What's inside follows its width, whether the button or a small window narrowed it. */
+		container: sidebar / inline-size;
 		position: sticky;
-		top: 0;
-		height: 100svh;
+		top: var(--inset);
+		height: calc(100svh - 2 * var(--inset));
+		margin: var(--inset) 0;
 		display: flex;
 		flex-direction: column;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-l);
+		background: var(--bg-panel);
+		overflow: hidden;
+	}
+	.brand {
+		display: flex;
 		align-items: center;
-		gap: var(--space-4);
-		padding: var(--space-3) 0;
-		background: var(--bg-deep);
-		border-right: 1px solid var(--border);
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border-bottom: 1px solid var(--border);
 	}
 	.logo {
-		display: grid;
-		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		min-width: 0;
+		color: var(--fg);
+		font-size: 1.0625rem;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+	.logo:hover {
+		text-decoration: none;
 	}
 	.logo img {
-		display: block;
+		flex: none;
+		border-radius: 5px;
+	}
+	.toggle,
+	.add {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		border: none;
 		border-radius: var(--radius);
+		background: none;
+		color: var(--fg-muted);
+	}
+	.toggle:hover:not(:disabled),
+	.add:hover {
+		background: var(--bg-raised);
+		color: var(--fg);
 	}
 	nav {
+		flex: 1;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		align-self: stretch;
 	}
-	nav.end {
-		margin-top: auto;
-	}
-	nav a {
-		position: relative;
-		display: grid;
-		justify-items: center;
+	.group {
+		display: flex;
+		flex-direction: column;
 		gap: 2px;
-		padding: var(--space-2) 0;
-		color: var(--fg-faint);
-		text-decoration: none;
+		padding: var(--space-2);
 	}
-	nav a:hover {
+	.group + .group {
+		border-top: 1px solid var(--border);
+	}
+	.databases {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: var(--bg-hover) transparent;
+	}
+	.group a:not(.add) {
+		position: relative;
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.6875rem;
+		min-height: 2.125rem;
+		padding: 0 0.625rem;
+		border-radius: var(--radius);
 		color: var(--fg);
+		font-size: 0.875rem;
+	}
+	.group a:hover {
 		text-decoration: none;
+		background: var(--bg-raised);
 	}
-	nav a[aria-current='page'] {
-		color: var(--fg);
+	.group a:not(.add)[aria-current='page'] {
+		background: var(--bg-raised);
+		font-weight: 600;
 	}
-	nav a[aria-current='page']::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: var(--space-1);
-		bottom: var(--space-1);
-		width: 2px;
-		background: var(--accent);
+	.heading {
+		display: flex;
+		align-items: center;
 	}
-	nav svg {
-		width: 1.375rem;
-		height: 1.375rem;
+	.heading a:not(.add) {
+		flex: 1;
+		color: var(--fg-muted);
+		font-size: var(--text-s);
+		font-weight: 600;
+	}
+	.text {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	svg {
+		flex: none;
+		width: 1.0625rem;
+		height: 1.0625rem;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.6;
+		stroke-width: 1.7;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	.group a:not(.add) svg {
+		color: var(--fg-muted);
+	}
+	.group a:not(.add)[aria-current='page'] svg {
+		color: var(--accent);
+	}
+	/* The section's heading needs no icon while its databases are listed under it. */
+	.heading a:not(.add) svg {
+		display: none;
+	}
 	.count {
-		position: absolute;
-		top: 2px;
-		right: 8px;
-		min-width: 1.1rem;
-		padding: 0 3px;
-		border-radius: 0.55rem;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-family: var(--mono);
-		font-size: 0.625rem;
-		font-weight: 700;
-		line-height: 1.1rem;
-		text-align: center;
+		font-size: var(--text-s);
+		font-weight: 500;
+		color: var(--fg-muted);
 	}
-	.label {
-		font-family: var(--mono);
-		font-size: 0.5625rem;
-		letter-spacing: 0.02em;
+	.count.due {
+		font-weight: 600;
+		color: var(--accent);
 	}
+
+	/* Collapsed: icons alone, with what's waiting as badges. */
+	@container sidebar (max-width: 6rem) {
+		.brand {
+			flex-direction: column;
+			padding: var(--space-3) 0 var(--space-2);
+		}
+		.logo {
+			flex: none;
+		}
+		.text,
+		.entry,
+		.add {
+			display: none !important;
+		}
+		.group {
+			align-items: center;
+		}
+		.group a:not(.add) {
+			justify-content: center;
+			width: 2.625rem;
+			min-height: 2.5rem;
+			padding: 0;
+		}
+		.heading a:not(.add) svg {
+			display: block;
+		}
+		.heading a.within {
+			background: var(--bg-raised);
+		}
+		.heading a.within svg {
+			color: var(--accent) !important;
+		}
+		svg {
+			width: 1.25rem;
+			height: 1.25rem;
+		}
+		.count.due {
+			position: absolute;
+			top: 1px;
+			right: 0;
+			min-width: 1.0625rem;
+			padding: 0 0.25rem;
+			border-radius: 0.55rem;
+			background: var(--accent);
+			color: var(--on-accent);
+			font-size: 0.6875rem;
+			font-weight: 700;
+			line-height: 1.0625rem;
+			text-align: center;
+		}
+	}
+
 	main {
 		min-width: 0;
 		padding: var(--space-6) var(--space-6) var(--space-12);
 	}
 	/* A board page fits the window: it sizes itself to end just above the bottom edge. */
 	@media (min-width: 761px) {
-		main:has(:global(.study)) {
-			padding-bottom: 0;
+		main:has(:global(.study)),
+		main:has(:global(.library)) {
+			padding: var(--inset) var(--space-4) 0;
 		}
 	}
-	@media (max-width: 560px) {
+	@media (max-width: 1100px) {
+		.shell {
+			--sidebar: 3.75rem;
+		}
+		.toggle {
+			display: none;
+		}
+	}
+	/* A phone: a glass bar of tabs at the bottom, the page passing underneath. */
+	@media (max-width: 760px) {
 		.shell {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto 1fr;
+			padding-left: 0;
 		}
 		header {
-			position: static;
+			position: fixed;
+			z-index: 20;
+			top: auto;
+			right: var(--space-3);
+			bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+			left: var(--space-3);
 			height: auto;
-			flex-direction: row;
-			padding: 0 var(--space-3);
-			border-right: none;
-			border-bottom: 1px solid var(--border);
+			margin: 0;
+			border-color: var(--border-strong);
+			border-radius: 1.25rem;
+			background: var(--glass);
+			-webkit-backdrop-filter: blur(20px) saturate(150%);
+			backdrop-filter: blur(20px) saturate(150%);
+		}
+		.brand,
+		.entry,
+		.add {
+			display: none !important;
 		}
 		nav {
 			flex-direction: row;
-			gap: var(--space-2);
+			padding: var(--space-1);
 		}
-		nav.end {
-			margin: 0 0 0 auto;
+		.group,
+		.heading {
+			display: contents;
 		}
-		nav a {
-			padding: var(--space-2) var(--space-3);
+		.group a:not(.add) {
+			flex: 1;
+			flex-direction: column;
+			justify-content: center;
+			gap: 2px;
+			min-height: 3.25rem;
+			padding: 0;
+			border-radius: 1rem;
+			color: var(--fg-muted);
+			font-size: var(--text-xs);
+			font-weight: 500;
 		}
-		nav a[aria-current='page']::before {
-			top: auto;
-			left: var(--space-1);
-			right: var(--space-1);
-			bottom: 0;
-			width: auto;
-			height: 2px;
+		.group a:not(.add)[aria-current='page'],
+		.group a.within {
+			background: rgb(128 120 110 / 0.22);
+			color: var(--fg);
+		}
+		.group a.within svg {
+			color: var(--accent) !important;
+		}
+		.heading a:not(.add) svg {
+			display: block;
+		}
+		.text {
+			flex: none;
+		}
+		svg {
+			width: 1.3125rem;
+			height: 1.3125rem;
+		}
+		.count.due {
+			position: absolute;
+			top: 0.25rem;
+			left: calc(50% + 0.5rem);
+			min-width: 1.0625rem;
+			padding: 0 0.25rem;
+			border-radius: 0.55rem;
+			background: var(--accent);
+			color: var(--on-accent);
+			font-size: 0.6875rem;
+			font-weight: 700;
+			line-height: 1.0625rem;
+			text-align: center;
 		}
 		main {
-			padding: var(--space-4) var(--space-4) var(--space-12);
+			padding: var(--space-4) var(--space-4) 6.5rem;
 		}
-	}
-	@media (max-width: 760px) {
-		.immersive {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: 1fr;
+		/* A board goes edge to edge, on every page that has one. */
+		main:has(:global(.study)) {
+			padding: 0 0 6.5rem;
 		}
 		.immersive header {
 			display: none;

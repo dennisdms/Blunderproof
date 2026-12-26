@@ -24,7 +24,6 @@
 <style>
 	.line {
 		margin: 0;
-		font-family: var(--mono);
 		font-size: var(--text-s);
 		line-height: 1.9;
 	}

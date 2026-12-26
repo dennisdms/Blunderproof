@@ -52,6 +52,10 @@
 		notesFirst?: boolean;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
+		/** Whether the actions lead: a panel of their own over the tabs, rather than under them. */
+		actionsLead?: boolean;
+		/** Each player's bar, over and under the board. It takes the place of `caption`. */
+		player?: Snippet<[Color]>;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
 		/** Whether analysis is on: the Analysis tab's switch, remembered in this browser. */
@@ -90,6 +94,8 @@
 		notesLabel = 'Notes',
 		notesFirst = true,
 		actions,
+		actionsLead = false,
+		player,
 		engines,
 		analysisOn = $bindable(false),
 		rememberAnalysis = true,
@@ -100,17 +106,17 @@
 		finish
 	}: Props = $props();
 
-	const GUTTER = 16;
 	const GAP = 24;
 	/** The eval bar and the space between it and the board. */
 	const EVAL = 28;
 	/** The bars above and below the board, and the room left below the page. */
 	const BAR = 48;
+	const PLAYER = 44;
 	/** The bar above can grow past `BAR` to fit what a page puts there; the board makes room. */
 	let aboveHeight = $state(BAR);
-	const BELOW = 8;
+	const BELOW = 14;
 	/** The bar below the board, if the page puts anything there. */
-	const below = $derived(caption || corner ? BAR : 0);
+	const below = $derived(player ? PLAYER : caption || corner ? BAR : 0);
 	const PANEL_MIN = 300;
 	const PANEL_MAX = 440;
 	const STACKED = 760;
@@ -121,42 +127,42 @@
 	let vh = $state(0);
 	/** Where the study starts on the page, to fit it in the window below what's above it. */
 	let top = $state(0);
-	let left = $state(0);
+	/** The width there is for it: what's left beside the sidebar and any list. */
+	let room = $state(0);
 
 	$effect(() => {
 		if (!study) return;
 		const el = study;
+		const parent = el.parentElement!;
 		const measure = () => {
-			const rect = el.getBoundingClientRect();
-			top = rect.top + window.scrollY;
-			// Without the shift that centers it, which depends on this.
-			left = rect.left + window.scrollX - (parseFloat(el.style.marginLeft) || 0);
+			top = el.getBoundingClientRect().top + window.scrollY;
+			const { paddingLeft, paddingRight } = getComputedStyle(parent);
+			room = parent.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(document.body);
+		observer.observe(parent);
 		return () => observer.disconnect();
 	});
 
 	const stacked = $derived(vw > 0 && vw < STACKED);
 	const evalWidth = $derived((engines?.length || stored) && !stacked ? EVAL : 0);
-	const room = $derived(vw - 2 * GUTTER);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
 		// On a phone the board spans the screen, edge to edge.
-		if (stacked) return vw - 2 * left;
+		if (stacked) return room;
 		const tall = vh - top - Math.max(BAR, aboveHeight) - below - BELOW;
-		const wide = room - evalWidth - GAP - Math.max(PANEL_MIN, Math.min(PANEL_MAX, tall * 0.55));
+		const wide = room - evalWidth - GAP - PANEL_MIN;
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
 	const panel = $derived(
 		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - evalWidth - GAP - board))
 	);
 	const width = $derived(evalWidth + board + GAP + panel);
-	// Centered in the window, like the board on a chess site, but never left of the page's gutter.
-	const shift = $derived(Math.max(GUTTER - left, (vw - width) / 2 - left));
+	const shift = $derived(Math.max(0, (room - width) / 2));
 	const size = $derived(
-		vw === 0
+		room <= 0
 			? undefined
 			: stacked
 				? `--board-size: ${board}px`
@@ -248,9 +254,11 @@
 			: ratings[Math.floor(ratings.length / 2)]
 	);
 
+	/** Hidden, e.g. behind the list of decks on a phone, it has no width. */
+	const hidden = $derived(room <= 0);
 	let analysis = $state<Analysis>();
 	$effect(() => {
-		if (!analysisOn || !engine) return;
+		if (!analysisOn || !engine || hidden) return;
 		const a = new Analysis(engine, rating);
 		analysis = a;
 		return () => {
@@ -314,7 +322,13 @@
 	</div>
 {/snippet}
 
-<div class="study" class:with-eval={evalWidth > 0} bind:this={study} style={size}>
+<div
+	class="study"
+	class:with-eval={evalWidth > 0}
+	class:with-players={player}
+	bind:this={study}
+	style={size}
+>
 	{#if evalWidth > 0}
 		<div class="eval">
 			{#if analysisOn && (live || stored)}<EvalBar
@@ -324,7 +338,10 @@
 				/>{/if}
 		</div>
 	{/if}
-	<div class="bar above" bind:offsetHeight={aboveHeight}>{@render topBar?.()}</div>
+	<div class="above" bind:offsetHeight={aboveHeight}>
+		<div class="bar">{@render topBar?.()}</div>
+		{@render player?.(color === 'white' ? 'black' : 'white')}
+	</div>
 	<div class="board">
 		<Board
 			pos={position.pos}
@@ -340,7 +357,9 @@
 	<!-- On a phone, the steps and the page's actions go right under the board, so the main flow
 	     never needs a scroll; the moves and notes follow. -->
 	{#if stacked}{@render steps()}{/if}
-	{#if caption || corner}
+	{#if player}
+		<div class="below">{@render player(color)}</div>
+	{:else if caption || corner}
 		<div class="bar below">
 			{#if caption}<p class="caption">{@render caption()}</p>{/if}
 			{#if corner}<div class="corner">{@render corner()}</div>{/if}
@@ -348,66 +367,73 @@
 	{/if}
 	{#if stacked && actions}<div class="actions">{@render actions()}</div>{/if}
 
-	<div class="panel">
-		<div class="tabs" role="tablist">
-			{#each tabs as t (t.id)}
-				<button
-					role="tab"
-					id="tab-{t.id}"
-					aria-selected={tab === t.id}
-					aria-controls="panel-{t.id}"
-					onclick={() => (tab = t.id)}
-				>
-					{t.label}
-				</button>
-			{/each}
-		</div>
-		<div class="body" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
-			{#if tab === 'moves'}
-				<div class="notation" bind:this={list}>
-					<MoveTree
-						{tree}
-						current={path}
-						{color}
-						{onselect}
-						{visible}
-						comments={false}
-						{empty}
-						{mark}
-						{spent}
+	<div class="side">
+		{#if actions && actionsLead && !stacked}
+			<div class="actions lead">{@render actions()}</div>
+		{/if}
+		<div class="panel">
+			<div class="tabs" role="tablist">
+				{#each tabs as t (t.id)}
+					<button
+						role="tab"
+						id="tab-{t.id}"
+						aria-selected={tab === t.id}
+						aria-controls="panel-{t.id}"
+						onclick={() => (tab = t.id)}
+					>
+						{t.label}
+					</button>
+				{/each}
+			</div>
+			<div class="body" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
+				{#if tab === 'moves'}
+					<div class="notation" bind:this={list}>
+						<MoveTree
+							{tree}
+							current={path}
+							{color}
+							{onselect}
+							{visible}
+							comments={false}
+							{empty}
+							{mark}
+							{spent}
+						/>
+					</div>
+				{:else if tab === 'analysis' && engines}
+					<AnalysisTab
+						{engines}
+						{engine}
+						{analysis}
+						on={analysisOn}
+						pos={position.pos}
+						ply={path.length}
+						{outcome}
+						ontoggle={() => {
+							analysisOn = !analysisOn;
+							if (rememberAnalysis) remember('analysis', analysisOn ? 'on' : 'off');
+						}}
+						onengine={(id: string) => {
+							engineId = id;
+							remember('engine', id);
+						}}
+						{rating}
+						onrating={(r: number) => {
+							chosenRating = r;
+							remember('rating', String(r));
+						}}
+						onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
 					/>
-				</div>
-			{:else if tab === 'analysis' && engines}
-				<AnalysisTab
-					{engines}
-					{engine}
-					{analysis}
-					on={analysisOn}
-					pos={position.pos}
-					ply={path.length}
-					{outcome}
-					ontoggle={() => {
-						analysisOn = !analysisOn;
-						if (rememberAnalysis) remember('analysis', analysisOn ? 'on' : 'off');
-					}}
-					onengine={(id: string) => {
-						engineId = id;
-						remember('engine', id);
-					}}
-					{rating}
-					onrating={(r: number) => {
-						chosenRating = r;
-						remember('rating', String(r));
-					}}
-					onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
-				/>
-				{#if analysisOn && review}<div class="review">{@render review()}</div>{/if}
-			{:else}
-				<div class="notes">{@render notes?.()}</div>
+					{#if analysisOn && review}<div class="review">{@render review()}</div>{/if}
+				{:else}
+					<div class="notes">{@render notes?.()}</div>
+				{/if}
+			</div>
+			{#if actions && !actionsLead && !stacked}
+				<div class="actions">{@render actions()}</div>
 			{/if}
+			{#if !stacked}{@render steps()}{/if}
 		</div>
-		{#if actions && !stacked}<div class="actions">{@render actions()}</div>{/if}
-		{#if !stacked}{@render steps()}{/if}
 	</div>
 </div>
 
@@ -436,6 +462,10 @@
 	}
 	.above {
 		grid-area: above;
+		min-width: 0;
+	}
+	.above .bar {
+		min-height: 48px;
 	}
 	.board {
 		grid-area: board;
@@ -468,53 +498,49 @@
 		margin-left: auto;
 		font-size: var(--text-s);
 	}
-	.panel {
+	.side {
 		grid-area: panel;
 		display: flex;
 		flex-direction: column;
+		gap: var(--space-3);
 		min-height: 0;
 		/* It fills the rows beside the board, but a long move list mustn't grow them: the bar above
 		   would stretch to fit it, and the board shrink to make room. */
 		contain: size;
+	}
+	.panel {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		min-height: 9rem;
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 		overflow: hidden;
 	}
-	/* Editor tabs: the open one joins the pane below it. */
+	/* The tabs share the bar's full width; the open one is underlined. */
 	.tabs {
 		display: flex;
-		background: var(--bg-deep);
 		border-bottom: 1px solid var(--border);
 	}
-	/* The tabs share the bar's full width. */
 	.tabs button {
 		flex: 1;
 		margin-bottom: -1px;
 		border: none;
-		border-right: 1px solid var(--border);
 		border-radius: 0;
 		background: none;
 		padding: var(--space-2) var(--space-4);
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		font-weight: 500;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 		color: var(--fg-faint);
-		box-shadow: inset 0 2px 0 transparent;
-	}
-	.tabs button:last-child {
-		border-right: none;
 	}
 	.tabs button:hover:not(:disabled) {
 		background: none;
 		color: var(--fg);
 	}
 	.tabs button[aria-selected='true'] {
-		background: var(--bg-panel);
 		color: var(--fg);
-		box-shadow: inset 0 2px 0 var(--accent);
+		box-shadow: inset 0 -2px 0 var(--accent);
 	}
 	.body {
 		flex: 1;
@@ -547,8 +573,19 @@
 		gap: var(--space-3);
 		padding: var(--space-3) var(--space-4);
 		border-top: 1px solid var(--border);
-		background: var(--bg);
 		font-size: var(--text-s);
+	}
+	/* On their own over the tabs, as big as they need to be while leaving some of the moves. */
+	.actions.lead {
+		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: var(--bg-hover) transparent;
+		padding: 1.125rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-l);
+		background: var(--bg-panel);
 	}
 	.actions:empty {
 		display: none;
@@ -570,7 +607,7 @@
 		padding: 0;
 		border: none;
 		border-radius: 0;
-		background: var(--bg-deep);
+		background: var(--bg-panel);
 		color: var(--fg-muted);
 	}
 	.steps button:hover:not(:disabled) {
@@ -611,6 +648,13 @@
 		.board :global(cg-board) {
 			border-radius: 0;
 		}
+		/* The players stay right over and under the board. */
+		.with-players {
+			grid-template-areas: 'above' 'board' 'below' 'steps' 'actions' 'panel';
+		}
+		.above .bar {
+			min-height: 40px;
+		}
 		.study > .actions {
 			grid-area: actions;
 			border-top: none;
@@ -634,8 +678,11 @@
 		.below {
 			border-bottom: 1px solid var(--border);
 		}
-		.panel {
+		.side {
 			contain: none;
+		}
+		.panel {
+			min-height: 0;
 			border: none;
 			border-radius: 0;
 		}

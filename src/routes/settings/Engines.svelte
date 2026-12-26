@@ -30,26 +30,25 @@
 		bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
 </script>
 
-<section aria-labelledby="engines">
+<section class="engines" aria-labelledby="engines">
 	<h2 id="engines">Engines</h2>
-
-	<p class="intro">
-		Install engines to analyse positions while you build a deck. They download to the server, which
-		runs {data.system}, and run there. Each analysis uses {data.settings.threads}
+	<p class="intro muted">
+		They analyse your games, and positions while you build a deck. They download to the server,
+		which runs {data.system}, and run there. Each analysis uses {data.settings.threads}
 		thread{data.settings.threads === 1 ? '' : 's'}.
 	</p>
 
 	{#each families as { family, presets } (family)}
-		<div class="family" aria-labelledby="family-{family}" role="group">
+		<div class="card" aria-labelledby="family-{family}" role="group">
 			<h3 id="family-{family}">{family}</h3>
-			{#if ABOUT[family]}<p class="family-about">{ABOUT[family]}</p>{/if}
+			{#if ABOUT[family]}<p class="family-about muted">{ABOUT[family]}</p>{/if}
 			<ul class="presets">
 				{#each presets as p (p.id)}
 					{@const busy = pending.has(p.id) || p.installing}
 					<li aria-label={p.name}>
 						<div class="text">
 							<div class="name">{p.name}</div>
-							<div class="about">{p.about}</div>
+							<div class="about muted">{p.about}</div>
 							{#if p.broken}<p class="error">It no longer runs: {p.broken}</p>{/if}
 							{#if form?.id === p.id && form.error}<p class="error" role="alert">
 									{form.error}
@@ -58,9 +57,12 @@
 						</div>
 						<div class="act">
 							{#if p.installed}
-								<form method="POST" action="?/delete" class="delete" use:enhance>
+								<form method="POST" action="?/delete" use:enhance>
 									<input type="hidden" name="id" value={p.id} />
-									<span class="done">Installed</span>
+									<span class="done">
+										<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8" /></svg>
+										Installed
+									</span>
 									{#if confirming === p.id}
 										<button class="danger">Delete {p.name}</button>
 										<button type="button" onclick={() => (confirming = undefined)}>Keep it</button>
@@ -85,10 +87,10 @@
 									}}
 								>
 									<input type="hidden" name="id" value={p.id} />
+									{#if !busy}<span class="size muted">{size(p.size)}</span>{/if}
 									<button disabled={busy}>
 										{busy ? `Downloading ${size(p.size)}…` : `Install`}
 									</button>
-									{#if !busy}<span class="size muted">{size(p.size)}</span>{/if}
 								</form>
 							{/if}
 						</div>
@@ -100,32 +102,32 @@
 </section>
 
 <style>
+	.engines {
+		display: grid;
+		gap: var(--space-4);
+		margin-top: var(--space-8);
+	}
 	h2 {
-		margin-top: 0;
-	}
-	.family + .family {
-		margin-top: var(--space-6);
-	}
-	h3 {
-		margin: 0 0 var(--space-2);
-		font-size: var(--text-m);
+		margin: 0;
+		font-size: var(--text-l);
+		color: var(--fg);
 	}
 	.intro {
-		color: var(--fg-muted);
+		margin: calc(-1 * var(--space-3)) 0 0;
 		font-size: var(--text-s);
 	}
+	h3 {
+		margin: 0;
+		font-size: var(--text-m);
+	}
 	.family-about {
-		color: var(--fg-muted);
+		margin: var(--space-1) 0 var(--space-2);
 		font-size: var(--text-s);
-		margin: 0 0 var(--space-3);
 	}
 	.presets {
 		list-style: none;
 		padding: 0;
-		margin: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg-panel);
+		margin: 0 0 calc(-1 * var(--space-3));
 	}
 	.presets li {
 		display: flex;
@@ -133,13 +135,11 @@
 		gap: var(--space-2) var(--space-6);
 		align-items: center;
 		justify-content: space-between;
-		padding: var(--space-3) var(--space-4);
-	}
-	.presets li + li {
+		padding: var(--space-3) 0;
 		border-top: 1px solid var(--border);
 	}
 	.text {
-		flex: 1 1 20rem;
+		flex: 1 1 16rem;
 		min-width: 0;
 	}
 	.text p {
@@ -147,31 +147,43 @@
 		font-size: var(--text-s);
 	}
 	.name {
-		font-family: var(--mono);
 		font-weight: 600;
 	}
 	.about {
-		color: var(--fg-muted);
 		font-size: var(--text-s);
+	}
+	.act {
+		margin-left: auto;
 	}
 	.act form {
 		display: flex;
-		gap: var(--space-2);
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--space-2) var(--space-3);
 		align-items: center;
 	}
 	.done {
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		color: var(--yellow);
-		margin-right: var(--space-2);
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-size: var(--text-s);
+		color: var(--green);
+	}
+	.done svg {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.size {
-		font-family: var(--mono);
-		font-size: var(--text-xs);
+		font-size: var(--text-s);
 	}
 	.unavailable {
-		font-size: var(--text-s);
-		max-width: 22rem;
 		display: block;
+		max-width: 22rem;
+		font-size: var(--text-s);
 	}
 </style>

@@ -3,13 +3,13 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
 	import { resolve } from '$app/paths';
-	import Clock from '#lib/components/Clock.svelte';
+	import Player from '#lib/components/Player.svelte';
 	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
 	import { clocksAt, formatTimeControl, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { CLASSES, FLAGGED, gameAccuracy, judge, whiteWin, type MoveClass } from '#lib/review.js';
-	import { CAUSES } from '#lib/targets.js';
+	import { CAUSES, resultFor } from '#lib/targets.js';
 	import type { Tab } from '#lib/study.js';
 	import { formatScore } from '#lib/uci.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
@@ -117,11 +117,28 @@
 		path = result.path;
 	}
 
+	const date = $derived(
+		g.playedAt?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+	);
+	const opponent = $derived(data.playerSide === 'white' ? g.black : g.white);
+	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' };
+	/** How it went, how fast it was, when, and the opening, as far as they're known. */
+	const about = $derived.by(() => {
+		const result = resultFor(g.result, data.playerSide);
+		return [
+			result ? RESULTS[result] : 'Unfinished',
+			g.timeControl && formatTimeControl(g.timeControl),
+			date,
+			data.opening?.name
+		]
+			.filter(Boolean)
+			.join(', ');
+	});
+
 	const siteOf = (link: string) =>
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
 		new URL(link).hostname;
 
-	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 	const moveName = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
 	const causeLabel = (id: string | null) => CAUSES.find((c) => c.id === id)?.label;
 	/** Your review's notes and critical moments, in the order played. */
@@ -133,39 +150,26 @@
 			.sort((a, b) => a - b)
 			.map((p) => ({ ply: p, note: r.notes[p], target: r.targets.find((t) => t.ply === p) }));
 	});
-	const date = $derived(
-		g.playedAt?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-	);
 </script>
 
 <svelte:head><title>{g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
-{#snippet clock(side: 'white' | 'black')}
-	{#if clocks}<Clock {side} seconds={clocks[side]} running={clocks.running === side} />{/if}
+{#snippet player(side: 'white' | 'black')}
+	<Player
+		color={side}
+		name={g[side]}
+		elo={side === 'white' ? g.whiteElo : g.blackElo}
+		clock={clocks && { seconds: clocks[side], running: clocks.running === side }}
+	/>
 {/snippet}
 
 {#snippet head()}
-	<!-- The game on top; under it, right on the board, the clocks at its corners and what to do. -->
 	<div class="head">
 		<div class="title">
-			<h1>
-				<span>
-					{g.white}{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
-				</span>
-				<span class="vs">–</span>
-				<span>
-					{g.black}{#if g.blackElo}<span class="elo">{g.blackElo}</span>{/if}
-				</span>
-			</h1>
-			<div class="meta">
-				<span>{results[g.result] ?? g.result}</span>
-				{#if g.timeControl}<span>{formatTimeControl(g.timeControl)}</span>{/if}
-				{#if date}<span>{date}</span>{/if}
-				{#if data.opening}<span title={data.opening.eco}>{data.opening.name}</span>{/if}
-			</div>
+			<h1>Game against {opponent}</h1>
+			<p class="meta" title={data.opening?.eco}>{about}</p>
 		</div>
 		<div class="controls">
-			{@render clock('white')}
 			{#if data.review && data.review.status !== 'waiting'}
 				<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>
 					{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
@@ -204,14 +208,14 @@
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
-			{#if form?.reviewError}<span class="error" role="alert">{form.reviewError}</span>{/if}
-			{@render clock('black')}
 		</div>
+		{#if form?.reviewError}<p class="error" role="alert">{form.reviewError}</p>{/if}
 	</div>
 {/snippet}
 
 <Study
 	top={head}
+	{player}
 	engines={data.engines}
 	{tree}
 	{path}
@@ -268,8 +272,8 @@
 						<thead>
 							<tr>
 								<th scope="col"></th>
-								<th scope="col" title="White: {g.white}">○ {g.white}</th>
-								<th scope="col" title="Black: {g.black}">● {g.black}</th>
+								<th scope="col" title="White: {g.white}">{g.white}</th>
+								<th scope="col" title="Black: {g.black}">{g.black}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -327,36 +331,28 @@
 	.head {
 		flex: 1;
 		min-width: 0;
-		display: grid;
-		gap: var(--space-2);
-		padding-bottom: var(--space-2);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-4);
 	}
 	.title {
-		display: grid;
-		gap: var(--space-1);
+		flex: 1 1 12rem;
 		min-width: 0;
 	}
-	h1 {
+	h1,
+	.meta {
 		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	h1 {
 		font-size: var(--text-l);
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--space-2);
-	}
-	.vs {
-		color: var(--fg-faint);
-	}
-	.elo {
-		margin-left: var(--space-1);
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		font-weight: 400;
-		color: var(--fg-faint);
 	}
 	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--space-3);
+		max-width: none;
 		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
@@ -364,9 +360,10 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		white-space: nowrap;
 	}
-	.controls .error {
+	.head .error {
+		flex-basis: 100%;
+		margin: 0;
 		white-space: normal;
 		font-size: var(--text-s);
 	}
@@ -406,7 +403,6 @@
 		font-weight: 400;
 	}
 	thead th {
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-muted);
 		max-width: 8rem;
@@ -418,21 +414,16 @@
 		text-align: left;
 		color: var(--fg-muted);
 	}
-	td {
-		font-family: var(--mono);
-	}
 	tr.acc td {
 		font-weight: 600;
 		color: var(--fg);
 	}
 	h3 {
 		margin: 0;
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--fg-muted);
+		font-size: var(--text-m);
+	}
+	p + h3 {
+		margin-top: var(--space-3);
 	}
 	.analysis {
 		display: grid;
@@ -463,7 +454,6 @@
 		border-left-color: var(--accent);
 	}
 	.reviewed button {
-		font-family: var(--mono);
 		margin-right: var(--space-2);
 	}
 	.cause {
@@ -473,7 +463,7 @@
 		font-weight: 600;
 	}
 	.note {
-		font-style: italic;
+		font-family: ui-serif, Georgia, serif;
 		color: var(--fg-muted);
 	}
 	.row select {

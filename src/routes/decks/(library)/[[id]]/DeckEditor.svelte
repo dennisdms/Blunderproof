@@ -19,13 +19,37 @@
 		type Tree
 	} from '#lib/tree.js';
 	import type { Move } from 'chessops/types';
+	import type { DeckStats } from '#lib/server/cards.js';
+	import type { Deck } from '#lib/server/db/schema.js';
+	import { formatInterval } from '#lib/srs.js';
+	import type { EngineRef } from '#lib/study.js';
+	import { getStatsListener } from '../live-stats.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	interface Props {
+		deck: Deck;
+		stats: DeckStats;
+		/** When the server read the deck. */
+		at: number;
+		engines: EngineRef[];
+		form: PageProps['form'];
+	}
+	let { deck, stats: loaded, at, engines, form }: Props = $props();
+	const onstats = getStatsListener();
 
-	// Local edits win until the server sends a new tree (e.g. after an import).
-	let tree = $derived<Tree>(data.deck.tree);
-	let stats = $derived(data.stats);
+	// Local edits win until the server sends a newer tree (e.g. after an import). An older one can
+	// come later: links load their page when pointed at, which may be before the last edits.
+	// svelte-ignore state_referenced_locally
+	let tree = $state.raw<Tree>(deck.tree);
+	// svelte-ignore state_referenced_locally
+	let stats = $state.raw(loaded);
+	let saving = 0;
+	let savedAt = 0;
+	$effect.pre(() => {
+		if (at <= savedAt || saving > 0) return;
+		tree = deck.tree;
+		stats = loaded;
+	});
 	let path = $state<Path>([]);
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
 	let confirmDelete = $state(false);
@@ -43,20 +67,47 @@
 	const position = $derived(positionAt(tree, valid));
 	const node = $derived(nodeAt(tree, valid));
 	const selected = $derived(valid.length > 0 ? (node as MoveNode) : undefined);
-	const yourTurn = $derived(position.pos.turn === data.deck.color);
+	const yourTurn = $derived(position.pos.turn === deck.color);
 	const answer = $derived(yourTurn ? node.children[0]?.san : undefined);
+	/** Moves to learn: the positions the deck has an answer for. */
+	const total = $derived(stats.due + stats.unseen + stats.learned);
+	const waiting = $derived(
+		[stats.due > 0 && `${stats.due} due`, stats.newToday > 0 && `${stats.newToday} new`]
+			.filter(Boolean)
+			.join(', ')
+	);
+	const nothingDue = $derived.by(() => {
+		const next = stats.nextDue && new Date(stats.nextDue).getTime() - Date.now();
+		return [
+			stats.unseen > 0 ? 'Nothing due; today’s new cards are done' : 'Nothing due',
+			next && `next in ${formatInterval(next)}`
+		]
+			.filter(Boolean)
+			.join(', ');
+	});
 	const toPlay = $derived(position.pos.turn === 'white' ? 'White' : 'Black');
 
 	async function save(next: Tree) {
 		tree = next;
 		status = 'saving';
-		const res = await fetch(`/decks/${data.deck.id}/tree`, {
-			method: 'PUT',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(next)
-		});
-		status = res.ok ? 'saved' : 'error';
-		if (res.ok) ({ stats } = (await res.json()) as { stats: typeof data.stats });
+		saving++;
+		try {
+			const res = await fetch(`/decks/${deck.id}/tree`, {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(next)
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			const saved = (await res.json()) as { stats: DeckStats; at: number };
+			savedAt = Math.max(savedAt, saved.at);
+			stats = saved.stats;
+			status = 'saved';
+			onstats(deck.id, stats);
+		} catch {
+			status = 'error';
+		} finally {
+			saving--;
+		}
 	}
 
 	function play(move: Move) {
@@ -68,10 +119,10 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back href={resolve('/decks')} label="All decks" />
-		<h1>{data.deck.name}</h1>
+		<Back href={resolve('/decks/(library)/[[id]]', {})} label="All decks" />
+		<h2>{deck.name}</h2>
 		<div class="meta">
-			<span>{data.deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
+			{#if total > 0}<span class="learned">{total - stats.unseen} of {total} learned</span>{/if}
 			<span class="status" class:error={status === 'error'} role="status">
 				{status === 'saving'
 					? 'Saving…'
@@ -80,15 +131,21 @@
 						: 'Saved'}
 			</span>
 		</div>
+		{#if stats.due + stats.newToday > 0}
+			<span class="due">{waiting}</span>
+			<a class="button primary" href={resolve('/decks/[id]/practice', { id: deck.id })}>
+				Practice
+			</a>
+		{/if}
 	</div>
 {/snippet}
 <Study
 	top={head}
-	engines={data.engines}
+	{engines}
 	{tree}
 	path={valid}
 	onselect={(p: Path) => (path = p)}
-	color={data.deck.color}
+	color={deck.color}
 	bind:tab
 	shapes={selected?.shapes}
 	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
@@ -102,22 +159,13 @@
 
 	{#snippet corner()}
 		<span class="practice">
-			{#if stats.due + stats.newToday > 0}
-				<a class="button primary" href={resolve('/decks/[id]/practice', { id: data.deck.id })}>
-					Practice
-				</a>
-				<span>
-					{stats.due} due{#if stats.newToday > 0}, {stats.newToday} new{/if}
-				</span>
-			{:else if stats.due + stats.unseen + stats.learned > 0}
-				<span class="muted">
-					Nothing due{#if stats.unseen > 0}; today’s new cards are done{/if}.
-				</span>
-			{:else}
+			{#if total === 0}
 				<span class="muted">Practice opens once the deck has a move for you to play.</span>
-			{/if}
-			{#if stats.due + stats.unseen + stats.learned > 0}
-				<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
+			{:else}
+				{#if stats.due + stats.newToday === 0}
+					<span class="muted">{nothingDue}</span>
+				{/if}
+				<a href={resolve('/decks/[id]/lines', { id: deck.id })}>Play through lines</a>
 			{/if}
 		</span>
 	{/snippet}
@@ -171,7 +219,7 @@
 					Delete from here
 				</button>
 				{#if node.children.length > 0}
-					<a href="{resolve('/decks/[id]/lines', { id: data.deck.id })}?from={valid.join(',')}">
+					<a href="{resolve('/decks/[id]/lines', { id: deck.id })}?from={valid.join(',')}">
 						Practice from here
 					</a>
 				{/if}
@@ -194,8 +242,9 @@
 						return update({ reset: false });
 					}}
 			>
+				<input type="hidden" name="deck" value={deck.id} />
 				<!-- svelte-ignore a11y_autofocus -->
-				<input name="name" value={data.deck.name} aria-label="Deck name" required autofocus />
+				<input name="name" value={deck.name} aria-label="Deck name" required autofocus />
 				<button class="primary">Save name</button>
 				<button type="button" onclick={() => (renaming = false)}>Cancel</button>
 			</form>
@@ -203,6 +252,7 @@
 			<button onclick={() => (renaming = true)}>Rename</button>
 		{/if}
 		<form method="POST" action="?/delete" class="delete">
+			<input type="hidden" name="deck" value={deck.id} />
 			{#if confirmDelete}
 				<button class="danger">Delete deck permanently</button>
 				<button type="button" onclick={() => (confirmDelete = false)}>Keep it</button>
@@ -221,16 +271,10 @@
 				({ update }) =>
 					update({ reset: false })}
 		>
+			<input type="hidden" name="deck" value={deck.id} />
 			<label>
 				New cards per day
-				<input
-					type="number"
-					name="newPerDay"
-					min="0"
-					max="999"
-					required
-					value={data.deck.newPerDay}
-				/>
+				<input type="number" name="newPerDay" min="0" max="999" required value={deck.newPerDay} />
 			</label>
 			<button>Save</button>
 		</form>
@@ -240,6 +284,7 @@
 	<details>
 		<summary>Import PGN into this deck</summary>
 		<form method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
+			<input type="hidden" name="deck" value={deck.id} />
 			<p class="muted hint">New moves are added as variations; existing moves and comments stay.</p>
 			<textarea name="pgn" rows="5" aria-label="PGN to import" placeholder="1. e4 c5 2. Nf3 *"
 			></textarea>
@@ -260,13 +305,23 @@
 <style>
 	.head {
 		display: flex;
-		align-items: baseline;
-		gap: var(--space-2) var(--space-4);
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
 		width: 100%;
 	}
-	h1 {
+	h2 {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		margin: 0;
 		font-size: var(--text-l);
+		letter-spacing: -0.01em;
+		color: var(--fg);
+	}
+	.due {
+		font-size: var(--text-s);
+		font-weight: 600;
+		color: var(--accent);
 	}
 	.rename {
 		display: flex;
@@ -287,7 +342,6 @@
 	}
 	.status {
 		margin-left: auto;
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
@@ -318,9 +372,8 @@
 	.settings input {
 		width: 5rem;
 		margin-left: var(--space-2);
-		font-family: var(--mono);
 	}
-	/* The deck's own tools, set apart under the board like an editor's bottom bar. */
+	/* The deck's own tools, set apart under the board. */
 	.more {
 		display: flex;
 		flex-wrap: wrap;
@@ -356,14 +409,11 @@
 		margin: 0;
 	}
 	@media (max-width: 760px) {
-		h1 {
+		h2 {
 			font-size: var(--text-m);
-			overflow: hidden;
-			text-overflow: ellipsis;
 		}
-		h1 {
-			white-space: nowrap;
-			min-width: 0;
+		.learned {
+			display: none;
 		}
 		.head {
 			align-items: center;

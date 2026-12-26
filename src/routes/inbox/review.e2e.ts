@@ -13,10 +13,7 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await install(page, 'Fake Stockfish');
 	// The fake Chess.com gives `inbox` fans a game where they hang the queen with 2...Qh4.
 	const fan = `E2E-Fan-inbox-${test.info().repeatEachIndex}`;
-	// Other tests' databases bring games into the Inbox too. Reviewed and archived games are rows
-	// of a table; the games waiting are items in a list, along with decks.
-	const row = (page: Page, opponent: string) =>
-		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: opponent });
+	// Other tests' databases bring games into the Inbox too, and decks wait there along with them.
 	const item = (page: Page, opponent: string) =>
 		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: opponent });
 	// Reviewing new games analyses them, even with analysing new games off.
@@ -25,7 +22,7 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
 	await expect(page.getByLabel('Review new games')).toBeChecked();
-	await expect(page.getByLabel('Analyse new games with')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 
 	// Once analysed, the games the sync brought in go to the Inbox: those with nothing critical in
@@ -35,10 +32,10 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(async () => {
 		await page.reload();
 		for (const opponent of ['beta', 'delta', 'epsilon']) {
-			await expect(row(page, opponent)).toBeVisible({ timeout: 500 });
+			await expect(item(page, opponent)).toBeVisible({ timeout: 500 });
 		}
 	}).toPass({ timeout: 45_000 });
-	await row(page, 'beta').getByRole('link').click();
+	await item(page, 'beta').getByRole('link').click();
 	await expect(page.getByText(/^Nothing to review/)).toBeVisible();
 
 	// The old address still leads there.
@@ -62,10 +59,10 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await expect(item(page, 'omega')).toHaveCount(0);
 	// …and put back.
 	await page.getByRole('link', { name: 'Archived' }).click();
-	await row(page, 'omega')
+	await item(page, 'omega')
 		.getByRole('button', { name: /^Back to the inbox/ })
 		.click();
-	await expect(row(page, 'omega')).toHaveCount(0);
+	await expect(item(page, 'omega')).toHaveCount(0);
 	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
 
 	await item(page, 'omega').getByRole('link').click();
@@ -102,12 +99,15 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 
 	// Refute it, as White: a move that doesn't punish it isn't taken; Nxh4 is, and Black answers.
 	await expect(page.getByText('Moment 1 of 1')).toBeVisible();
+	const now = page.getByRole('list', { name: 'Steps' }).locator('[aria-current=step]');
+	await expect(now).toContainText('Punish it');
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-white/);
 	await play(page, 'd2d3', 'white');
 	await expect(page.getByText('d3 isn’t good enough. Try again.')).toBeVisible();
 	await play(page, 'f3h4', 'white');
 	await expect(page.getByText(/after Nc6 the point is made/)).toBeVisible();
 	await page.getByRole('button', { name: 'Find the better move' }).click();
+	await expect(now).toContainText('Play better');
 
 	// The better move, as Black: not the move played, not another queen hang; a hint, then Nc6.
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
@@ -146,18 +146,27 @@ test('review a synced game: find the mistake, refute it, fix it, and say why', a
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
 
+	// Home brings the lesson back, and counts what went wrong.
+	await page.goto('/');
+	const lesson = page.getByRole('region', { name: 'A lesson you wrote' });
+	await expect(lesson).toContainText('Check what attacks the queen.');
+	await expect(lesson.getByRole('link')).toContainText('against omega');
+	await expect(page.getByRole('region', { name: 'Why moves went wrong' })).toContainText(
+		'Missed their threat'
+	);
+	await expect(
+		page.getByRole('region', { name: 'Latest games' }).getByRole('listitem')
+	).toHaveCount(5);
+	await page.goto('/inbox');
+
 	// It's kept with the reviewed games, and can be opened again.
 	await page.getByRole('link', { name: 'Reviewed' }).click();
-	await expect(row(page, 'omega').getByRole('cell')).toHaveText([
-		/\w+ \d+, \d{4}/,
-		'omega1500',
-		'Black',
-		'—',
-		'3 min',
-		fan,
-		'1 of 1'
-	]);
-	await row(page, 'omega').getByRole('link').click();
+	await expect(item(page, 'omega')).toContainText(
+		new RegExp(
+			`Game against omega\\s*1500\\s*3 min as Black, ${fan}\\s*Found 1 of 1\\s*Reviewed \\w+ \\d+`
+		)
+	);
+	await item(page, 'omega').getByRole('link').click();
 	const moments = page.getByRole('list', { name: 'Moments' });
 	await expect(moments).toContainText('2… Qh4');
 	await expect(moments).toContainText(
@@ -181,7 +190,7 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	const fan = `E2E-Fan-hand-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan, { until: '2024-01' });
 	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
-	await expect(page.locator('.cg-wrap')).toBeVisible(); // the list has Review buttons too
+	await expect(page.locator('cg-board')).toBeVisible(); // the list has Review buttons too
 
 	await page.getByRole('button', { name: 'Review', exact: true }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -192,7 +201,7 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 
 	await page.goto('/inbox?view=reviewed');
 	await expect(
-		page.getByRole('row').filter({ hasText: fan }).filter({ hasText: 'mated' })
+		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: 'mated' })
 	).toBeVisible();
 });
 

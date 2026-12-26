@@ -1,13 +1,50 @@
 import { expect, test } from '@playwright/test';
 
-test('home redirects to decks', async ({ page }) => {
+test('home opens with what to do next', async ({ page }) => {
 	await page.goto('/');
-	await expect(page).toHaveURL('/decks');
-	await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })
+	).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Practice next' })).toBeVisible();
+	const home = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' });
+	await expect(home).toHaveAttribute('aria-current', 'page');
+	await page.goto('/inbox');
+	await home.click();
+	await expect(page).toHaveURL('/');
+});
+
+test.describe('in another timezone than the server', () => {
+	// Two zones 12 hours apart: whichever the server is in, one of them is in another part of the day.
+	for (const timezoneId of ['Etc/GMT+6', 'Etc/GMT-6']) {
+		test.describe(timezoneId, () => {
+			test.use({ timezoneId });
+			test('home greets you by your own clock', async ({ page }) => {
+				await page.goto('/');
+				const hour = await page.evaluate(() => new Date().getHours());
+				const part =
+					hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
+				await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Good ${part}`);
+			});
+		});
+	}
 });
 
 test('healthz responds once the app is ready', async ({ request }) => {
 	const res = await request.get('/healthz');
 	expect(res.status()).toBe(200);
 	expect(await res.text()).toBe('ok');
+});
+
+test('the sidebar collapses to icons and stays that way', async ({ page }) => {
+	await page.goto('/inbox');
+	const nav = page.getByRole('navigation', { name: 'Main' });
+	await expect(nav.getByText('Settings')).toBeVisible();
+	await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+	await expect(nav.getByText('Settings')).toBeHidden();
+	await page.reload();
+	await expect(nav.getByText('Settings')).toBeHidden();
+	await nav.getByRole('link', { name: 'Settings' }).click();
+	await expect(page).toHaveURL('/settings');
+	await page.getByRole('button', { name: 'Expand sidebar' }).click();
+	await expect(nav.getByText('Settings')).toBeVisible();
 });

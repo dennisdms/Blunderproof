@@ -1,11 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { analyseAll, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
+import { finalPositions, recentAccuracy, scoreByOpening } from '#lib/server/database-stats.js';
 import { deleteDatabase, getDatabase, hasGame, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
-import { getGame, listGames, PAGE_SIZE } from '#lib/server/games.js';
+import { getGame, listGames, PAGE_SIZE, playerSide } from '#lib/server/games.js';
 import { getSetting } from '#lib/server/settings.js';
 import { source } from '#lib/server/sources/index.js';
 import { startReview } from '#lib/server/start-review.js';
@@ -22,11 +23,17 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		page,
 		engine: database.analysisEngine
 	});
+	const boards = finalPositions(
+		db(),
+		games.map((g) => g.id)
+	);
 	const searchers = (await engineRefs()).filter((e) => e.kind === 'search');
 	const usual = [database.analysisEngine, getSetting(db(), 'analysisEngine')];
 	return {
 		database: { ...database, sourceName: source(database.source).name },
-		games,
+		games: games.map((g) => ({ ...g, ...boards.get(g.id)! })),
+		accuracy: recentAccuracy(db(), database.id, database.username),
+		openings: scoreByOpening(db(), database.id, database.username),
 		total,
 		page,
 		pages: Math.ceil(total / PAGE_SIZE),
@@ -77,7 +84,7 @@ export const actions: Actions = {
 		const { id, error: reviewError } = await startReview(db(), {
 			gameId,
 			databaseId: database.id,
-			side: getGame(db(), gameId, database.username)!.side,
+			side: playerSide(getGame(db(), gameId, database.username)!, database.username),
 			engine: formText(data, 'engine')
 		});
 		if (id) redirect(303, `/review/${id}`);

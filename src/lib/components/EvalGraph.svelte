@@ -180,7 +180,6 @@
 		gap: var(--space-2);
 		white-space: nowrap;
 		padding: 2px var(--space-2);
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		background: var(--bg-raised);
 		border: 1px solid var(--border-strong);

@@ -55,9 +55,12 @@ export function gameKey(g: ParsedGame): string {
 	return `pgn:${createHash('sha256').update(played.join('\n')).digest('hex')}`;
 }
 
-/** The side a game is seen from: the one chosen, else the database player's, else White. */
-export function sideOf(g: Pick<GameRow, 'side' | 'white' | 'black'>, player: string): Color {
-	if (g.side) return g.side;
+/** The side a game's board is seen from: the one chosen, else the database player's. */
+export const sideOf = (g: Pick<GameRow, 'side' | 'white' | 'black'>, player: string): Color =>
+	g.side ?? playerSide(g, player);
+
+/** The side a database's player had, however the board is turned; White if they didn't play. */
+export function playerSide(g: Pick<GameRow, 'white' | 'black'>, player: string): Color {
 	const name = player.toLowerCase();
 	return g.black.toLowerCase() === name && g.white.toLowerCase() !== name ? 'black' : 'white';
 }
@@ -91,7 +94,6 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			result: game.result,
 			timeControl: game.timeControl,
 			playedAt: game.playedAt,
-			side: game.side,
 			/** Full moves, a last one by White alone included. */
 			moves: sql<number>`(json_array_length(${game.moves}) + 1) / 2`
 		})
@@ -117,7 +119,7 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			const a = shown.get(g.id);
 			return {
 				...g,
-				side: sideOf(g, player),
+				side: playerSide(g, player),
 				analysis: a && { status: a.status, white: a.accuracyWhite, black: a.accuracyBlack },
 				review: reviews.get(g.id)
 			};

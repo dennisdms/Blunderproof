@@ -4,7 +4,7 @@ import { getDatabase, setAutomation } from './databases';
 import type { Db } from './db/open';
 import { databaseGame, game } from './db/schema';
 import { analysisSetup, engineRefs } from './engine-refs';
-import { sideOf } from './games';
+import { playerSide } from './games';
 import { requestReview } from './reviews';
 import { getSetting } from './settings';
 
@@ -32,7 +32,7 @@ export async function analyseImported(
 				gameId: g.id,
 				databaseId,
 				engineId: engine.id,
-				side: sideOf(g, d.username),
+				side: playerSide(g, d.username),
 				manual: false
 			});
 		}

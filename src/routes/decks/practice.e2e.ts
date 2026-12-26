@@ -31,7 +31,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	// Repeated runs share one database, so each gets its own deck.
 	const name = `Practice Italian ${test.info().repeatEachIndex}`;
 	await createDeck(page, name, '1. e4 { King pawn } e5 2. Nf3 *');
-	await expect(page.getByText('0 due, 2 new')).toBeVisible();
+	await expect(page.locator('.study').getByText('2 new', { exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
 	await expect(page).toHaveURL(/\/practice$/);
 	await expect(page.getByText('2 left')).toBeVisible();
@@ -61,8 +61,14 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 
 	await page.goto('/decks');
 	const card = page.getByRole('link', { name });
-	await expect(card).toContainText('0 due');
-	await expect(card).toContainText('0 unseen');
-	await expect(card).toContainText('2 learned');
-	await expect(card).toContainText(/next in \d+ d/);
+	await expect(card).toContainText('Done');
+	await card.click();
+	await expect(page.getByText('2 of 2 learned')).toBeVisible();
+	await expect(page.getByText(/Nothing due, next in \d+ d/)).toBeVisible();
+
+	// Home counts the day.
+	await page.goto('/');
+	const streak = page.getByRole('region', { name: 'Streak' });
+	await expect(streak).toContainText('1 day in a row');
+	await expect(streak).toContainText(/\d+ moves this week/);
 });

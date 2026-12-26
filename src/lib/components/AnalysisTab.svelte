@@ -240,7 +240,6 @@
 		transform: translateX(0.875rem);
 	}
 	.depth {
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-muted);
 		padding: 0.05rem var(--space-2);
@@ -287,7 +286,6 @@
 		padding: 0 0.25rem;
 		border-radius: 3px;
 		text-align: center;
-		font-family: var(--mono);
 		font-weight: 700;
 		font-size: var(--text-xs);
 		line-height: 1.375rem;
@@ -334,7 +332,6 @@
 		padding: 0;
 		display: grid;
 		gap: var(--space-2);
-		font-family: var(--mono);
 	}
 	.likely li {
 		display: grid;

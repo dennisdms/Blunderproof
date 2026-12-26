@@ -4,7 +4,7 @@
 	import type { Move } from 'chessops/types';
 	import { makeSan } from 'chessops/san';
 	import { makeUci, parseUci } from 'chessops/util';
-	import Clock from '#lib/components/Clock.svelte';
+	import Player from '#lib/components/Player.svelte';
 	import San from '#lib/components/San.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { evaluate, judgeMove } from '#lib/evaluate.js';
@@ -17,6 +17,7 @@
 		judgeByLines,
 		REFUTATION_PLIES,
 		refutationOver,
+		resultFor,
 		type Cause,
 		type TopLine
 	} from '#lib/targets.js';
@@ -428,7 +429,25 @@
 			: `found ${r.found} of ${r.targets} on the first look`;
 	}
 
-	const results: Record<string, string> = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
+	/** A moment's steps: a chance you missed has no mistake to punish. */
+	const stages = $derived(
+		[
+			{ id: 'hunt', label: 'Flag it' },
+			{ id: 'refute', label: 'Punish it' },
+			{ id: 'better', label: 'Play better' },
+			{ id: 'diagnose', label: 'Say why' }
+		].filter((s) => s.id !== 'refute' || target?.kind === 'mistake')
+	);
+
+	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' };
+	const result = resultFor(g.result, side);
+	const about = [
+		result ? RESULTS[result] : 'Unfinished',
+		g.timeControl && formatTimeControl(g.timeControl),
+		g.playedAt && day(g.playedAt)
+	]
+		.filter(Boolean)
+		.join(', ');
 	const gameHref = $derived(
 		review.databaseId
 			? resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })
@@ -442,51 +461,46 @@
 {#snippet head()}
 	<div class="head">
 		<div class="title">
-			<h1>{g.white} <span class="vs">–</span> {g.black}</h1>
-			<span class="meta">
-				{[results[g.result], g.timeControl && formatTimeControl(g.timeControl)]
-					.filter(Boolean)
-					.join(' · ')}
-			</span>
-			{#if step === 'refute' || step === 'better' || step === 'diagnose'}
-				<span class="progress">Moment {index + 1} of {targets.length}</span>
-			{/if}
+			<h1>Your game against {g[opponent]}</h1>
+			<p class="meta">{about}</p>
 		</div>
-		{#if clocks || inbox}
+		{#if inbox}
 			<div class="controls">
-				{#if clocks}
-					<Clock side="white" seconds={clocks.white} running={clocks.running === 'white'} />
-				{/if}
-				{#if inbox}
-					{#if data.next}
-						<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
-					{/if}
-					<form method="POST" action="?/archive" use:enhance>
-						<button>Archive</button>
-					</form>
-				{/if}
-				{#if clocks}
-					<Clock side="black" seconds={clocks.black} running={clocks.running === 'black'} />
+				<form method="POST" action="?/archive" use:enhance>
+					<button>Archive</button>
+				</form>
+				{#if data.next}
+					<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
 				{/if}
 			</div>
 		{/if}
 	</div>
 {/snippet}
 
-{#snippet caption()}
-	{#if step === 'hunt'}
-		{#if ply === undefined}Exploring.{:else if ply === 0}Start of the game.{:else}
-			{moveName(ply)}{#if mine(ply)}<span class="yours">· your move</span>{/if}
-		{/if}
-	{:else if step === 'refute'}
-		You play {opponent}: punish {moveName(target.ply)}.
-	{:else if step === 'better'}
-		You play {side}: find a better move than {g.moves[target.ply - 1]}.
-	{:else if step === 'diagnose'}
-		{moveName(target.ply)}
-	{:else}
-		{g.white} – {g.black}
-	{/if}
+{#snippet player(color: 'white' | 'black')}
+	<Player
+		{color}
+		name={g[color]}
+		elo={color === 'white' ? g.whiteElo : g.blackElo}
+		clock={clocks && { seconds: clocks[color], running: clocks.running === color }}
+	/>
+{/snippet}
+
+<!-- Where you are in a moment: what's done, what you're on, what's next. -->
+{#snippet progress()}
+	<p class="count">Moment {index + 1} of {targets.length}</p>
+	<ol class="stepper" aria-label="Steps">
+		{#each stages as s, i (s.id)}
+			{@const now = stages.findIndex((s) => s.id === step)}
+			<li class:past={i < now} aria-current={i === now ? 'step' : undefined}>
+				<span class="dot" aria-hidden="true">
+					{#if i < now}<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8" /></svg>{:else}{i +
+							1}{/if}
+				</span>
+				{s.label}
+			</li>
+		{/each}
+	</ol>
 {/snippet}
 
 {#snippet notesTab()}
@@ -600,19 +614,23 @@
 				</div>
 			{/if}
 		{:else if step === 'refute' || step === 'better'}
-			<p>
-				{#if step === 'refute'}
-					<strong><San san={g.moves[target.ply - 1]} /></strong> was {CLASS_NAMES[target.class]}.
-					Play {opponent}’s side and show why: the engine answers for you.
-				{:else if target.kind === 'missed'}
-					After {moveName(target.ply - 1)}, you had a chance:
-					<strong><San san={g.moves[target.ply - 1]} /></strong> let it go. Find what you should have
-					played.
-				{:else}
-					Now find what you should have played instead of
-					<strong><San san={g.moves[target.ply - 1]} /></strong>.
+			{@render progress()}
+			{#if step === 'refute'}
+				<h2>Punish your move <San san={g.moves[target.ply - 1]} /></h2>
+				<p class="muted">
+					It was {CLASS_NAMES[target.class]}. Play {opponent}’s side and show why: the engine
+					answers for you.
+				</p>
+			{:else}
+				<h2>
+					Find the move you should have played instead of <San san={g.moves[target.ply - 1]} />
+				</h2>
+				{#if target.kind === 'missed'}
+					<p class="muted">
+						{moveName(target.ply - 1)} gave you a chance, and your move let it go.
+					</p>
 				{/if}
-			</p>
+			{/if}
 			{#if notes[target.ply]}<p class="thought">You thought: “{notes[target.ply]}”</p>{/if}
 			{#if checking}<p class="muted" role="status">Checking with {engine.name}…</p>{/if}
 			{#if message}<p class="verdict" class:good={solved && solved !== 'missed'} role="status">
@@ -631,9 +649,8 @@
 				{/if}
 			</div>
 		{:else if step === 'diagnose'}
-			<p>
-				Why did you play <strong><San san={g.moves[target.ply - 1]} /></strong>?
-			</p>
+			{@render progress()}
+			<h2>Why did you play <San san={g.moves[target.ply - 1]} />?</h2>
 			{#if notes[target.ply]}<p class="thought">You thought: “{notes[target.ply]}”</p>{/if}
 			{#if tips[target.ply - 1].tips.length}
 				<ul class="tips" aria-label="Tips">
@@ -734,8 +751,9 @@
 	hint={reveal}
 	shapes={hintShapes}
 	mark={step === 'done' && nothing ? undefined : mark}
-	{caption}
+	{player}
 	{spent}
+	actionsLead
 	notes={notesTab}
 	notesLabel="Review"
 	notesFirst={false}
@@ -746,60 +764,102 @@
 />
 
 <style>
-	/* Like the game's page: the game on top, the clocks at the board's corners under it. */
 	.head {
 		flex: 1;
 		min-width: 0;
-		display: grid;
-		gap: var(--space-2);
-		padding-bottom: var(--space-2);
-	}
-	.title {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-1) var(--space-4);
+	}
+	.title {
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+	h1,
+	.meta {
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	h1 {
+		font-size: var(--text-l);
+	}
+	.meta {
+		max-width: none;
+		font-size: var(--text-s);
+		color: var(--fg-muted);
 	}
 	.controls {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-height: 1.75rem;
 	}
-	h1 {
+	.count {
+		font-weight: 600;
+	}
+	.stepper {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0 0 var(--space-4);
+		border-bottom: 1px solid var(--border);
+		list-style: none;
+	}
+	.stepper li {
+		flex: 1;
+		display: grid;
+		justify-items: center;
+		gap: var(--space-1);
+		font-size: var(--text-xs);
+		text-align: center;
+		color: var(--fg-muted);
+	}
+	.stepper li[aria-current] {
+		font-weight: 600;
+		color: var(--fg);
+	}
+	.dot {
+		display: grid;
+		place-items: center;
+		width: 1.625rem;
+		height: 1.625rem;
+		border-radius: 50%;
+		background: var(--bg-raised);
+		font-weight: 600;
+	}
+	.past .dot {
+		background: var(--accent-wash);
+		color: var(--accent);
+	}
+	[aria-current] .dot {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.dot svg {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	h2 {
 		margin: 0;
 		font-size: var(--text-l);
-	}
-	.vs {
-		color: var(--fg-faint);
-	}
-	.meta {
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.progress {
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		padding: 0 var(--space-2);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius);
-		color: var(--fg-muted);
-	}
-	.yours {
-		margin-left: 0.3em;
-		color: var(--fg-muted);
+		line-height: 1.35;
+		color: var(--fg);
 	}
 	.again {
 		margin-bottom: var(--space-4);
 	}
 	h3 {
 		margin: var(--space-6) 0 var(--space-2);
-		font-family: var(--mono);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--fg-muted);
+		font-size: var(--text-m);
 	}
 	.past {
 		margin: 0;
@@ -823,8 +883,8 @@
 		color: var(--accent);
 	}
 	.thought {
-		font-style: italic;
-		color: var(--fg-muted);
+		font-family: ui-serif, Georgia, serif;
+		font-size: var(--text-m);
 	}
 	.buttons {
 		display: flex;
@@ -836,7 +896,6 @@
 		font-size: var(--text-s);
 	}
 	.key {
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		opacity: 0.65;
 		margin-right: var(--space-1);
@@ -866,7 +925,6 @@
 		border-left-color: var(--accent);
 	}
 	.moments button {
-		font-family: var(--mono);
 		margin-right: var(--space-2);
 	}
 	.moments .class.mistake {
@@ -886,7 +944,7 @@
 	}
 	.causes {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
 		gap: var(--space-2);
 	}
 	.causes button {
@@ -946,7 +1004,6 @@
 		font-size: var(--text-s);
 	}
 	.noted button {
-		font-family: var(--mono);
 		margin-right: var(--space-2);
 	}
 </style>

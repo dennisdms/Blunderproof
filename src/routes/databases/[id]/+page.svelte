@@ -2,17 +2,24 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatMonth, formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
+	import AccuracyChart from './AccuracyChart.svelte';
 	import Sync from './Sync.svelte';
 
 	let { data, form }: PageProps = $props();
 
 	const d = $derived(data.database);
-	let confirming = $state(false);
+	const average = $derived(
+		data.accuracy.reduce((sum, g) => sum + g.accuracy, 0) / data.accuracy.length
+	);
+	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
+	/** The database you're asked about deleting: going to another one mustn't carry it over. */
+	let confirming = $state<string>();
 
 	// The games' accuracy and reviews follow the server while it has work here.
 	$effect(() => {
@@ -24,7 +31,7 @@
 	/** Each side's points, and how the game went for the database's player. */
 	function score(result: string, side: 'white' | 'black') {
 		if (result === '1/2-1/2') {
-			return { white: '½', black: '½', kind: 'draw', label: 'Draw', symbol: '=' };
+			return { white: '½', black: '½', kind: 'draw', label: 'Drawn' };
 		}
 		if (result !== '1-0' && result !== '0-1') return undefined;
 		const won = (result === '1-0') === (side === 'white');
@@ -32,9 +39,7 @@
 		return {
 			white,
 			black,
-			...(won
-				? { kind: 'won', label: 'Won', symbol: '+' }
-				: { kind: 'lost', label: 'Lost', symbol: '−' })
+			...(won ? { kind: 'won', label: 'Won' } : { kind: 'lost', label: 'Lost' })
 		};
 	}
 	const SIDES = ['white', 'black'] as const;
@@ -47,55 +52,133 @@
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<p class="crumb"><a href={resolve('/databases')}>Databases</a> /</p>
 	<div class="head">
-		<h1>{d.name}</h1>
-		<p class="meta muted">
-			<span>{d.sourceName} · {d.username}</span>
-			<span class="classes">{d.timeClasses.join(', ')}</span>
-			<span>
-				{d.syncedThrough
-					? `Through ${formatMonth(d.syncedThrough)}`
-					: 'Not synced yet'}{#if d.syncedAt}, synced {formatAgo(d.syncedAt)}{/if}
-			</span>
-		</p>
-		{#if d.syncError && d.syncErrorAt}
-			<p class="error sync-error" role="alert">
-				Last sync failed {formatAgo(d.syncErrorAt)}: {d.syncError}
+		<div>
+			<h1>{d.name}</h1>
+			<p class="meta muted">
+				<span>{d.sourceName}, {d.username}</span>
+				<span class="classes">{d.timeClasses.join(', ')}</span>
+				<span>
+					{d.syncedThrough
+						? `Through ${formatMonth(d.syncedThrough)}`
+						: 'Not synced yet'}{#if d.syncedAt}, synced {formatAgo(d.syncedAt)}{/if}
+				</span>
 			</p>
-		{/if}
-		<div class="controls">
-			<Sync id={d.id} status={data.sync} />
+		</div>
+		<div class="actions">
+			{#key d.id}<Sync id={d.id} status={data.sync} />{/key}
+			{#if data.searchers.length > 0}
+				<button form="automation" formaction="?/analyzeAll">Analyse all games</button>
+			{/if}
+		</div>
+	</div>
+	{#if d.syncError && d.syncErrorAt}
+		<p class="error notice" role="alert">
+			Last sync failed {formatAgo(d.syncErrorAt)}: {d.syncError}
+		</p>
+	{/if}
+
+	{#if data.engineMissing}
+		<p class="error notice" role="alert">
+			The engine for new games isn’t installed any more. Pick another engine.
+		</p>
+	{/if}
+	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
+	{#if form?.reviewError}<p class="error notice" role="alert">{form.reviewError}</p>{/if}
+
+	<div class="cards">
+		<section class="card" aria-labelledby="accuracy">
+			<header>
+				<h2 id="accuracy">Accuracy</h2>
+				{#if data.accuracy.length > 0}
+					<span class="muted">
+						Last {data.accuracy.length === 1 ? 'game' : `${data.accuracy.length} games`} analysed
+					</span>
+				{/if}
+			</header>
+			{#if data.accuracy.length > 0}
+				<p class="average">
+					<strong>{Math.round(average)}%</strong>
+					{#if data.accuracy.length > 1}average{/if}
+				</p>
+				{#if data.accuracy.length > 1}
+					{#key d.id}<AccuracyChart points={data.accuracy} href={gameHref} />{/key}
+				{/if}
+			{:else}
+				<p class="muted">Analyse games to see how accurate {d.username} plays, game by game.</p>
+			{/if}
+		</section>
+
+		<section class="card" aria-labelledby="openings">
+			<header>
+				<h2 id="openings">Score by opening</h2>
+				<span class="muted">Points won</span>
+			</header>
+			{#if data.openings.length > 0}
+				<ul class="openings">
+					{#each data.openings as o (o.name)}
+						<li>
+							<span class="opening" title={o.name}>
+								{o.name}<span class="muted">, {o.games} game{o.games === 1 ? '' : 's'}</span>
+							</span>
+							<span class="track" aria-hidden="true"><span style:width="{o.score}%"></span></span>
+							<b>{Math.round(o.score)}%</b>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">Finished games show here by the opening they had.</p>
+			{/if}
+		</section>
+
+		<section class="card" aria-labelledby="new-games">
+			<header><h2 id="new-games">New games</h2></header>
 			<div class="switches">
 				<form method="POST" action="?/autoSync" use:enhance>
-					<label class="switch">
+					<label>
+						<span>
+							Sync automatically
+							<span class="muted">
+								{#if d.autoSync && data.nextSync}Every hour, next {data.nextSync.toLocaleTimeString(
+										undefined,
+										{ hour: 'numeric', minute: '2-digit' }
+									)}{:else}Every hour{/if}
+							</span>
+						</span>
 						<input
+							class="switch"
 							type="checkbox"
 							name="autoSync"
 							checked={d.autoSync}
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						/>
-						Sync automatically{#if d.autoSync && data.nextSync}<span class="muted next">
-								· next {data.nextSync.toLocaleTimeString(undefined, {
-									hour: 'numeric',
-									minute: '2-digit'
-								})}
-							</span>{/if}
 					</label>
 					<noscript><button>Save</button></noscript>
 				</form>
 				{#if data.searchers.length > 0}
-					<form class="automation" method="POST" action="?/automation" use:enhance>
-						<div class="row">
-							<label class="switch">
-								<input
-									type="checkbox"
-									name="autoAnalyze"
-									checked={d.autoAnalyze}
-									onchange={(e) => e.currentTarget.form?.requestSubmit()}
-								/>
-								Analyse new games with
-							</label>
+					<form id="automation" method="POST" action="?/automation" use:enhance>
+						<label>
+							<span>Analyse new games <span class="muted">As syncs bring them in</span></span>
+							<input
+								class="switch"
+								type="checkbox"
+								name="autoAnalyze"
+								checked={d.autoAnalyze}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
+						</label>
+						<label>
+							<span>Review new games <span class="muted">In your Inbox, once analysed</span></span>
+							<input
+								class="switch"
+								type="checkbox"
+								name="autoReview"
+								checked={d.autoReview}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
+						</label>
+						<div class="engine">
+							<span class="muted">With</span>
 							<select
 								name="engine"
 								aria-label="Engine for new games"
@@ -111,60 +194,45 @@
 								{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
 							</select>
 						</div>
-						<label class="switch">
-							<input
-								type="checkbox"
-								name="autoReview"
-								checked={d.autoReview}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							/>
-							Review new games <span class="muted">once analysed</span>
-						</label>
-						<button class="link" formaction="?/analyzeAll">Analyse all games</button>
 						<noscript><button>Save</button></noscript>
 					</form>
 				{:else}
-					<span class="muted switch">
+					<p class="muted">
 						<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
-					</span>
+					</p>
 				{/if}
 			</div>
-		</div>
+		</section>
 	</div>
 
-	{#if data.engineMissing}
-		<p class="error notice" role="alert">
-			The engine for new games isn’t installed any more. Pick another engine.
-		</p>
-	{/if}
-	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
-	{#if form?.reviewError}<p class="error notice" role="alert">{form.reviewError}</p>{/if}
-
-	<div class="filters">
-		<form method="GET" role="search">
-			<input
-				type="search"
-				name="opponent"
-				value={data.opponent}
-				placeholder="Opponent"
-				aria-label="Filter by opponent"
-			/>
-		</form>
-		<span class="muted count">{data.total} game{data.total === 1 ? '' : 's'}</span>
-	</div>
-
-	{#if data.games.length === 0}
-		<p class="muted">{data.opponent ? 'No games match.' : 'No games yet. Sync to import them.'}</p>
-	{:else}
-		<div class="panel">
+	<section class="card games" aria-labelledby="games">
+		<header>
+			<h2 id="games">Games</h2>
+			<span class="muted">{data.total}</span>
+			<form method="GET" role="search">
+				<input
+					type="search"
+					name="opponent"
+					value={data.opponent}
+					placeholder="Opponent"
+					aria-label="Filter by opponent"
+				/>
+			</form>
+		</header>
+		{#if data.games.length === 0}
+			<p class="muted">
+				{data.opponent ? 'No games match.' : 'No games yet. Sync to import them.'}
+			</p>
+		{:else}
 			<table>
 				<thead>
 					<tr>
+						<th scope="col" class="board"><span class="hidden">Final position</span></th>
 						<th scope="col" class="time"><span class="hidden">Time control</span></th>
 						<th scope="col">Players</th>
-						<th scope="col" class="c">Result</th>
-						<th scope="col" class="c">Accuracy</th>
-						<th scope="col" class="c moves">Moves</th>
+						<th scope="col" class="result">Result</th>
+						<th scope="col" class="n">Accuracy</th>
+						<th scope="col" class="n moves">Moves</th>
 						<th scope="col" class="n date">Date</th>
 						<th scope="col"><span class="hidden">Review</span></th>
 					</tr>
@@ -173,39 +241,35 @@
 					{#each data.games as g (g.id)}
 						{@const s = score(g.result, g.side)}
 						<tr>
+							<td class="board">
+								<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
+							</td>
 							<td class="time">
 								<TimeIcon speed={timeClass(g.timeControl)} />
 								<span class="control">{formatTimeControl(g.timeControl)}</span>
 							</td>
 							<td class="players">
-								<a href={resolve('/databases/[id]/games/[game]', { id: d.id, game: g.id })}>
+								<a href={gameHref(g.id)}>
 									{#each SIDES as side (side)}
 										{@const elo = side === 'white' ? g.whiteElo : g.blackElo}
 										<span class="player">
-											<span
-												class="swatch {side}"
-												class:winner={s?.[side] === '1'}
-												title={side === 'white' ? 'White' : 'Black'}
+											<span class="swatch {side}" title={side === 'white' ? 'White' : 'Black'}
 											></span>
-											<span class="name">{g[side]}</span>
-											{#if elo}<span class="elo">({elo})</span>{/if}
+											<span class="name" class:you={side === g.side}>{g[side]}</span>
+											{#if elo}<span class="elo">{elo}</span>{/if}
 										</span>
 									{/each}
 								</a>
 							</td>
-							<td class="c">
+							<td class="result">
 								{#if s}
-									<span class="result">
-										<span class="pair"><span>{s.white}</span><span>{s.black}</span></span>
-										<span class="outcome {s.kind}" role="img" aria-label={s.label} title={s.label}>
-											{s.symbol}
-										</span>
-									</span>
+									<span class="pair"><span>{s.white}</span><span>{s.black}</span></span>
+									<span class="outcome {s.kind}">{s.label}</span>
 								{:else}
 									<span class="muted">—</span>
 								{/if}
 							</td>
-							<td class="c accuracy">
+							<td class="n accuracy">
 								{#if g.analysis?.status === 'done'}
 									<span class="pair">
 										{#each SIDES as side (side)}
@@ -224,7 +288,7 @@
 									<span class="muted">—</span>
 								{/if}
 							</td>
-							<td class="c moves">{g.moves}</td>
+							<td class="n moves">{g.moves}</td>
 							<td class="n date">{date(g.playedAt)}</td>
 							<td class="n review">
 								{#if g.review?.status === 'preparing'}
@@ -249,46 +313,44 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
-		{#if data.pages > 1}
-			<form class="pages" method="GET" aria-label="Pages">
-				{#if data.opponent}<input type="hidden" name="opponent" value={data.opponent} />{/if}
-				{#if data.page > 1}
-					<button class="link" name="page" value={data.page - 1}>Newer</button>
-				{/if}
-				<span class="muted">Page {data.page} of {data.pages}</span>
-				{#if data.page < data.pages}
-					<button class="link" name="page" value={data.page + 1}>Older</button>
-				{/if}
-			</form>
+			{#if data.pages > 1}
+				<form class="pages" method="GET" aria-label="Pages">
+					{#if data.opponent}<input type="hidden" name="opponent" value={data.opponent} />{/if}
+					{#if data.page > 1}
+						<button class="link" name="page" value={data.page - 1}>Newer</button>
+					{/if}
+					<span class="muted">Page {data.page} of {data.pages}</span>
+					{#if data.page < data.pages}
+						<button class="link" name="page" value={data.page + 1}>Older</button>
+					{/if}
+				</form>
+			{/if}
 		{/if}
-	{/if}
+	</section>
 
 	<section class="danger-zone">
-		{#if confirming}
+		{#if confirming === d.id}
 			<form method="POST" action="?/delete" use:enhance>
 				<span>Delete {d.name}? Its games go too, unless another database has them.</span>
 				<button class="danger">Delete</button>
-				<button type="button" onclick={() => (confirming = false)}>Cancel</button>
+				<button type="button" onclick={() => (confirming = undefined)}>Cancel</button>
 			</form>
 		{:else}
-			<button class="link" onclick={() => (confirming = true)}>Delete database</button>
+			<button class="link" onclick={() => (confirming = d.id)}>Delete database</button>
 		{/if}
 	</section>
 </div>
 
 <style>
 	.page {
-		max-width: 56rem;
-	}
-	.crumb {
-		margin: 0 0 var(--space-1);
-		font-size: var(--text-s);
-		color: var(--fg-faint);
+		max-width: 84rem;
 	}
 	.head {
-		display: grid;
-		gap: var(--space-2);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3) var(--space-6);
 		margin-bottom: var(--space-6);
 	}
 	h1 {
@@ -297,74 +359,116 @@
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-4);
-		margin: 0;
+		gap: 0 var(--space-4);
+		margin: var(--space-1) 0 0;
 		font-size: var(--text-s);
 	}
-	.classes {
+	.classes::first-letter {
 		text-transform: capitalize;
 	}
-	.sync-error {
-		margin: 0;
-		font-size: var(--text-s);
+	.classes {
+		display: inline-block;
 	}
-	.controls {
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-6);
-	}
-	.switches {
-		display: grid;
+		align-items: center;
 		gap: var(--space-2);
-		justify-items: start;
-	}
-	.switches form,
-	.automation .row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2);
-	}
-	.switches form.automation {
-		display: grid;
-		justify-items: start;
-	}
-	.switch,
-	.switches select {
-		font-size: var(--text-s);
-	}
-	.next {
-		margin-left: var(--space-1);
 	}
 	.notice {
-		margin: 0 0 var(--space-3);
+		margin: 0 0 var(--space-4);
 		font-size: var(--text-s);
 	}
-	th.n,
-	td.n {
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+		gap: var(--space-4);
+		margin-bottom: var(--space-4);
+	}
+	.card > p {
+		margin: 0;
+	}
+	.average {
+		font-size: var(--text-s);
+	}
+	.average strong {
+		margin-right: var(--space-1);
+		font-size: 2rem;
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+	}
+	.openings {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: var(--space-2);
+		font-size: var(--text-s);
+	}
+	.openings li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 4.5rem 2.5rem;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.opening {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.openings b {
 		text-align: right;
+		font-weight: 600;
 	}
-	th.c,
-	td.c {
-		text-align: center;
+	.track {
+		height: 5px;
+		border-radius: 3px;
+		background: var(--bg-hover);
+		overflow: hidden;
 	}
-	.filters {
+	.track span {
+		display: block;
+		height: 100%;
+		border-radius: 3px;
+		background: var(--fg-muted);
+	}
+	.switches,
+	.switches form {
+		display: grid;
+		gap: var(--space-3);
+		font-size: var(--text-s);
+	}
+	.switches p {
+		margin: 0;
+	}
+	.switches label {
 		display: flex;
 		align-items: center;
-		gap: var(--space-4);
-		margin-bottom: var(--space-3);
+		justify-content: space-between;
+		gap: var(--space-3);
+		cursor: pointer;
 	}
-	.count {
+	.switches label .muted {
+		display: block;
+		font-size: var(--text-xs);
+	}
+	.engine {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.engine select {
+		flex: 1;
+		min-width: 0;
+	}
+	.games > header {
+		justify-content: flex-start;
+	}
+	.games > header form {
 		margin-left: auto;
-		font-size: var(--text-s);
 	}
-	.panel {
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--bg-panel);
-		overflow: hidden;
+	.games input {
+		width: 11rem;
 	}
 	table {
 		border-collapse: collapse;
@@ -372,26 +476,23 @@
 	}
 	th {
 		text-align: left;
-		font-family: var(--mono);
-		font-size: var(--text-xs);
+		font-size: var(--text-s);
 		font-weight: 500;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--fg-faint);
-		padding: var(--space-2) var(--space-4);
-		background: var(--bg-deep);
+		color: var(--fg-muted);
+		padding: var(--space-2) var(--space-3);
 		border-bottom: 1px solid var(--border);
 	}
 	td {
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-2) var(--space-3);
 		border-bottom: 1px solid var(--border);
 		white-space: nowrap;
 	}
+	th.n,
+	td.n {
+		text-align: right;
+	}
 	tbody tr {
 		position: relative;
-	}
-	tbody tr:nth-child(even) {
-		background: var(--bg);
 	}
 	tbody tr:last-child td {
 		border-bottom: none;
@@ -406,6 +507,10 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
+	td.board {
+		width: 5.25rem;
+		min-width: 5.25rem;
+	}
 	/* The time control, under an icon for how fast it is. */
 	.time {
 		width: 1%;
@@ -413,7 +518,6 @@
 	}
 	.control {
 		font-size: var(--text-xs);
-		font-weight: 600;
 		color: var(--fg-muted);
 	}
 	/* White over Black, as are their points and accuracy beside them. */
@@ -423,7 +527,7 @@
 	}
 	.players a {
 		display: grid;
-		gap: var(--space-1);
+		gap: 2px;
 		color: var(--fg);
 		text-decoration: none;
 	}
@@ -442,15 +546,18 @@
 	.name {
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.name.you {
 		font-weight: 600;
 	}
 	.elo {
+		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
 	.swatch {
 		flex: none;
-		width: 0.8em;
-		height: 0.8em;
+		width: 0.75em;
+		height: 0.75em;
 		border-radius: 2px;
 		box-shadow: 0 0 0 1px var(--fg-faint);
 	}
@@ -460,35 +567,21 @@
 	.swatch.black {
 		background: var(--eval-black);
 	}
-	.swatch.winner {
-		box-shadow: 0 0 0 2px var(--green);
-	}
 	.pair {
 		display: inline-grid;
-		gap: var(--space-1);
-		font-weight: 600;
-	}
-	.result {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-3);
+		gap: 2px;
+		vertical-align: middle;
 	}
 	.outcome {
-		display: grid;
-		place-items: center;
-		width: 1.1rem;
-		height: 1.1rem;
-		border-radius: 3px;
-		background: var(--fg-muted);
-		color: var(--bg-deep);
-		font-weight: 700;
-		line-height: 1;
+		margin-left: var(--space-2);
+		font-size: var(--text-s);
+		font-weight: 600;
 	}
-	.outcome.won {
-		background: var(--green);
+	.outcome.draw {
+		color: var(--fg-muted);
 	}
 	.outcome.lost {
-		background: var(--danger);
+		color: var(--danger);
 	}
 	.status {
 		font-size: var(--text-s);
@@ -510,7 +603,7 @@
 		font-size: var(--text-s);
 	}
 	.danger-zone {
-		margin-top: var(--space-12);
+		margin-top: var(--space-8);
 		font-size: var(--text-s);
 	}
 	.danger-zone form {
@@ -519,7 +612,7 @@
 		align-items: baseline;
 		gap: var(--space-3);
 	}
-	@media (max-width: 720px) {
+	@media (max-width: 900px) {
 		th,
 		td {
 			padding-inline: var(--space-2);
@@ -528,8 +621,8 @@
 			display: none;
 		}
 	}
-	/* On a phone the date and Review go under the players, leaving room for their names. */
-	@media (max-width: 560px) {
+	/* On a phone the time, date and Review go under the players, leaving room for their names. */
+	@media (max-width: 640px) {
 		thead {
 			display: none;
 		}
@@ -539,10 +632,10 @@
 		}
 		tbody tr {
 			display: grid;
-			grid-template-columns: 3.5rem minmax(0, 1fr) auto auto;
+			grid-template-columns: 3.75rem minmax(0, 1fr) auto auto;
 			align-items: center;
-			gap: var(--space-2);
-			padding: var(--space-3) var(--space-2);
+			gap: var(--space-2) var(--space-3);
+			padding: var(--space-3) 0;
 			border-bottom: 1px solid var(--border);
 		}
 		tbody tr:last-child {
@@ -552,13 +645,26 @@
 			padding: 0;
 			border: none;
 		}
+		td.board,
 		.time,
 		.players {
 			width: auto;
+			min-width: 0;
 			max-width: none;
 		}
-		.accuracy {
-			min-width: 3rem;
+		.outcome {
+			margin-left: var(--space-1);
+		}
+		.time {
+			grid-row: 2;
+			display: flex;
+			align-items: center;
+			gap: 0.125rem;
+		}
+		.time :global(svg) {
+			width: 1rem;
+			height: 1rem;
+			margin: 0;
 		}
 		td.date {
 			grid-column: 2;

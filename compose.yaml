@@ -5,6 +5,8 @@ services:
       - '3000:3000'
     environment:
       ORIGIN: http://localhost:3000
+      # Your timezone, so practice days turn over at your midnight
+      TZ: ${TZ:-UTC}
     volumes:
       - data:/data
 

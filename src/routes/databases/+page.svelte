@@ -138,7 +138,7 @@
 		min-height: 7.5rem;
 		padding: var(--space-4);
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 		color: var(--fg);
 	}
@@ -160,7 +160,6 @@
 		display: flex;
 		justify-content: space-between;
 		gap: var(--space-2);
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
@@ -168,7 +167,6 @@
 		display: flex;
 		justify-content: space-between;
 		gap: var(--space-2);
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
@@ -190,7 +188,6 @@
 	}
 	.jobs {
 		margin-left: var(--space-2);
-		font-family: var(--mono);
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
@@ -200,7 +197,7 @@
 		overflow-y: auto;
 		padding: var(--space-4);
 		border: 1px solid var(--border-strong);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg);
 		color: var(--fg);
 	}
@@ -223,7 +220,7 @@
 	}
 	.panel {
 		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
 		margin-bottom: var(--space-2);
 	}

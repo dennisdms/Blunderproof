@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatClock } from '#lib/games.js';
 	import type { Color } from 'chessops/types';
 	import { CLASSES } from '#lib/review.js';
 	import type { MoveNode, Path, Tree } from '#lib/tree.js';
@@ -87,9 +88,7 @@
 		)
 	);
 	const formatSpent = (s: number) =>
-		s < 60
-			? `${Math.round(s * 10) / 10}s`
-			: `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+		s < 60 ? `${Math.round(s * 10) / 10}s` : formatClock(Math.round(s));
 
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
@@ -215,18 +214,17 @@
 <style>
 	.mark {
 		margin-left: 0.3em;
+	}
+	/* A class's icon has its own size and color. */
+	.mark:not(.class-icon) {
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
-	.mark.flag,
-	.mark.found {
+	.mark.flag:not(.class-icon),
+	.mark.found:not(.class-icon) {
 		color: var(--accent);
 	}
-	.mark.wrong {
-		color: var(--fg-faint);
-	}
 	.moves {
-		font-family: var(--mono);
 		font-size: var(--text-s);
 		line-height: 1.9;
 	}

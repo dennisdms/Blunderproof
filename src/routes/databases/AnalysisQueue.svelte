@@ -90,7 +90,6 @@
 		gap: var(--space-3);
 		align-items: baseline;
 		margin-left: auto;
-		font-family: var(--mono);
 		color: var(--fg-muted);
 	}
 </style>

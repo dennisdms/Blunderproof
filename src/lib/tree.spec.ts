@@ -7,6 +7,7 @@ import {
 	emptyTree,
 	findLine,
 	merge,
+	openingFen,
 	pgnFromTree,
 	positionAt,
 	promote,
@@ -26,6 +27,15 @@ function line(...ucis: string[]): Tree {
 		path: [] as number[]
 	}).tree;
 }
+
+describe('openingFen', () => {
+	it('follows the main line, up to a number of moves', () => {
+		const tree = addMove(line('e2e4', 'e7e5', 'g1f3'), [], uci('d2d4')).tree;
+		expect(openingFen(tree)).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R');
+		expect(openingFen(tree, 1)).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
+		expect(openingFen(emptyTree())).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+	});
+});
 
 describe('addMove', () => {
 	it('appends moves as SAN and reuses existing children', () => {

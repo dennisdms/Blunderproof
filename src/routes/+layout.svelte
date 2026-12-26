@@ -152,14 +152,16 @@
 					</svg>
 					<span class="text">Settings</span>
 				</a>
-				<button popovertarget="jobs" title="Jobs">
+				<button
+					popovertarget="jobs"
+					title="Jobs"
+					aria-label={jobs > 0 ? `Jobs, ${jobs} running or waiting` : 'Jobs'}
+				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M3 12h4l3-7 4 14 3-7h4" />
 					</svg>
 					<span class="text">Jobs</span>
-					{#if jobs > 0}<span class="count due" aria-label="{jobs} running or waiting">
-							{jobs}
-						</span>{/if}
+					{#if jobs > 0}<span class="count due">{jobs}</span>{/if}
 				</button>
 			</div>
 		</nav>
@@ -334,6 +336,25 @@
 	.count.due {
 		font-weight: 600;
 		color: var(--accent);
+	}
+
+	/* Open: Jobs is an icon at the end of Settings' row. */
+	@media (min-width: 761px) {
+		@container sidebar (min-width: 6.01rem) {
+			.end {
+				flex-direction: row;
+			}
+			.end a:not(.add) {
+				flex: 1;
+			}
+			.end button:not(.add) {
+				gap: 0.375rem;
+				width: auto;
+			}
+			.end button .text {
+				display: none;
+			}
+		}
 	}
 
 	/* Collapsed: icons alone, with what's waiting as badges. */

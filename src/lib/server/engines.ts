@@ -258,8 +258,8 @@ async function download(from: Download, path: string) {
 	}
 }
 
-/** Presets being installed now. */
-const installing = new Set<string>();
+/** Presets being installed now, by id, with their names. */
+const installing = new Map<string, string>();
 
 /** Downloads a preset from the catalog, checks it runs, and adds it to `dir`. */
 export async function installPreset(
@@ -274,7 +274,7 @@ export async function installPreset(
 	if (findEngines(dir).some((e) => e.id === preset.id)) {
 		return { error: `${preset.name} is already installed.` };
 	}
-	installing.add(preset.id);
+	installing.set(preset.id, preset.name);
 	await mkdir(dir, { recursive: true });
 	// A dot keeps the half-made folder out of the list; it's in `dir` so it can be renamed into place.
 	const work = await mkdtemp(join(dir, '.installing-'));
@@ -331,6 +331,9 @@ export async function installPreset(
 }
 
 export const isInstalling = (id: string) => installing.has(id);
+
+/** The engines being installed now. */
+export const installingEngines = () => [...installing].map(([id, name]) => ({ id, name }));
 
 /** The engine set to play like players at `rating`, when it has a network for it. */
 export const atRating = (engine: Engine, rating: number | undefined): Engine =>

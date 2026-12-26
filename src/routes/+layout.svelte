@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import Jobs from '#lib/components/Jobs.svelte';
 	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -18,6 +19,9 @@
 		collapsed = !collapsed;
 		document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
 	}
+
+	// svelte-ignore state_referenced_locally
+	let jobs = $state(data.jobs);
 
 	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);
 	/** Where an open review belongs: with the finished ones, or still in the Inbox. */
@@ -114,13 +118,6 @@
 							<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
 						</svg>
 						<span class="text">Databases</span>
-						{#if data.queued > 0}<span
-								class="count due"
-								title="{data.queued} analysing or waiting"
-								aria-label="{data.queued} analysing or waiting"
-							>
-								{data.queued}
-							</span>{/if}
 					</a>
 					<a
 						class="add"
@@ -149,6 +146,15 @@
 				{/each}
 			</div>
 			<div class="group end">
+				<button popovertarget="jobs" title="Jobs">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M3 12h4l3-7 4 14 3-7h4" />
+					</svg>
+					<span class="text">Jobs</span>
+					{#if jobs > 0}<span class="count due" aria-label="{jobs} running or waiting">
+							{jobs}
+						</span>{/if}
+				</button>
 				<a href={resolve('/settings')} title="Settings" aria-current={at(/^\/settings/)}>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />
@@ -162,6 +168,8 @@
 	<main>
 		{@render children()}
 	</main>
+
+	<Jobs bind:count={jobs} />
 </div>
 
 <style>
@@ -254,7 +262,7 @@
 		scrollbar-width: thin;
 		scrollbar-color: var(--bg-hover) transparent;
 	}
-	.group a:not(.add) {
+	.group :is(a, button):not(.add) {
 		position: relative;
 		flex: none;
 		display: flex;
@@ -266,11 +274,18 @@
 		color: var(--fg);
 		font-size: 0.875rem;
 	}
-	.group a:hover {
+	.group button {
+		width: 100%;
+		border: none;
+		background: none;
+		font-weight: inherit;
+		text-align: left;
+	}
+	.group :is(a, button):hover {
 		text-decoration: none;
 		background: var(--bg-raised);
 	}
-	.group a:not(.add)[aria-current='page'] {
+	.group :is(a, button):not(.add)[aria-current='page'] {
 		background: var(--bg-raised);
 		font-weight: 600;
 	}
@@ -301,10 +316,10 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	.group a:not(.add) svg {
+	.group :is(a, button):not(.add) svg {
 		color: var(--fg-muted);
 	}
-	.group a:not(.add)[aria-current='page'] svg {
+	.group :is(a, button):not(.add)[aria-current='page'] svg {
 		color: var(--accent);
 	}
 	/* The section's heading needs no icon while its databases are listed under it. */
@@ -338,7 +353,7 @@
 		.group {
 			align-items: center;
 		}
-		.group a:not(.add) {
+		.group :is(a, button):not(.add) {
 			justify-content: center;
 			width: 2.625rem;
 			min-height: 2.5rem;
@@ -426,7 +441,7 @@
 		.heading {
 			display: contents;
 		}
-		.group a:not(.add) {
+		.group :is(a, button):not(.add) {
 			flex: 1;
 			flex-direction: column;
 			justify-content: center;
@@ -438,7 +453,7 @@
 			font-size: var(--text-xs);
 			font-weight: 500;
 		}
-		.group a:not(.add)[aria-current='page'],
+		.group :is(a, button):not(.add)[aria-current='page'],
 		.group a.within {
 			background: rgb(128 120 110 / 0.22);
 			color: var(--fg);

@@ -1,7 +1,7 @@
-import { queuedCount } from '#lib/server/analyses.js';
 import { listDatabases } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { inboxCount } from '#lib/server/inbox.js';
+import { jobCount } from '#lib/server/queue.js';
 import { getSetting } from '#lib/server/settings.js';
 import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 import type { LayoutServerLoad } from './$types';
@@ -14,7 +14,7 @@ export const load: LayoutServerLoad = ({ url, cookies }) => {
 		collapsed: cookies.get(SIDEBAR_COOKIE) === 'collapsed',
 		inbox: inboxCount(db()),
 		databases: listDatabases(db()).map(({ id, name, games }) => ({ id, name, games })),
-		queued: queuedCount(),
+		jobs: jobCount(),
 		coordinates: getSetting(db(), 'boardCoordinates')
 	};
 };

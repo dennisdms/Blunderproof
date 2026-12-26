@@ -15,7 +15,7 @@ async function analyse(page: Page, url: string, opponent: string) {
 	await expect(page.getByRole('status')).toBeVisible();
 }
 
-test('the queue shows what the server is analysing; waiting analyses can be removed', async ({
+test('the jobs show what the server is analysing; waiting analyses can be removed', async ({
 	page
 }) => {
 	await install(page, 'Slow Stockfish');
@@ -31,14 +31,15 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 	await expect(accuracy('mated')).toHaveText('analysing…');
 	await expect(accuracy('beta')).toHaveText('queued');
 
-	// The overview pops up the whole queue when asked, and the Databases icon counts it.
-	await page.goto('/databases');
-	await expect(
-		page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Databases/ })
-	).toContainText(/\d/);
-	const all = page.getByRole('dialog', { name: 'Queue' });
+	// The sidebar's Jobs button counts them on any page, and pops up the list.
+	await page.goto('/');
+	const button = page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('button', { name: /^Jobs/ });
+	await expect(button).toContainText(/\d/);
+	const all = page.getByRole('dialog', { name: 'Jobs' });
 	await expect(all).toBeHidden();
-	await page.getByRole('button', { name: /^Queue/ }).click();
+	await button.click();
 	const row = (opponent: string) =>
 		all.getByRole('listitem').filter({ hasText: opponent }).filter({ hasText: fan });
 	await expect(row('mated')).toContainText(`${fan} · Slow Stockfish · by hand`);
@@ -54,6 +55,9 @@ test('the queue shows what the server is analysing; waiting analyses can be remo
 
 	// The one running finishes; the removed ones were never analysed.
 	await expect(all).toContainText('Nothing running', { timeout: 20_000 });
+	await expect(button).not.toContainText(/\d/);
+	// What's coming up is listed too.
+	await expect(row('Automatic sync')).toBeVisible();
 	await page.goto(url);
 	await expect(accuracy('mated')).toHaveText(/^\d+\.\d\s*\d+\.\d$/);
 	await expect(accuracy('alpha')).toHaveText('—');

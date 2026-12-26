@@ -53,7 +53,7 @@ export function syncStatus(id: string) {
 	};
 }
 
-/** The sync running now and the databases waiting, for the Queue page. */
+/** The sync running now and the databases waiting, for the list of jobs. */
 export const syncQueue = () => ({ running, waiting: queue.map((r) => r.id) });
 
 /** Syncs a database soon, unless it's syncing or waiting to already. */

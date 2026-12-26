@@ -195,7 +195,6 @@
 	}
 	.logo img {
 		flex: none;
-		border-radius: 5px;
 	}
 	.toggle,
 	.add {

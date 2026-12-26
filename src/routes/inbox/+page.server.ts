@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { filterFrom, type GameFilter } from '#lib/game-filter.js';
 import { withBoards } from '#lib/server/database-stats.js';
 import { db } from '#lib/server/db/index.js';
-import { getDeck } from '#lib/server/decks.js';
+import { getDeck, passDeck } from '#lib/server/decks.js';
 import { listInboxItems } from '#lib/server/inbox.js';
 import { INBOX_DAYS, pass } from '#lib/server/reviews.js';
 import { openingFen } from '#lib/tree.js';
@@ -31,5 +31,9 @@ export const actions: Actions = {
 	pass: async ({ request }) => {
 		const id = (await request.formData()).get('id');
 		if (typeof id === 'string') pass(db(), id);
+	},
+	passDeck: async ({ request }) => {
+		const id = (await request.formData()).get('id');
+		if (typeof id === 'string') passDeck(db(), id);
 	}
 };

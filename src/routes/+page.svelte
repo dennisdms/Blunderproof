@@ -94,11 +94,13 @@
 							</div>
 							<span class="muted">{total - deck.unseen} of {total} moves learned</span>
 						</div>
-						<div class="actions">
+						<form class="actions" method="POST" action="?/passDeck" use:enhance>
+							<input type="hidden" name="id" value={deck.id} />
 							<a class="button primary" href={resolve('/decks/[id]/practice', { id: deck.id })}>
 								Practice
 							</a>
-						</div>
+							<button aria-label="Pass on {deck.name} for today">Pass</button>
+						</form>
 					</div>
 				</div>
 			{:else if data.practice.decks > 0}

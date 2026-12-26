@@ -58,6 +58,10 @@
 						</div>
 						<span class="when">{dueSince(item.at)}</span>
 						<div class="act">
+							<form method="POST" action="?/passDeck" use:enhance>
+								<input type="hidden" name="id" value={d.id} />
+								<button aria-label="Pass on {d.name} for today">Pass</button>
+							</form>
 							<a class="button primary" href={resolve('/decks/[id]/practice', { id: d.id })}>
 								Practice
 							</a>

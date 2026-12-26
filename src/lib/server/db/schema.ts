@@ -20,6 +20,8 @@ export const deck = sqliteTable('deck', {
 	color: text('color', { enum: ['white', 'black'] }).notNull(),
 	tree: text('tree', { mode: 'json' }).$type<Tree>().notNull().default({ children: [] }),
 	newPerDay: integer('new_per_day').notNull().default(20),
+	/** When you last passed on practicing it: it's out of the Inbox for the rest of that day. */
+	passedAt: integer('passed_at', { mode: 'timestamp_ms' }),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

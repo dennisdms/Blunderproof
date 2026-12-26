@@ -6,7 +6,7 @@ import { addMove, emptyTree } from '../tree';
 import { deckCards, reviewCard } from './cards';
 import { openDb } from './db/open';
 import { analysis, database, review, reviewTarget } from './db/schema';
-import { createDeck, setNewPerDay } from './decks';
+import { createDeck, passDeck, setNewPerDay } from './decks';
 import { setSide, storeGames } from './games';
 import { home, streak, WEEKS } from './home';
 
@@ -55,6 +55,16 @@ describe('home', () => {
 		expect(home(db).practice).toMatchObject({ next: { id: bigger.id }, more: 1, moves: 3 });
 		setNewPerDay(db, bigger.id, 0);
 		expect(home(db).practice).toMatchObject({ next: { id: deck.id }, more: 0, moves: 1 });
+	});
+
+	it('goes on to the next deck when you pass on one, for today', () => {
+		const { db, deck } = setup();
+		const other = createDeck(db, 'London', 'white', tree);
+		passDeck(db, deck.id, NOW);
+		expect(home(db, NOW).practice).toMatchObject({ next: { id: other.id }, more: 0, moves: 1 });
+		passDeck(db, other.id, NOW);
+		expect(home(db, NOW).practice).toMatchObject({ next: undefined, moves: 0, decks: 2 });
+		expect(home(db, day(27)).practice).toMatchObject({ more: 1, moves: 2 });
 	});
 
 	it('lists moves missed more than once lately', () => {

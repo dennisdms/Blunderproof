@@ -38,7 +38,7 @@ const dayOf = (d: Date) =>
 
 export function home(db: Db, now = new Date()) {
 	return {
-		practice: practiceNext(db),
+		practice: practiceNext(db, now),
 		review: reviewNext(db, now),
 		lessons: lessons(db),
 		streak: streak(db, now),
@@ -48,11 +48,14 @@ export function home(db: Db, now = new Date()) {
 	};
 }
 
-/** The deck with the most to practice today, how many others have some, and if none, what's next. */
-function practiceNext(db: Db) {
-	const decks = listDecksWithPictures(db);
+/**
+ * The deck with the most to practice today, how many others have some, and if none, what's next.
+ * Decks passed on today are left out.
+ */
+function practiceNext(db: Db, now: Date) {
+	const decks = listDecksWithPictures(db, now);
 	const waiting = decks
-		.filter((d) => d.due + d.newToday > 0)
+		.filter((d) => !d.passedToday && d.due + d.newToday > 0)
 		.sort((a, b) => b.due + b.newToday - (a.due + a.newToday));
 	const upcoming = decks.flatMap((d) => (d.nextDue ? [d.nextDue.getTime()] : []));
 	return {

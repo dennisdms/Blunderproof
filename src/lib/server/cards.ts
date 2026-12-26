@@ -60,7 +60,7 @@ export function syncAllCards(db: Db) {
 	for (const d of db.select().from(deck).all()) syncCards(db, d);
 }
 
-const startOfDay = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+export const startOfDay = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
 /** New cards introduced today, i.e. reviewed for the first time since local midnight. */
 function newSeenToday(db: Db, deckId: string, now: Date): number {

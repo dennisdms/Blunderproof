@@ -6,9 +6,12 @@ import { card } from './db/schema';
 import { listDecks } from './decks';
 import { inboxCount as reviewCount, listInbox } from './reviews';
 
-/** Decks with practice to do today: cards due, or new ones in today's allowance. */
+/**
+ * Decks with practice to do today, cards due or new ones in today's allowance, but not those
+ * you've passed on today.
+ */
 function dueDecks(db: Db, now: Date) {
-	return listDecks(db, now).filter((d) => d.due > 0 || d.newToday > 0);
+	return listDecks(db, now).filter((d) => !d.passedToday && (d.due > 0 || d.newToday > 0));
 }
 
 /** When a deck's oldest due card fell due; a deck with only new cards is due from today. */

@@ -7,7 +7,7 @@ import { addMove, emptyTree } from '../tree';
 import { deckCards, reviewCard } from './cards';
 import { openDb } from './db/open';
 import { analysis, database } from './db/schema';
-import { createDeck, setNewPerDay } from './decks';
+import { createDeck, listDecks, passDeck, setNewPerDay } from './decks';
 import { storeGames } from './games';
 import { inboxCount, listInboxItems } from './inbox';
 import { ready, requestReview, reviewsToPrepare } from './reviews';
@@ -64,6 +64,18 @@ describe('inbox', () => {
 		expect(inboxCount(db)).toBe(1);
 		const later = new Date(Date.now() + 30 * 86_400_000);
 		expect(listInboxItems(db, {}, later).map((i) => i.kind)).toEqual(['deck', 'game']);
+	});
+
+	it('leaves out a deck you passed on until the next day', () => {
+		const { db, deck } = setup();
+		const evening = new Date(2030, 0, 5, 23, 30);
+		passDeck(db, deck.id, new Date(2030, 0, 5, 9));
+		expect(listInboxItems(db, {}, evening).map((i) => i.kind)).toEqual(['game']);
+		expect(inboxCount(db, evening)).toBe(1);
+		// Its practice is still there to do.
+		expect(listDecks(db, evening)).toMatchObject([{ newToday: 1, passedToday: true }]);
+		const nextDay = new Date(2030, 0, 6, 0, 30);
+		expect(listInboxItems(db, {}, nextDay).map((i) => i.kind)).toEqual(['deck', 'game']);
 	});
 
 	it('filters games, which leaves the decks out', () => {

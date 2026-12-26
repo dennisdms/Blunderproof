@@ -1,4 +1,5 @@
 import { db } from '#lib/server/db/index.js';
+import { passDeck } from '#lib/server/decks.js';
 import { formText } from '#lib/server/form.js';
 import { home } from '#lib/server/home.js';
 import { pass } from '#lib/server/reviews.js';
@@ -12,5 +13,8 @@ export const load: PageServerLoad = () => {
 export const actions: Actions = {
 	pass: async ({ request }) => {
 		pass(db(), formText(await request.formData(), 'id'));
+	},
+	passDeck: async ({ request }) => {
+		passDeck(db(), formText(await request.formData(), 'id'));
 	}
 };

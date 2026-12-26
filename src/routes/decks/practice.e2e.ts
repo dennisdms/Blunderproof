@@ -72,3 +72,22 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	await expect(streak).toContainText('1 day in a row');
 	await expect(streak).toContainText(/\d+ moves this week/);
 });
+
+test('pass on practicing a deck: it leaves the Inbox, but can still be practiced', async ({
+	page
+}) => {
+	const name = `Pass Italian ${test.info().repeatEachIndex}`;
+	await createDeck(page, name, '1. e4 e5 2. Nf3 *');
+	await page.goto('/inbox');
+	const item = page.getByRole('listitem').filter({ hasText: name });
+	await item.getByRole('button', { name: /^Pass/ }).click();
+	await expect(item).toHaveCount(0);
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+	await expect(item).toHaveCount(0);
+
+	await page.goto('/decks');
+	await page.getByRole('link', { name }).first().click();
+	await expect(page.locator('.study').getByText('2 new', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Practice', exact: true })).toBeVisible();
+});

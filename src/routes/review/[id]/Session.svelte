@@ -31,6 +31,8 @@
 	let tab = $state<Tab>('moves');
 	const ply = $derived(path.length);
 	const status = $derived(data.review.status);
+	/** The game was reviewed before: cancelling goes back to that, rather than to the inbox. */
+	const again = $derived(data.reviews.some((r) => r.status === 'reviewed'));
 
 	/** The Analysis tab's switch: off, nothing of the engine's shows, so your first look is your own. */
 	let on = $state(false);
@@ -139,8 +141,8 @@
 		footerEl?.querySelector<HTMLElement>('[data-focus]')?.focus();
 	}
 
-	/** Deletes the notes, with none saved after that. */
-	const deleteNotes: SubmitFunction = async () => {
+	/** Cancels the review and deletes its notes, with none saved after that. */
+	const cancel: SubmitFunction = async () => {
 		failed = undefined;
 		deleting = true;
 		await keeper.discard();
@@ -152,7 +154,7 @@
 			}
 			keeper.resume();
 			deleting = false;
-			failed = 'The notes weren’t deleted. Check the connection and try again.';
+			failed = 'The review wasn’t cancelled. Check the connection and try again.';
 		};
 	};
 
@@ -167,9 +169,7 @@
 	/** How one of the game's other reviews went, in a few words. */
 	function summary(r: PageData['reviews'][number]) {
 		if (r.status === 'waiting') return 'being prepared';
-		if (r.status === 'archived') return 'archived';
 		if (r.status === 'inbox') return 'not finished';
-		if (r.found !== null) return `found ${r.found} of ${r.targets} on the first look`;
 		return r.notes === 0 ? 'no notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
 	}
 </script>
@@ -241,9 +241,11 @@
 	{#if cancelling}
 		<div class="ask" role="alertdialog" aria-labelledby="ask" bind:this={footerEl}>
 			<p class="wide" id="ask">
-				Cancel this review? Its notes are deleted and the game stays in your Inbox.
+				Cancel this review? Its notes are deleted{again
+					? ', and your earlier review stays.'
+					: ' and the game stays in your Inbox.'}
 			</p>
-			<form method="POST" action="?/cancel" use:enhance={deleteNotes}>
+			<form method="POST" action="?/cancel" use:enhance={cancel}>
 				<button class="danger" disabled={deleting}>Delete notes</button>
 			</form>
 			<button onclick={() => ask(false)} disabled={deleting} data-focus>Keep reviewing</button>
@@ -255,7 +257,9 @@
 					<button onclick={() => ask(true)} data-focus>Cancel</button>
 				</span>
 			{:else}
-				<a class="button" href={resolve('/inbox')}>Cancel</a>
+				<form method="POST" action="?/cancel" use:enhance={cancel}>
+					<button disabled={deleting}>Cancel</button>
+				</form>
 			{/if}
 		{:else if review.databaseId}
 			<a

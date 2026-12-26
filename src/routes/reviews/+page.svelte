@@ -51,7 +51,7 @@
 							Reviewed {date(g.reviewedAt)}
 						</a>
 						<span>
-							{wrote(g.notes)}{#if g.found !== null}, found {g.found} of {g.targets}{/if}
+							{wrote(g.notes)}
 						</span>
 					</span>
 				</li>

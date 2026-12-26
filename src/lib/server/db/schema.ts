@@ -196,7 +196,7 @@ export const analysis = sqliteTable(
 export type AnalysisRow = typeof analysis.$inferSelect;
 
 /**
- * A review of a game: waiting for its analysis, in the inbox until done or archived, then kept.
+ * A review of a game: waiting for its analysis, in the inbox until done, then kept.
  * One per game for now.
  */
 export const review = sqliteTable(
@@ -215,15 +215,11 @@ export const review = sqliteTable(
 		engineId: text('engine_id').notNull(),
 		/** The side you played. */
 		side: text('side', { enum: ['white', 'black'] }).notNull(),
-		status: text('status', { enum: ['waiting', 'inbox', 'reviewed', 'archived'] }).notNull(),
-		/** Asked for by hand: it stays in the inbox until you review or archive it. */
+		status: text('status', { enum: ['waiting', 'inbox', 'reviewed'] }).notNull(),
+		/** Asked for by hand: it stays in the inbox until you review it or pass. */
 		manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
 		/** What you were thinking, by ply. */
 		notes: text('notes', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
-		/** Critical moments you found before being told how many there were. */
-		found: integer('found'),
-		/** Moves you marked that weren't critical. */
-		wrongMarks: integer('wrong_marks'),
 		/** When it entered the inbox. */
 		addedAt: integer('added_at', { mode: 'timestamp_ms' })
 			.notNull()
@@ -252,8 +248,6 @@ export const reviewTarget = sqliteTable(
 		class: text('class').$type<MoveClass>().notNull(),
 		/** How much of your winning chances the move gave away. */
 		loss: real('loss').notNull(),
-		/** When you found it: on your first look, on the second, or not at all. */
-		found: text('found', { enum: ['first', 'second', 'revealed'] }),
 		refutation: text('refutation').$type<Outcome>(),
 		better: text('better').$type<Outcome>(),
 		cause: text('cause').$type<Cause>(),

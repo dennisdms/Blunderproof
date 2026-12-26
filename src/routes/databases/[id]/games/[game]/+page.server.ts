@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		reviewed: done && {
 			notes: done.notes,
 			// Moments you didn't go through say nothing of your review.
-			targets: done.targets.filter((t) => t.found || t.cause)
+			targets: done.targets.filter((t) => t.cause)
 		},
 		database: { id: database.id, name: database.name },
 		game,

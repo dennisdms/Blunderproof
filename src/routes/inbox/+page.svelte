@@ -9,16 +9,12 @@
 	let { data }: PageProps = $props();
 
 	const filtered = $derived(Boolean(data.filter.timeClass || data.filter.result));
-	const VIEWS = [
-		{ id: 'inbox', label: 'Waiting' },
-		{ id: 'archived', label: 'Archived' }
-	] as const;
 	const date = (at: Date | null) =>
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
-	type Game = (typeof data.archived)[number];
-	const opponent = (g: Game) => (g.side === 'white' ? g.black : g.white);
+	const opponent = (g: { side: string; white: string; black: string }) =>
+		g.side === 'white' ? g.black : g.white;
 	const dueSince = (at: Date) =>
 		at.toDateString() === new Date().toDateString() ? 'Due today' : `Due since ${date(at)}`;
 	const cards = (d: { due: number; newToday: number }) =>
@@ -28,98 +24,64 @@
 <svelte:head><title>Inbox · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<h1>Inbox</h1>
-
 	<div class="bar">
-		<nav class="views" aria-label="Inbox">
-			{#each VIEWS as v (v.id)}
-				<a
-					href="{resolve('/inbox')}{v.id === 'inbox' ? '' : `?view=${v.id}`}"
-					aria-current={data.view === v.id ? 'page' : undefined}
-				>
-					{v.label}
-				</a>
-			{/each}
-		</nav>
-		{#if data.view === 'inbox'}
-			<GameFilter filter={data.filter} label="Filter games" />
-		{/if}
+		<h1>Inbox</h1>
+		<GameFilter filter={data.filter} label="Filter games" />
 	</div>
 
-	{#if data.view === 'inbox'}
-		{#if data.inbox.length === 0}
-			<div class="card empty">
-				{#if filtered}
-					<p>No games to review match.</p>
-				{:else}
-					<p>Nothing waiting.</p>
-					<p class="muted">
-						<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> show up here when they have
-						moves due. For games, open any game in a <a href={resolve('/databases')}>database</a>
-						and press <em>Review</em>, or turn on <em>Add newly synced games to Inbox</em> for a
-						database and the games its syncs bring in show up here. Those wait {data.days} days.
-					</p>
-				{/if}
-			</div>
-		{:else}
-			<ul class="items" aria-label="Waiting">
-				{#each data.inbox as item (item.kind === 'deck' ? item.deck.id : item.game.id)}
-					<li>
-						{#if item.kind === 'deck'}
-							{@const d = item.deck}
-							<span class="board"><MiniBoard fen={item.picture} orientation={d.color} /></span>
-							<div class="what">
-								<a class="title" href={resolve('/decks/(library)/[[id]]', { id: d.id })}>
-									{d.name}
-								</a>
-								<span class="meta"><span class="due">{cards(d)}</span>, plays {d.color}</span>
-							</div>
-							<span class="when">{dueSince(item.at)}</span>
-							<div class="act">
-								<a class="button primary" href={resolve('/decks/[id]/practice', { id: d.id })}>
-									Practice
-								</a>
-							</div>
-						{:else}
-							{@const g = item.game}
-							<GameSummary game={g} />
-							<span class="when">{date(g.playedAt)}</span>
-							<div class="act">
-								<form method="POST" action="?/archive" use:enhance>
-									<input type="hidden" name="id" value={g.id} />
-									<button class="quiet" aria-label="Archive {opponent(g)}, {date(g.playedAt)}">
-										Archive
-									</button>
-								</form>
-								<a
-									class="button primary open"
-									href={resolve('/review/[id]', { id: g.id })}
-									aria-label="Review against {opponent(g)}"
-								>
-									Review
-								</a>
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	{:else if data.archived.length === 0}
-		<div class="card empty"><p>Nothing archived.</p></div>
+	{#if data.inbox.length === 0}
+		<div class="card empty">
+			{#if filtered}
+				<p>No games to review match.</p>
+			{:else}
+				<p>Nothing waiting.</p>
+				<p class="muted">
+					<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> show up here when they have
+					moves due. For games, open any game in a <a href={resolve('/databases')}>database</a>
+					and press <em>Review</em>, or turn on <em>Add newly synced games to Inbox</em> for a
+					database and the games its syncs bring in show up here. Those wait {data.days} days.
+				</p>
+			{/if}
+		</div>
 	{:else}
-		<ul class="items" aria-label="Archived">
-			{#each data.archived as g (g.id)}
+		<ul class="items" aria-label="Waiting">
+			{#each data.inbox as item (item.kind === 'deck' ? item.deck.id : item.game.id)}
 				<li>
-					<GameSummary game={g} />
-					<span class="when">{date(g.playedAt)}</span>
-					<div class="act">
-						<form method="POST" action="?/restore" use:enhance>
-							<input type="hidden" name="id" value={g.id} />
-							<button aria-label="Back to the inbox: {opponent(g)}, {date(g.playedAt)}">
-								Back to the inbox
-							</button>
-						</form>
-					</div>
+					{#if item.kind === 'deck'}
+						{@const d = item.deck}
+						<span class="board"><MiniBoard fen={item.picture} orientation={d.color} /></span>
+						<div class="what">
+							<a class="title" href={resolve('/decks/(library)/[[id]]', { id: d.id })}>
+								{d.name}
+							</a>
+							<span class="meta"><span class="due">{cards(d)}</span>, plays {d.color}</span>
+						</div>
+						<span class="when">{dueSince(item.at)}</span>
+						<div class="act">
+							<a class="button primary" href={resolve('/decks/[id]/practice', { id: d.id })}>
+								Practice
+							</a>
+						</div>
+					{:else}
+						{@const g = item.game}
+						<GameSummary game={g} />
+						<span class="when">{date(g.playedAt)}</span>
+						<div class="act">
+							<form method="POST" action="?/pass" use:enhance>
+								<input type="hidden" name="id" value={g.id} />
+								<button class="quiet" aria-label="Pass on {opponent(g)}, {date(g.playedAt)}">
+									Pass
+								</button>
+							</form>
+							<a
+								class="button primary open"
+								href={resolve('/review/[id]', { id: g.id })}
+								aria-label="Review against {opponent(g)}"
+							>
+								Review
+							</a>
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -138,27 +100,8 @@
 		gap: var(--space-3);
 		margin-bottom: var(--space-4);
 	}
-	.views {
-		display: flex;
-		padding: 3px;
-		border: 1px solid var(--border);
-		border-radius: calc(var(--radius) + 3px);
-		background: var(--bg-panel);
-	}
-	.views a {
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius);
-		color: var(--fg-muted);
-		font-size: var(--text-s);
-		font-weight: 500;
-		text-decoration: none;
-	}
-	.views a:hover {
-		color: var(--fg);
-	}
-	.views a[aria-current='page'] {
-		background: var(--bg-hover);
-		color: var(--fg);
+	h1 {
+		margin: 0;
 	}
 	.items {
 		list-style: none;

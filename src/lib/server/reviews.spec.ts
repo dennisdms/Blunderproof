@@ -2,26 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
 import type { PositionEval } from '../review';
 import { openDb } from './db/open';
-import { analysis, database, review } from './db/schema';
+import { analysis, database } from './db/schema';
 import { storeGames } from './games';
 import {
-	archive,
 	cancel,
 	finish,
 	getReview,
 	inboxCount,
-	listArchived,
 	listInbox,
 	listReviewed,
 	nextInInbox,
+	pass,
 	ready,
 	requestReview,
-	restore,
 	reviewAgain,
 	reviewOfGame,
 	reviewsOfGame,
 	reviewsToPrepare,
-	setHunt,
 	setNotes,
 	setTarget
 } from './reviews';
@@ -92,7 +89,7 @@ describe('reviews', () => {
 		const r = getReview(db, id)!;
 		expect(r).toMatchObject({ gameId, side: 'black', status: 'inbox', engineId: 'sf' });
 		expect(r.targets).toEqual([
-			expect.objectContaining({ ply: 4, kind: 'mistake', class: 'blunder', found: null })
+			expect.objectContaining({ ply: 4, kind: 'mistake', class: 'blunder' })
 		]);
 		// Asking again gives the review it has.
 		expect(
@@ -155,17 +152,8 @@ describe('reviews', () => {
 		expect(listInbox(db, {}, later).map((g) => g.id)).toEqual([id]);
 	});
 
-	it('records the hunt: what was found when, and wrong marks', () => {
-		const { db, id } = setup();
-		setHunt(db, id, [2], [4, 6]);
-		const r = getReview(db, id)!;
-		expect(r.targets[0].found).toBe('second');
-		expect(r).toMatchObject({ found: 0, wrongMarks: 2 });
-	});
-
 	it('records how each moment went and finishes the review', () => {
 		const { db, id } = setup();
-		setHunt(db, id, [4], []);
 		const t = getReview(db, id)!.targets[0];
 		const left = setTarget(db, id, t.id, {
 			refutation: 'solved',
@@ -174,18 +162,15 @@ describe('reviews', () => {
 			lesson: 'Look at what attacks the queen.'
 		});
 		expect(left).toBe(0);
-		expect(getReview(db, id)).toMatchObject({ status: 'reviewed', found: 1 });
+		expect(getReview(db, id)).toMatchObject({ status: 'reviewed' });
 		expect(getReview(db, id)!.targets[0]).toMatchObject({
-			found: 'first',
 			refutation: 'solved',
 			better: 'hinted',
 			cause: 'threat',
 			lesson: 'Look at what attacks the queen.'
 		});
 		expect(inboxCount(db)).toBe(0);
-		expect(listReviewed(db)).toEqual([
-			expect.objectContaining({ id, found: 1, targets: 1, result: 'lost' })
-		]);
+		expect(listReviewed(db)).toEqual([expect.objectContaining({ id, targets: 1, result: 'lost' })]);
 	});
 
 	it('cancels a review under way, throwing its notes away, but never a finished one', () => {
@@ -205,7 +190,7 @@ describe('reviews', () => {
 		setNotes(db, id, { '10': 'Lost already.', '4': 'I missed the KNIGHT.' });
 		finish(db, id);
 		expect(listReviewed(db)).toEqual([
-			expect.objectContaining({ id, notes: 2, firstNote: 'I missed the KNIGHT.', found: null })
+			expect.objectContaining({ id, notes: 2, firstNote: 'I missed the KNIGHT.' })
 		]);
 		const found = (filter: Parameters<typeof listReviewed>[1]) =>
 			listReviewed(db, filter).map((r) => r.id);
@@ -228,22 +213,45 @@ describe('reviews', () => {
 		]);
 	});
 
-	it('archives a game out of the inbox, and puts it back', () => {
+	it('passes on a game: it leaves the inbox, and can still be reviewed later', () => {
+		const { db, id, gameId } = setup();
+		pass(db, id);
+		expect(inboxCount(db)).toBe(0);
+		expect(getReview(db, id)).toBeUndefined();
+		expect(listReviewed(db)).toEqual([]);
+		const later = requestReview(db, {
+			gameId,
+			databaseId: 'd',
+			engineId: 'sf',
+			side: 'black',
+			manual: true
+		});
+		prepareAll(db);
+		expect(listInbox(db).map((g) => g.id)).toEqual([later.id]);
+	});
+
+	it('never passes on a finished review', () => {
 		const { db, id } = setup();
-		archive(db, id);
-		expect(db.select({ status: review.status }).from(review).get()).toEqual({ status: 'archived' });
-		expect(listInbox(db)).toEqual([]);
-		expect(listArchived(db).map((g) => g.id)).toEqual([id]);
-		restore(db, id);
-		expect(listInbox(db).map((g) => g.id)).toEqual([id]);
-		expect(listArchived(db)).toEqual([]);
+		finish(db, id);
+		pass(db, id);
+		expect(getReview(db, id)!.status).toBe('reviewed');
+	});
+
+	it('cancels reviewing a game again, leaving only the review before', () => {
+		const { db, id, gameId } = setup();
+		setNotes(db, id, { 4: 'Oops.' });
+		finish(db, id);
+		const again = reviewAgain(db, id)!;
+		setNotes(db, again, { 4: 'Again.' });
+		expect(cancel(db, again)).toBe(id);
+		expect(inboxCount(db)).toBe(0);
+		expect(reviewsOfGame(db, gameId)).toEqual([expect.objectContaining({ id, notes: 1 })]);
 	});
 
 	it('reviews a game again with the same moments, keeping the review before', () => {
 		const { db, id, gameId } = setup();
 		// While it's under way, that review is the one to go to.
 		expect(reviewAgain(db, id)).toBe(id);
-		setHunt(db, id, [4], []);
 		const t = getReview(db, id)!.targets[0];
 		setNotes(db, id, { 4: 'Thought it was safe.' });
 		setTarget(db, id, t.id, {
@@ -258,14 +266,13 @@ describe('reviews', () => {
 		expect(getReview(db, again)).toMatchObject({
 			status: 'inbox',
 			notes: {},
-			found: null,
-			targets: [{ ply: 4, kind: 'mistake', found: null, cause: null, refutation: null }]
+			targets: [{ ply: 4, kind: 'mistake', cause: null, refutation: null }]
 		});
 		expect(reviewAgain(db, id)).toBe(again);
 		expect(reviewOfGame(db, gameId)!.id).toBe(again);
 		expect(reviewsOfGame(db, gameId)).toEqual([
-			expect.objectContaining({ id: again, status: 'inbox', targets: 1, notes: 0 }),
-			expect.objectContaining({ id, status: 'reviewed', found: 1, targets: 1, notes: 1 })
+			expect.objectContaining({ id: again, status: 'inbox', notes: 0 }),
+			expect.objectContaining({ id, status: 'reviewed', notes: 1 })
 		]);
 		expect(getReview(db, id)!.targets[0]).toMatchObject({ cause: 'threat' });
 		expect(inboxCount(db)).toBe(1);

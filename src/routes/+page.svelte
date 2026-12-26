@@ -148,10 +148,10 @@
 								? 'drew'
 								: (game.result ?? 'played')} as {game.side === 'white' ? 'White' : 'Black'}
 						</span>
-						<form class="actions" method="POST" action="?/archive" use:enhance>
+						<form class="actions" method="POST" action="?/pass" use:enhance>
 							<input type="hidden" name="id" value={game.id} />
 							<a class="button primary" href={resolve('/review/[id]', { id: game.id })}>Review</a>
-							<button>Archive</button>
+							<button>Pass</button>
 						</form>
 					</div>
 				</div>

@@ -53,19 +53,8 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(item(page, 'omega')).toBeVisible();
 	await page.getByLabel('Time control').selectOption('');
 
-	// A game can be archived out of the inbox…
-	await item(page, 'omega')
-		.getByRole('button', { name: /^Archive/ })
-		.click();
-	await expect(item(page, 'omega')).toHaveCount(0);
-	// …and put back.
-	await page.getByRole('link', { name: 'Archived' }).click();
-	await item(page, 'omega')
-		.getByRole('button', { name: /^Back to the inbox/ })
-		.click();
-	await expect(item(page, 'omega')).toHaveCount(0);
-	await page.getByRole('link', { name: 'Waiting', exact: true }).click();
-
+	// It's reviewed or passed on; there's nothing else to do with it here.
+	await expect(item(page, 'omega').getByRole('button')).toHaveText('Pass');
 	await item(page, 'omega').getByRole('link').click();
 	const sidebar = page.getByRole('navigation', { name: 'Main' });
 	await expect(sidebar.getByRole('link', { name: /^Inbox/ })).toHaveAttribute(
@@ -181,7 +170,6 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(item(page, 'omega')).toContainText(/Reviewed \w+ \d+/);
 	await expect(item(page, 'omega')).toContainText('4 notes');
 	await expect(item(page, 'omega')).toContainText('Played too fast.');
-	await expect(item(page, 'omega')).not.toContainText('found');
 
 	// It's found by its notes, and stays found after a reload.
 	const search = page.getByRole('searchbox', { name: 'Search opponents and notes' });
@@ -204,7 +192,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 
 	// It can be reviewed again from the start; the first review is kept beside it.
 	await page.getByRole('button', { name: 'New Review' }).click();
-	await expect(page.getByRole('link', { name: 'Cancel' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Past reviews' })).toBeVisible();
 	await expect(page.getByText('4 notes')).toBeVisible();
 
@@ -213,15 +201,15 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.keyboard.type('Never mind.');
 	await expect(noted).toHaveCount(1);
 
-	// Cancelled, its notes are gone and the game still waits.
+	// Cancelled, nothing of it is kept: back to the first review, and nothing waits.
+	const second = page.url();
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await page.getByRole('button', { name: 'Delete notes' }).click();
-	await expect(page).toHaveURL(/\/inbox$/);
-	await item(page, 'omega')
-		.getByRole('link', { name: /^Review/ })
-		.click();
-	await expect(note).toHaveValue('');
-	await expect(noted).toHaveCount(0);
+	await expect(note).toHaveValue('Played too fast.');
+	await expect(page).not.toHaveURL(second);
+	await expect(page.getByRole('heading', { name: 'Past reviews' })).toHaveCount(0);
+	await page.goto('/inbox');
+	await expect(item(page, 'omega')).toHaveCount(0);
 });
 
 test('review any game, by hand: it waits for its analysis', async ({ page }) => {
@@ -268,4 +256,16 @@ test('review a game from its database’s list of games', async ({ page }) => {
 	await game.getByRole('link', { name: 'Review', exact: true }).click();
 	await expect(page).toHaveURL(/\/review\//);
 	await expect(page.getByRole('textbox', { name: 'Note on the game' })).toBeVisible();
+
+	// Cancelled, it still waits in the Inbox.
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page).toHaveURL(/\/inbox$/);
+	const waiting = page.getByRole('listitem').filter({ hasText: fan });
+	await expect(waiting).toHaveCount(1);
+
+	// Passed on, it's gone from there, and can be reviewed from the list again.
+	await waiting.getByRole('button', { name: /^Pass/ }).click();
+	await expect(waiting).toHaveCount(0);
+	await page.getByRole('link', { name: fan }).click();
+	await expect(game.getByRole('button', { name: 'Review' })).toBeVisible();
 });

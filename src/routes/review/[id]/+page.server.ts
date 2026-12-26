@@ -39,10 +39,10 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 
 export const actions: Actions = {
-	/** Leaves the review undone, its notes thrown away; the game stays in the inbox. */
+	/** Leaves the review undone, keeping nothing of it. */
 	cancel: ({ params }) => {
-		cancel(db(), params.id);
-		redirect(303, '/inbox');
+		const before = cancel(db(), params.id);
+		redirect(303, before ? `/review/${before}` : '/inbox');
 	},
 	/** Reviews the game again from the start, or goes to the review of it under way. */
 	again: ({ params }) => {

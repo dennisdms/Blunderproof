@@ -133,10 +133,7 @@ function reviewsShown(db: Db, gameIds: string[]) {
 		.where(inArray(review.gameId, gameIds))
 		.orderBy(asc(review.addedAt), asc(sql`${review}.rowid`))
 		.all();
-	const shown = new Map<
-		string,
-		{ id: string; status: 'preparing' | 'inbox' | 'reviewed' | 'archived' }
-	>();
+	const shown = new Map<string, { id: string; status: 'preparing' | 'inbox' | 'reviewed' }>();
 	for (const { id, gameId, status, analysis } of rows) {
 		if (status !== 'waiting') shown.set(gameId, { id, status });
 		else if (analysis && analysis !== 'failed') shown.set(gameId, { id, status: 'preparing' });

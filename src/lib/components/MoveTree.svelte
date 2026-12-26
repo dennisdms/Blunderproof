@@ -251,8 +251,7 @@
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
 	}
-	.mark.flag:not(.class-icon),
-	.mark.found:not(.class-icon) {
+	.mark.flag:not(.class-icon) {
 		color: var(--accent);
 	}
 	.moves {

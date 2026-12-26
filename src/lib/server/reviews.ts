@@ -20,7 +20,7 @@ import { openingOf } from './openings';
 /*
  * Reviews of your games. One is asked for by hand from a game, or for each game a sync brings
  * in when its database reviews new games. It waits for the game's analysis and its moments'
- * lines, then sits in the inbox until you review or archive it, and is kept after. A game can
+ * lines, then sits in the inbox until you review it, and is kept after, or pass on it, and is gone. A game can
  * be reviewed again; the earlier reviews are kept beside the new one.
  */
 
@@ -46,22 +46,18 @@ export const reviewOfGame = (db: Db, gameId: string): ReviewRow | undefined =>
 		.orderBy(desc(review.addedAt), desc(sql`rowid`))
 		.get();
 
-/** A game's reviews, latest first, with how many moments and notes each has. */
+/** A game's reviews, latest first, with how many notes each has. */
 export function reviewsOfGame(db: Db, gameId: string) {
 	return db
 		.select({
 			id: review.id,
 			status: review.status,
-			found: review.found,
 			addedAt: review.addedAt,
 			reviewedAt: review.reviewedAt,
-			notes: review.notes,
-			targets: count(reviewTarget.id)
+			notes: review.notes
 		})
 		.from(review)
-		.leftJoin(reviewTarget, eq(reviewTarget.reviewId, review.id))
 		.where(eq(review.gameId, gameId))
-		.groupBy(review.id)
 		.orderBy(desc(review.addedAt), desc(sql`${review}.rowid`))
 		.all()
 		.map((r) => ({ ...r, notes: Object.keys(r.notes).length }));
@@ -83,7 +79,7 @@ export function requestReview(db: Db, r: ReviewRequest): ReviewRow {
 
 /**
  * Starts the game of review `id` over: a new review with the same moments and their lines, in
- * the inbox, with nothing found or noted yet. A game already being reviewed keeps that review.
+ * the inbox, with nothing noted yet. A game already being reviewed keeps that review.
  * Returns the review to go to, or nothing if `id` isn't a review with moments.
  */
 export function reviewAgain(db: Db, id: string): string | undefined {
@@ -213,7 +209,6 @@ const listed = {
 	playedAt: game.playedAt,
 	addedAt: review.addedAt,
 	reviewedAt: review.reviewedAt,
-	found: review.found,
 	databaseName: database.name
 };
 
@@ -297,14 +292,6 @@ export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
 		}));
 }
 
-/** Archived reviews, newest games first. */
-export const listArchived = (db: Db) =>
-	select(db)
-		.where(eq(review.status, 'archived'))
-		.orderBy(newestPlayed)
-		.all()
-		.map((g) => withGame(g));
-
 /** A review with its critical moments and the evals they came from. */
 export function getReview(db: Db, id: string) {
 	const r = db.select().from(review).where(eq(review.id, id)).get();
@@ -325,32 +312,6 @@ export function getReview(db: Db, id: string) {
 
 export const setNotes = (db: Db, id: string, notes: Record<string, string>) =>
 	db.update(review).set({ notes }).where(eq(review.id, id)).run();
-
-/**
- * Records the hunt: the plies you marked on your first look and on your second. Each critical
- * moment is found on the first, the second, or not at all.
- */
-export function setHunt(db: Db, id: string, first: number[], second: number[]) {
-	const targets = db.select().from(reviewTarget).where(eq(reviewTarget.reviewId, id)).all();
-	const plies = new Set(targets.map((t) => t.ply));
-	db.transaction((tx) => {
-		for (const t of targets) {
-			const found = first.includes(t.ply)
-				? 'first'
-				: second.includes(t.ply)
-					? 'second'
-					: 'revealed';
-			tx.update(reviewTarget).set({ found }).where(eq(reviewTarget.id, t.id)).run();
-		}
-		tx.update(review)
-			.set({
-				found: targets.filter((t) => first.includes(t.ply)).length,
-				wrongMarks: new Set([...first, ...second].filter((p) => !plies.has(p))).size
-			})
-			.where(eq(review.id, id))
-			.run();
-	});
-}
 
 export interface TargetResult {
 	refutation: Outcome | null;
@@ -386,28 +347,28 @@ export const finish = (db: Db, id: string) =>
 		.where(eq(review.id, id))
 		.run();
 
-/** Throws away the notes of a review under way; it stays in the inbox. */
-export const cancel = (db: Db, id: string) =>
-	db
-		.update(review)
-		.set({ notes: {} })
+/**
+ * Cancels a review under way, keeping nothing of it. The game stays in the inbox, unless you were
+ * reviewing it again: then that review goes, and the finished one before it is returned.
+ */
+export function cancel(db: Db, id: string): string | undefined {
+	const r = db
+		.select({ gameId: review.gameId })
+		.from(review)
 		.where(and(eq(review.id, id), eq(review.status, 'inbox')))
-		.run();
+		.get();
+	if (!r) return undefined;
+	const before = reviewsOfGame(db, r.gameId).find((b) => b.status === 'reviewed');
+	if (before) pass(db, id);
+	else db.update(review).set({ notes: {} }).where(eq(review.id, id)).run();
+	return before?.id;
+}
 
-/** Takes a game out of the inbox without reviewing it. */
-export const archive = (db: Db, id: string) =>
+/** Takes a game out of the inbox without reviewing it; it can still be reviewed from its page. */
+export const pass = (db: Db, id: string) =>
 	db
-		.update(review)
-		.set({ status: 'archived' })
+		.delete(review)
 		.where(and(eq(review.id, id), eq(review.status, 'inbox')))
-		.run();
-
-/** Puts an archived game back in the inbox, as if just added. */
-export const restore = (db: Db, id: string) =>
-	db
-		.update(review)
-		.set({ status: 'inbox', addedAt: new Date() })
-		.where(and(eq(review.id, id), eq(review.status, 'archived')))
 		.run();
 
 /** The review in the inbox after `id`, or the first if it's the last. */

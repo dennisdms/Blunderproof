@@ -1,12 +1,16 @@
 <script lang="ts">
-	/** A player's accuracy game by game, oldest first. Pointing at it says which game; a click opens it. */
-	interface Point {
-		id: string;
-		opponent: string;
-		playedAt: Date | null;
-		accuracy: number;
+	import { accuracyPoints } from '#lib/accuracy.js';
+
+	/**
+	 * A player's accuracy over time, oldest first. Pointing at it says which game or games; a click
+	 * opens a game.
+	 */
+	interface Props {
+		games: Parameters<typeof accuracyPoints>[0];
+		href: (id: string) => string;
 	}
-	let { points, href }: { points: Point[]; href: (id: string) => string } = $props();
+	let { games, href }: Props = $props();
+	const points = $derived(accuracyPoints(games));
 
 	const lowest = $derived(Math.min(50, ...points.map((p) => p.accuracy)));
 	/** The scale starts at a round number under the worst game. */
@@ -26,7 +30,15 @@
 	}
 	const shown = $derived(hovered ?? points.length - 1);
 	const point = $derived(points[shown]);
-	const day = (at: Date) => at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+	const day = (at: Date) =>
+		at.toLocaleDateString(undefined, {
+			day: 'numeric',
+			month: 'short',
+			year: at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+		});
+	/** When a point's games were played, e.g. "Dec 3 – Dec 9". */
+	const when = (p: typeof point) =>
+		[...new Set([p.from, p.to].flatMap((at) => (at ? [day(at)] : [])))].join(' – ');
 </script>
 
 <div class="chart">
@@ -35,7 +47,7 @@
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved by the page -->
 	<a
 		class="plot"
-		href={href(point.id)}
+		href={point.id && href(point.id)}
 		bind:this={plot}
 		onpointerdown={pointAt}
 		onpointermove={pointAt}
@@ -45,7 +57,7 @@
 		}}
 		onpointercancel={() => (hovered = undefined)}
 		tabindex="-1"
-		aria-label="Accuracy in the last {points.length} analysed games, from {Math.round(
+		aria-label="Accuracy over {games.length} analysed games, from {Math.round(
 			points[0].accuracy
 		)}% to {Math.round(points[points.length - 1].accuracy)}%"
 	>
@@ -57,7 +69,7 @@
 		{#if hovered !== undefined}
 			<span class="tip" class:right={x(shown) > 50} style:left="{x(shown)}%">
 				<b>{point.accuracy.toFixed(1)}%</b>
-				{point.opponent}{#if point.playedAt}, {day(point.playedAt)}{/if}
+				{point.label}{#if when(point)}, {when(point)}{/if}
 			</span>
 		{/if}
 	</a>

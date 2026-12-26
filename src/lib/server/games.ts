@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import type { ParsedGame } from '../games';
 import type { Db } from './db/open';
@@ -66,8 +66,6 @@ export function playerSide(g: Pick<GameRow, 'white' | 'black'>, player: string):
 }
 
 export interface GameFilter {
-	/** Only games against an opponent whose name has this in it. */
-	opponent?: string;
 	page?: number;
 	/** The engine whose analysis to show, when a game has several. */
 	engine?: string | null;
@@ -75,14 +73,7 @@ export interface GameFilter {
 
 /** A database's games newest first, a page at a time, each seen from its player's side. */
 export function listGames(db: Db, databaseId: string, player: string, filter: GameFilter = {}) {
-	const where: SQL[] = [eq(databaseGame.databaseId, databaseId)];
-	if (filter.opponent) {
-		const pattern = `%${filter.opponent.replace(/[\\%_]/g, '\\$&')}%`;
-		const name = player.toLowerCase();
-		where.push(
-			sql`((lower(${game.white}) = ${name} and ${game.black} like ${pattern} escape '\\') or (lower(${game.black}) = ${name} and ${game.white} like ${pattern} escape '\\'))`
-		);
-	}
+	const where = eq(databaseGame.databaseId, databaseId);
 	const page = Math.max(1, filter.page ?? 1);
 	const rows = db
 		.select({
@@ -99,18 +90,12 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 		})
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
-		.where(and(...where))
+		.where(where)
 		.orderBy(desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`))
 		.limit(PAGE_SIZE)
 		.offset((page - 1) * PAGE_SIZE)
 		.all();
-	const total =
-		db
-			.select({ n: count() })
-			.from(databaseGame)
-			.innerJoin(game, eq(game.id, databaseGame.gameId))
-			.where(and(...where))
-			.get()?.n ?? 0;
+	const total = db.select({ n: count() }).from(databaseGame).where(where).get()?.n ?? 0;
 	const ids = rows.map((g) => g.id);
 	const shown = analysesShown(db, ids, filter.engine);
 	const reviews = reviewsShown(db, ids);

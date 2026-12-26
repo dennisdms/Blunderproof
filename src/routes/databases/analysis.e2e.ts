@@ -79,14 +79,14 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await install(page, 'Fake Stockfish');
 	const fan = `E2E-Fan-autoan-${test.info().repeatEachIndex}`;
 	await page.goto('/databases/new');
-	await page.getByLabel('Analyse new games').check();
+	await page.getByLabel('Analyse newly synced games').check();
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
 
 	const analysis = (opponent: string) =>
 		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await expect(analysis('alpha')).toHaveText('—');
-	await expect(page.getByLabel('Analyse new games')).toBeChecked();
+	await expect(page.getByLabel('Analyse newly synced games')).toBeChecked();
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -95,9 +95,9 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.
-	await page.getByLabel('Analyse new games').uncheck();
+	await page.getByLabel('Analyse newly synced games').uncheck();
 	await page.reload();
-	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
 	await expect(analysis('zeta')).toHaveText('—');
@@ -112,11 +112,22 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await expect(analysis('alpha')).toHaveText('—');
 
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
-	await page.getByRole('button', { name: 'Analyse all games' }).click();
+	const all = page.getByRole('button', { name: 'Analyse all games' });
+	await all.click();
+	// With every game analysed or waiting to be, there's nothing left to ask for.
+	await expect(all).toBeDisabled();
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(analysis('alpha')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('mated')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
-	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(/\d+% average/);
+	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(
+		/\d+% average over 2 games/
+	);
+	// These games are from 2024: none in the last week, both in all time.
+	const range = page.getByLabel('Games the accuracy covers');
+	await range.selectOption('Last 7 days');
+	await expect(page.getByText('No analysed games in this time.')).toBeVisible();
+	await range.selectOption('All time');
+	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText('over 2 games');
 	// Touching the start of the accuracy line opens the game there, not the latest.
 	const chart = page.getByRole('region', { name: 'Accuracy' }).locator('a.plot');
 	const latest = await chart.getAttribute('href');
@@ -126,5 +137,5 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await chart.dispatchEvent('pointerleave', touch);
 	await expect(chart).not.toHaveAttribute('href', latest!);
 	// Analysing new games stays as it was.
-	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
 });

@@ -25,11 +25,11 @@ export async function createDatabase(
 	await page.getByLabel('From').fill(since);
 	await page.getByLabel('to', { exact: true }).fill(until);
 	// Off unless asked for, so an hourly sync can't change what a test sees.
-	await page.getByLabel('Sync automatically').setChecked(auto);
+	await page.getByLabel('Sync every hour').setChecked(auto);
 	await page.getByRole('button', { name: 'Create and import' }).click();
 	await expect(page.getByRole('heading', { name: username, level: 1 })).toBeVisible();
 	await expect(page.getByRole('status').or(page.getByRole('alert'))).toContainText(
-		/new games?|failed/
+		/^\s*Synced|failed/
 	);
 }
 

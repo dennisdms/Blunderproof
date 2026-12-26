@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
-import { finalPositions, recentAccuracy, scoreByOpening } from './database-stats';
+import { accuracyOver, finalPositions, winsByOpening } from './database-stats';
 import { openDb } from './db/open';
 import { analysis, database } from './db/schema';
 import { setSide, storeGames } from './games';
@@ -37,13 +37,13 @@ function setup() {
 }
 
 describe('database stats', () => {
-	it('scores openings by family from the player’s side, unfinished games aside', () => {
+	it('gives the share of games won by opening family from the player’s side, unfinished games aside', () => {
 		const { db, added } = setup();
 		// Turning the board changes nothing about who won.
 		setSide(db, added[0], 'black');
-		expect(scoreByOpening(db, 'd', 'fan')).toEqual([
-			{ name: 'Sicilian Defense', games: 2, score: 75 },
-			{ name: 'Queen’s Gambit'.replace('’', "'"), games: 1, score: 0 }
+		expect(winsByOpening(db, 'd', 'fan')).toEqual([
+			{ name: 'Sicilian Defense', games: 2, won: 50 },
+			{ name: 'Queen’s Gambit'.replace('’', "'"), games: 1, won: 0 }
 		]);
 	});
 
@@ -68,11 +68,17 @@ describe('database stats', () => {
 		analyse(added[0], 'a', 70, 10, 2);
 		analyse(added[0], 'b', 80, 10, 3);
 		expect(
-			recentAccuracy(db, 'd', 'fan').map(({ opponent, accuracy }) => [opponent, accuracy])
+			accuracyOver(db, 'd', 'fan').map(({ opponent, accuracy }) => [opponent, accuracy])
 		).toEqual([
 			['A', 80],
 			['B', 60]
 		]);
+		const now = new Date('2024-02-17T12:00Z');
+		const over = (range: 'week' | 'month' | 'all') =>
+			accuracyOver(db, 'd', 'fan', range, now).map((g) => g.opponent);
+		expect(over('week')).toEqual(['B']);
+		expect(over('month')).toEqual(['A', 'B']);
+		expect(over('all')).toEqual(['A', 'B']);
 	});
 
 	it('knows how each game ended up', () => {

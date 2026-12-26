@@ -102,8 +102,8 @@
 					<p class="muted">
 						<a href={resolve('/decks/(library)/[[id]]', {})}>Decks</a> show up here when they have
 						moves due. For games, open any game in a <a href={resolve('/databases')}>database</a>
-						and press <em>Review</em>, or turn on <em>Review new games</em> for a database and the
-						games its syncs bring in show up here. Those wait {data.days} days.
+						and press <em>Review</em>, or turn on <em>Add newly synced games to Inbox</em> for a
+						database and the games its syncs bring in show up here. Those wait {data.days} days.
 					</p>
 				{/if}
 			</div>
@@ -300,7 +300,7 @@
 		font-weight: 600;
 	}
 	.result.won {
-		color: var(--fg);
+		color: var(--green);
 	}
 	.result.lost {
 		color: var(--danger);

@@ -82,13 +82,13 @@
 			</div>
 			<label class="check">
 				<input type="checkbox" name="autoSync" checked />
-				Sync automatically <span class="muted">every hour, for new games</span>
+				Sync every hour <span class="muted">fetches your new games</span>
 			</label>
 			{#if data.searchers.length > 0}
 				<div class="analyse">
 					<label class="check">
 						<input type="checkbox" name="autoAnalyze" bind:checked={analyse} />
-						Analyse new games <span class="muted">as syncs bring them in</span>
+						Analyse newly synced games <span class="muted">for accuracy and mistakes</span>
 					</label>
 					{#if analyse || review}
 						<select name="engine" aria-label="Engine for new games">
@@ -98,7 +98,7 @@
 				</div>
 				<label class="check">
 					<input type="checkbox" name="autoReview" bind:checked={review} />
-					Review new games <span class="muted">once analysed</span>
+					Add newly synced games to Inbox <span class="muted">to review, once analysed</span>
 				</label>
 			{/if}
 			<div>

@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { ACCURACY_RANGES } from '#lib/accuracy.js';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
-	import { formatMonth, formatTimeControl } from '#lib/games.js';
+	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
 	import AccuracyChart from './AccuracyChart.svelte';
-	import Sync from './Sync.svelte';
+	import Head from './Head.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -18,6 +20,19 @@
 		data.accuracy.reduce((sum, g) => sum + g.accuracy, 0) / data.accuracy.length
 	);
 	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
+	/** Changes what the accuracy covers, leaving the rest of the page as it is. */
+	function setRange(range: string) {
+		const url = new URL(page.url.href);
+		url.searchParams.set('accuracy', range);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page
+		void goto(url, { reset: false, replace: true });
+	}
+
+	// The engine picked, kept while the page refreshes: only another usual one changes it.
+	const usualEngine = $derived(d.analysisEngine ?? data.searchers[0]?.id);
+	let engine = $derived(usualEngine);
+	const toAnalyse = $derived((engine && data.toAnalyse[engine]) || 0);
+
 	/** The database you're asked about deleting: going to another one mustn't carry it over. */
 	let confirming = $state<string>();
 
@@ -52,26 +67,22 @@
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<div class="head">
-		<div>
-			<h1>{d.name}</h1>
-			<p class="meta muted">
-				<span>{d.sourceName}, {d.username}</span>
-				<span class="classes">{d.timeClasses.join(', ')}</span>
-				<span>
-					{d.syncedThrough
-						? `Through ${formatMonth(d.syncedThrough)}`
-						: 'Not synced yet'}{#if d.syncedAt}, synced {formatAgo(d.syncedAt)}{/if}
-				</span>
-			</p>
-		</div>
-		<div class="actions">
-			{#key d.id}<Sync id={d.id} status={data.sync} />{/key}
+	{#key d.id}
+		<Head database={d} sync={data.sync}>
 			{#if data.searchers.length > 0}
-				<button form="automation" formaction="?/analyzeAll">Analyse all games</button>
+				<button
+					form="automation"
+					formaction="?/analyzeAll"
+					disabled={toAnalyse === 0}
+					title={toAnalyse === 0
+						? 'No games left to analyse'
+						: `${toAnalyse} game${toAnalyse === 1 ? '' : 's'} to analyse`}
+				>
+					Analyse all games
+				</button>
 			{/if}
-		</div>
-	</div>
+		</Head>
+	{/key}
 	{#if d.syncError && d.syncErrorAt}
 		<p class="error notice" role="alert">
 			Last sync failed {formatAgo(d.syncErrorAt)}: {d.syncError}
@@ -90,20 +101,29 @@
 		<section class="card" aria-labelledby="accuracy">
 			<header>
 				<h2 id="accuracy">Accuracy</h2>
-				{#if data.accuracy.length > 0}
-					<span class="muted">
-						Last {data.accuracy.length === 1 ? 'game' : `${data.accuracy.length} games`} analysed
-					</span>
+				{#if data.accuracy.length > 0 || data.range !== 'latest'}
+					<select
+						aria-label="Games the accuracy covers"
+						value={data.range}
+						onchange={(e) => setRange(e.currentTarget.value)}
+					>
+						{#each ACCURACY_RANGES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+					</select>
 				{/if}
 			</header>
 			{#if data.accuracy.length > 0}
 				<p class="average">
 					<strong>{Math.round(average)}%</strong>
-					{#if data.accuracy.length > 1}average{/if}
+					{#if data.accuracy.length > 1}average over {data.accuracy.length} games{:else}in 1 game{/if}
 				</p>
 				{#if data.accuracy.length > 1}
-					{#key d.id}<AccuracyChart points={data.accuracy} href={gameHref} />{/key}
+					{#key `${d.id} ${data.range}`}<AccuracyChart
+							games={data.accuracy}
+							href={gameHref}
+						/>{/key}
 				{/if}
+			{:else if data.range !== 'latest'}
+				<p class="muted">No analysed games in this time.</p>
 			{:else}
 				<p class="muted">Analyse games to see how accurate {d.username} plays, game by game.</p>
 			{/if}
@@ -111,8 +131,8 @@
 
 		<section class="card" aria-labelledby="openings">
 			<header>
-				<h2 id="openings">Score by opening</h2>
-				<span class="muted">Points won</span>
+				<h2 id="openings">Win rate by opening</h2>
+				<span class="muted">Games won</span>
 			</header>
 			{#if data.openings.length > 0}
 				<ul class="openings">
@@ -121,8 +141,8 @@
 							<span class="opening" title={o.name}>
 								{o.name}<span class="muted">, {o.games} game{o.games === 1 ? '' : 's'}</span>
 							</span>
-							<span class="track" aria-hidden="true"><span style:width="{o.score}%"></span></span>
-							<b>{Math.round(o.score)}%</b>
+							<span class="track" aria-hidden="true"><span style:width="{o.won}%"></span></span>
+							<b>{Math.round(o.won)}%</b>
 						</li>
 					{/each}
 				</ul>
@@ -131,18 +151,18 @@
 			{/if}
 		</section>
 
-		<section class="card" aria-labelledby="new-games">
-			<header><h2 id="new-games">New games</h2></header>
+		<section class="card" aria-labelledby="automation-title">
+			<header><h2 id="automation-title">Automation</h2></header>
 			<div class="switches">
 				<form method="POST" action="?/autoSync" use:enhance>
 					<label>
 						<span>
-							Sync automatically
+							Sync every hour
 							<span class="muted">
-								{#if d.autoSync && data.nextSync}Every hour, next {data.nextSync.toLocaleTimeString(
+								{#if d.autoSync && data.nextSync}Next at {data.nextSync.toLocaleTimeString(
 										undefined,
 										{ hour: 'numeric', minute: '2-digit' }
-									)}{:else}Every hour{/if}
+									)}{:else}Fetches your new games{/if}
 							</span>
 						</span>
 						<input
@@ -158,7 +178,9 @@
 				{#if data.searchers.length > 0}
 					<form id="automation" method="POST" action="?/automation" use:enhance>
 						<label>
-							<span>Analyse new games <span class="muted">As syncs bring them in</span></span>
+							<span>
+								Analyse newly synced games <span class="muted">For accuracy and mistakes</span>
+							</span>
 							<input
 								class="switch"
 								type="checkbox"
@@ -168,7 +190,9 @@
 							/>
 						</label>
 						<label>
-							<span>Review new games <span class="muted">In your Inbox, once analysed</span></span>
+							<span>
+								Add newly synced games to Inbox <span class="muted">To review, once analysed</span>
+							</span>
 							<input
 								class="switch"
 								type="checkbox"
@@ -178,11 +202,11 @@
 							/>
 						</label>
 						<div class="engine">
-							<span class="muted">With</span>
+							<span class="muted">Engine</span>
 							<select
 								name="engine"
 								aria-label="Engine for new games"
-								value={d.analysisEngine ?? data.searchers[0].id}
+								bind:value={engine}
 								onchange={(e) =>
 									(d.autoAnalyze || d.autoReview) && e.currentTarget.form?.requestSubmit()}
 							>
@@ -209,20 +233,9 @@
 		<header>
 			<h2 id="games">Games</h2>
 			<span class="muted">{data.total}</span>
-			<form method="GET" role="search">
-				<input
-					type="search"
-					name="opponent"
-					value={data.opponent}
-					placeholder="Opponent"
-					aria-label="Filter by opponent"
-				/>
-			</form>
 		</header>
 		{#if data.games.length === 0}
-			<p class="muted">
-				{data.opponent ? 'No games match.' : 'No games yet. Sync to import them.'}
-			</p>
+			<p class="muted">No games yet. Sync to import them.</p>
 		{:else}
 			<table>
 				<thead>
@@ -315,7 +328,9 @@
 			</table>
 			{#if data.pages > 1}
 				<form class="pages" method="GET" aria-label="Pages">
-					{#if data.opponent}<input type="hidden" name="opponent" value={data.opponent} />{/if}
+					{#if data.range !== 'latest'}
+						<input type="hidden" name="accuracy" value={data.range} />
+					{/if}
 					{#if data.page > 1}
 						<button class="link" name="page" value={data.page - 1}>Newer</button>
 					{/if}
@@ -344,36 +359,6 @@
 <style>
 	.page {
 		max-width: 84rem;
-	}
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3) var(--space-6);
-		margin-bottom: var(--space-6);
-	}
-	h1 {
-		margin: 0;
-	}
-	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--space-4);
-		margin: var(--space-1) 0 0;
-		font-size: var(--text-s);
-	}
-	.classes::first-letter {
-		text-transform: capitalize;
-	}
-	.classes {
-		display: inline-block;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
 	}
 	.notice {
 		margin: 0 0 var(--space-4);
@@ -463,12 +448,6 @@
 	}
 	.games > header {
 		justify-content: flex-start;
-	}
-	.games > header form {
-		margin-left: auto;
-	}
-	.games input {
-		width: 11rem;
 	}
 	table {
 		border-collapse: collapse;
@@ -576,6 +555,9 @@
 		margin-left: var(--space-2);
 		font-size: var(--text-s);
 		font-weight: 600;
+	}
+	.outcome.won {
+		color: var(--green);
 	}
 	.outcome.draw {
 		color: var(--fg-muted);

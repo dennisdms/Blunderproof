@@ -6,8 +6,9 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	await createDatabase(page, fan, { skip: ['bullet'] });
 
 	// Blitz and rapid come in; Chess960 and bullet don't. White is always on top.
-	await expect(page.getByRole('status')).toHaveText('3 new games.');
-	await expect(page.getByText(/Through Feb 2024, synced just now/)).toBeVisible();
+	await expect(page.getByRole('status')).toHaveText('Synced just now');
+	await expect(page.getByRole('img', { name: 'From Chess.com' })).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveCount(3);
 	await expect(page).not.toHaveURL(/sync=/);
 	const row = (opponent: string) => page.getByRole('row', { name: new RegExp(opponent) });
 	await expect(row('alpha').locator('.name')).toHaveText([fan, 'alpha']);
@@ -16,16 +17,9 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 
 	// Sync fetches February again and everything since.
 	await page.getByRole('button', { name: 'Sync' }).click();
-	await expect(page.getByRole('status')).toHaveText('1 new game; 1 already here.');
 	await expect(row('epsilon')).toBeVisible();
 	await page.getByRole('button', { name: 'Sync' }).click();
-	await expect(page.getByRole('status')).toHaveText('1 new game; 1 already here.');
 	await expect(row('zeta')).toBeVisible();
-
-	await page.getByLabel('Filter by opponent').fill('ALP');
-	await page.getByLabel('Filter by opponent').press('Enter');
-	await expect(page.getByRole('row')).toHaveCount(2);
-	await expect(row('alpha')).toBeVisible();
 
 	// A game opens from the fan's side.
 	await row('alpha').getByRole('link').click();
@@ -102,11 +96,11 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 	await expect(page.getByRole('row', { name: /alpha/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /epsilon/ })).toHaveCount(0);
 
-	await page.getByLabel('Sync automatically').check();
+	await page.getByLabel('Sync every hour').check();
 	await expect(page.getByRole('row', { name: /epsilon/ })).toBeVisible();
-	await expect(page.getByText(/next \d/)).toBeVisible();
+	await expect(page.getByText(/Next at \d/)).toBeVisible();
 	await page.reload();
-	await expect(page.getByLabel('Sync automatically')).toBeChecked();
+	await expect(page.getByLabel('Sync every hour')).toBeChecked();
 	await page.goto('/databases');
 	await expect(
 		page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) })
@@ -114,5 +108,5 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 
 	const other = `E2E-Fan-auto2-${test.info().repeatEachIndex}`;
 	await createDatabase(page, other, { auto: true });
-	await expect(page.getByLabel('Sync automatically')).toBeChecked();
+	await expect(page.getByLabel('Sync every hour')).toBeChecked();
 });

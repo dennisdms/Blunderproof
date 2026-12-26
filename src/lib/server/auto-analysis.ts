@@ -1,8 +1,8 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { dropAutomatic, queueAutomatic } from './analyses';
 import { getDatabase, setAutomation } from './databases';
 import type { Db } from './db/open';
-import { databaseGame, game } from './db/schema';
+import { analysis, databaseGame, game } from './db/schema';
 import { analysisSetup, engineRefs } from './engine-refs';
 import { playerSide } from './games';
 import { requestReview } from './reviews';
@@ -53,16 +53,48 @@ export function setAutomaticAnalysis(
 	if (!automation.analyze && !automation.review) dropAutomatic(db, databaseId);
 }
 
-/**
- * Queues every game a database has for analysis with an engine, newest first, behind analyses
- * asked for by hand. Games analysed or queued with it already are left as they are.
- */
-export function analyseAll(db: Db, databaseId: string, engine: { id: string; name: string }) {
-	const gameIds = db
+/** A database's games, as a subquery. */
+const gamesOf = (db: Db, databaseId: string) =>
+	db
 		.select({ id: databaseGame.gameId })
 		.from(databaseGame)
-		.where(eq(databaseGame.databaseId, databaseId))
-		.all()
-		.map((g) => g.id);
+		.where(eq(databaseGame.databaseId, databaseId));
+
+/** How many of a database's games an engine hasn't analysed, isn't to yet, or failed to. */
+export function gamesToAnalyse(db: Db, databaseId: string, engineId: string) {
+	return (
+		db
+			.select({ n: count() })
+			.from(databaseGame)
+			.leftJoin(
+				analysis,
+				and(
+					eq(analysis.gameId, databaseGame.gameId),
+					eq(analysis.engineId, engineId),
+					ne(analysis.status, 'failed')
+				)
+			)
+			.where(and(eq(databaseGame.databaseId, databaseId), isNull(analysis.id)))
+			.get()?.n ?? 0
+	);
+}
+
+/**
+ * Queues every game a database has for analysis with an engine, newest first, behind analyses
+ * asked for by hand. Games analysed or queued with it already are left as they are; ones it
+ * failed on are tried again.
+ */
+export function analyseAll(db: Db, databaseId: string, engine: { id: string; name: string }) {
+	const games = gamesOf(db, databaseId);
+	db.delete(analysis)
+		.where(
+			and(
+				eq(analysis.engineId, engine.id),
+				eq(analysis.status, 'failed'),
+				inArray(analysis.gameId, games)
+			)
+		)
+		.run();
+	const gameIds = games.all().map((g) => g.id);
 	queueAutomatic(db, analysisSetup, databaseId, gameIds, engine, getSetting(db, 'analysisDepth'));
 }

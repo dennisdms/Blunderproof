@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { ACCURACY_RANGES, type AccuracyRange } from '../accuracy';
 import { lastPosition } from '../games';
 import { resultFor } from '../targets';
 import type { Db } from './db/open';
@@ -6,13 +7,14 @@ import { analysis, databaseGame, game } from './db/schema';
 import { playerSide } from './games';
 import { openingOf } from './openings';
 
-/* What a database's page says about its games together: accuracy over time and score by opening. */
+/* What a database's page says about its games together: accuracy over time and wins by opening. */
 
-/** How many of the latest analysed games the accuracy covers. */
+/** How many of the latest analysed games the accuracy covers, when no time is asked for. */
 const RECENT = 30;
+const DAY_MS = 86_400_000;
 const OPENINGS = 5;
 
-const newest = desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`);
+const playedAt = sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`;
 
 /**
  * Something worked out from each game's moves, remembered for as long as the server runs: a
@@ -41,9 +43,16 @@ export const finalPositions = remembered(lastPosition);
 /** Each game's opening by its family, e.g. "Sicilian Defense" for any line of it. */
 const openings = remembered((moves) => openingOf(moves).opening?.name.split(':')[0]);
 
-/** The player's accuracy in the latest analysed games, oldest first. */
-export function recentAccuracy(db: Db, databaseId: string, player: string) {
-	const rows = db
+/** The player's accuracy in the analysed games of a range, the latest 30 or a time, oldest first. */
+export function accuracyOver(
+	db: Db,
+	databaseId: string,
+	player: string,
+	range: AccuracyRange = 'latest',
+	now = new Date()
+) {
+	const days = ACCURACY_RANGES.find((r) => r.id === range)?.days;
+	const query = db
 		.select({
 			id: game.id,
 			white: game.white,
@@ -55,11 +64,15 @@ export function recentAccuracy(db: Db, databaseId: string, player: string) {
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
 		.innerJoin(analysis, and(eq(analysis.gameId, game.id), eq(analysis.status, 'done')))
-		.where(eq(databaseGame.databaseId, databaseId))
-		.orderBy(newest, desc(analysis.createdAt))
+		.where(
+			and(
+				eq(databaseGame.databaseId, databaseId),
+				days ? gte(playedAt, now.getTime() - days * DAY_MS) : undefined
+			)
+		)
 		// A game can have an analysis for each engine; its latest counts.
-		.limit(RECENT * 4)
-		.all();
+		.orderBy(desc(playedAt), desc(analysis.createdAt));
+	const rows = range === 'latest' ? query.limit(RECENT * 4).all() : query.all();
 	const games = new Map<
 		string,
 		{ id: string; opponent: string; playedAt: Date | null; accuracy: number }
@@ -71,11 +84,12 @@ export function recentAccuracy(db: Db, databaseId: string, player: string) {
 		const opponent = side === 'white' ? g.black : g.white;
 		games.set(g.id, { id: g.id, opponent, playedAt: g.playedAt, accuracy });
 	}
-	return [...games.values()].slice(0, RECENT).reverse();
+	const all = [...games.values()];
+	return (range === 'latest' ? all.slice(0, RECENT) : all).reverse();
 }
 
-/** The openings the player's finished games had most, with the share of points they won. */
-export function scoreByOpening(db: Db, databaseId: string, player: string) {
+/** The openings the player's finished games had most, with the share of them they won. */
+export function winsByOpening(db: Db, databaseId: string, player: string) {
 	const games = db
 		.select({
 			id: game.id,
@@ -91,18 +105,18 @@ export function scoreByOpening(db: Db, databaseId: string, player: string) {
 		db,
 		games.map((g) => g.id)
 	);
-	const scores = new Map<string, { name: string; games: number; points: number }>();
+	const byName = new Map<string, { name: string; games: number; wins: number }>();
 	for (const g of games) {
 		const name = names.get(g.id);
 		const result = resultFor(g.result, playerSide(g, player));
 		if (!name || !result) continue;
-		const s = scores.get(name) ?? { name, games: 0, points: 0 };
-		s.games++;
-		s.points += { won: 1, drawn: 0.5, lost: 0 }[result];
-		scores.set(name, s);
+		const o = byName.get(name) ?? { name, games: 0, wins: 0 };
+		o.games++;
+		if (result === 'won') o.wins++;
+		byName.set(name, o);
 	}
-	return [...scores.values()]
+	return [...byName.values()]
 		.sort((a, b) => b.games - a.games || a.name.localeCompare(b.name))
 		.slice(0, OPENINGS)
-		.map(({ name, games, points }) => ({ name, games, score: (100 * points) / games }));
+		.map(({ name, games, wins }) => ({ name, games, won: (100 * wins) / games }));
 }

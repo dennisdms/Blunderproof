@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
 import { deleteDatabase, hasGame, listDatabases } from './databases';
+import { gamesToAnalyse } from './auto-analysis';
 import { openDb } from './db/open';
 import { analysis, database, game } from './db/schema';
 import { getGame, listGames, playerSide, setSide, sideOf, storeGames } from './games';
@@ -49,7 +50,7 @@ describe('databases', () => {
 		]);
 	});
 
-	it('lists a database’s games from its player’s side, filtered by opponent', () => {
+	it('lists a database’s games from its player’s side', () => {
 		const { db, store } = setup();
 		store('h', pgn('Hikaru', 'Magnus', 'L1'), pgn('Anish_G', 'Hikaru', 'L2'));
 		store('m', pgn('Hikaru', 'Magnus', 'L1'));
@@ -59,13 +60,6 @@ describe('databases', () => {
 				.sort()
 		).toEqual(['black', 'white']);
 		expect(listGames(db, 'm', 'Magnus').games).toMatchObject([{ side: 'black' }]);
-		expect(listGames(db, 'h', 'Hikaru', { opponent: 'anish' }).games).toMatchObject([
-			{ white: 'Anish_G' }
-		]);
-		// The player's own name isn't an opponent, and wildcards are taken literally.
-		expect(listGames(db, 'h', 'Hikaru', { opponent: 'hikaru' }).games).toEqual([]);
-		expect(listGames(db, 'h', 'Hikaru', { opponent: '%' }).games).toEqual([]);
-		expect(listGames(db, 'h', 'Hikaru', { opponent: '_G' }).total).toBe(1);
 	});
 
 	it('deletes a database with the games no other database has, and their analyses', () => {
@@ -74,7 +68,7 @@ describe('databases', () => {
 		store('m', pgn('Hikaru', 'Magnus', 'L1'));
 		const lone = getGame(
 			db,
-			listGames(db, 'h', 'Hikaru', { opponent: 'X' }).games[0].id,
+			listGames(db, 'h', 'Hikaru').games.find((g) => g.white === 'X')!.id,
 			'Hikaru'
 		)!;
 		db.insert(analysis)
@@ -84,6 +78,21 @@ describe('databases', () => {
 		expect(db.select({ white: game.white }).from(game).all()).toEqual([{ white: 'Hikaru' }]);
 		expect(db.select().from(analysis).all()).toEqual([]);
 		expect(hasGame(db, 'm', db.select().from(game).get()!.id)).toBe(true);
+	});
+
+	it('counts the games an engine has left to analyse, failed ones among them', () => {
+		const { db, store } = setup();
+		store('h', pgn('Hikaru', 'Magnus', 'L1'), pgn('X', 'Hikaru', 'L2'), pgn('Y', 'Hikaru', 'L3'));
+		const [a, b] = listGames(db, 'h', 'Hikaru').games;
+		const analyse = (gameId: string, status: 'done' | 'failed') =>
+			db
+				.insert(analysis)
+				.values({ gameId, engineId: 'sf', engineName: 'SF', depth: 18, status })
+				.run();
+		analyse(a.id, 'done');
+		analyse(b.id, 'failed');
+		expect(gamesToAnalyse(db, 'h', 'sf')).toBe(2);
+		expect(gamesToAnalyse(db, 'h', 'other')).toBe(3);
 	});
 
 	it('turns the board to a chosen side, but the player’s stays theirs', () => {

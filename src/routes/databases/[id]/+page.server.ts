@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { analyseAll, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
-import { finalPositions, recentAccuracy, scoreByOpening } from '#lib/server/database-stats.js';
+import { ACCURACY_RANGES } from '#lib/accuracy.js';
+import { analyseAll, gamesToAnalyse, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
+import { accuracyOver, finalPositions, winsByOpening } from '#lib/server/database-stats.js';
 import { deleteDatabase, getDatabase, hasGame, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
@@ -14,12 +15,15 @@ import { nextSync, requestSync, syncStatus } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
+	// Read along with the database: a sync finishing any later still shows as running, so the page
+	// checks on it and loads what it brought in.
+	const sync = syncStatus(params.id);
 	const database = getDatabase(db(), params.id);
 	if (!database) error(404, 'Database not found');
-	const opponent = url.searchParams.get('opponent')?.trim() ?? '';
+	const range =
+		ACCURACY_RANGES.find((r) => r.id === url.searchParams.get('accuracy'))?.id ?? 'latest';
 	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
 	const { games, total } = listGames(db(), database.id, database.username, {
-		opponent,
 		page,
 		engine: database.analysisEngine
 	});
@@ -32,14 +36,18 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		database: { ...database, sourceName: source(database.source).name },
 		games: games.map((g) => ({ ...g, ...boards.get(g.id)! })),
-		accuracy: recentAccuracy(db(), database.id, database.username),
-		openings: scoreByOpening(db(), database.id, database.username),
+		range,
+		accuracy: accuracyOver(db(), database.id, database.username, range),
+		openings: winsByOpening(db(), database.id, database.username),
 		total,
 		page,
 		pages: Math.ceil(total / PAGE_SIZE),
-		opponent,
-		sync: syncStatus(database.id),
+		sync,
 		searchers,
+		/** How many games each engine has left to analyse. */
+		toAnalyse: Object.fromEntries(
+			searchers.map((e) => [e.id, gamesToAnalyse(db(), database.id, e.id)])
+		),
 		/** The engine a review asked for here analyses with, when the game isn't analysed yet. */
 		reviewEngine: (
 			usual.map((id) => searchers.find((e) => e.id === id)).find(Boolean) ?? searchers[0]

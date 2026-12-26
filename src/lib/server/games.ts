@@ -5,7 +5,7 @@ import type { ParsedGame } from '../games';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game, review, type GameRow } from './db/schema';
 
-export const PAGE_SIZE = 100;
+export const PAGE_SIZE = 25;
 
 /** Stores games in a database; a game already stored elsewhere is added to it, not stored again. */
 export function storeGames(

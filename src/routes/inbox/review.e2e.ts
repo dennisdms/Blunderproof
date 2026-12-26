@@ -66,6 +66,9 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /flag/i })).toHaveCount(0);
 
+	// It's saved or cancelled, with no way past it to another game.
+	await expect(page.getByRole('link', { name: 'Skip' })).toHaveCount(0);
+
 	// One box: for the game at the start, then for every move, theirs and yours.
 	const note = page.getByRole('textbox', { name: /^Note on/ });
 	const noted = page.locator('.moves .move.noted');
@@ -133,14 +136,14 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 
-	// A note typed right before finishing is kept.
+	// A note typed right before saving is kept.
 	await page.getByRole('button', { name: 'Last move' }).click();
 	await note.fill('Should have seen it.');
 	await page.keyboard.press('Enter'); // no move after the last
 	await expect(note).toHaveValue('Should have seen it.');
-	await page.getByRole('button', { name: 'Finish' }).click();
+	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('status')).toContainText('reviewed');
-	await expect(page.getByRole('button', { name: 'Finish' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 	await expect(sidebar.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
 		'aria-current',
 		'page'

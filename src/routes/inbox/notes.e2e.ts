@@ -46,10 +46,10 @@ test('notes survive leaving at once, and saves that fail', async ({ page }) => {
 	await page.route(NOTES, fail);
 	const failing = page.waitForRequest(NOTES);
 	await note.fill('Kept through it all.');
-	await failing; // Finish comes while a save is under way.
-	await page.getByRole('button', { name: 'Finish' }).click();
+	await failing; // Save is pressed while a save is under way.
+	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('alert')).toContainText('wasn’t saved');
-	await expect(page.getByRole('button', { name: 'Finish' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 	expect(finished).toBe(false);
 
 	// Even leaving then doesn't lose it: it's there on coming back, and saved once that works.

@@ -271,10 +271,7 @@
 		{/if}
 		<div class="on">
 			{#if status !== 'reviewed'}
-				{#if data.next}
-					<a class="button" href={resolve('/review/[id]', { id: data.next })}>Skip</a>
-				{/if}
-				<button class="primary" onclick={finish} disabled={finishing}>Finish</button>
+				<button class="primary" onclick={finish} disabled={finishing}>Save</button>
 			{:else if data.next}
 				<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
 			{:else}

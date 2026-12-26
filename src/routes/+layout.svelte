@@ -77,9 +77,6 @@
 						<path d="M8 3.5h10.5A1.5 1.5 0 0 1 20 5v13" />
 					</svg>
 					<span class="text">Decks</span>
-					{#if data.practice > 0}<span class="count due" aria-label="{data.practice} to practice">
-							{data.practice}
-						</span>{/if}
 				</a>
 			</div>
 			<div class="group databases">

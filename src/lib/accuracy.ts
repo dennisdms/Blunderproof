@@ -1,7 +1,7 @@
-export type AccuracyRange = 'latest' | 'week' | 'month' | 'quarter' | 'year' | 'all';
+export type StatsRange = 'latest' | 'week' | 'month' | 'quarter' | 'year' | 'all';
 
-/** What the accuracy on a database's page can cover: the latest games, or those of a time. */
-export const ACCURACY_RANGES: { id: AccuracyRange; label: string; days?: number }[] = [
+/** What the stats on a database's page can cover: the latest games, or those of a time. */
+export const STATS_RANGES: { id: StatsRange; label: string; days?: number }[] = [
 	{ id: 'latest', label: 'Last 30 games' },
 	{ id: 'week', label: 'Last 7 days', days: 7 },
 	{ id: 'month', label: 'Last 30 days', days: 30 },

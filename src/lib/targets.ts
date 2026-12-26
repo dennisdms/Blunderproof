@@ -104,9 +104,16 @@ export type Cause = (typeof CAUSES)[number]['id'];
 
 export const isCause = (value: unknown): value is Cause => CAUSES.some((c) => c.id === value);
 
-/** How a game's time control is classed, as Chess.com does: by base time plus 40 increments. */
 export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'daily';
 
+export const TIME_CLASS_LABELS: Record<TimeClass, string> = {
+	bullet: 'Bullet',
+	blitz: 'Blitz',
+	rapid: 'Rapid',
+	daily: 'Daily'
+};
+
+/** How a game's time control is classed, as Chess.com does: by base time plus 40 increments. */
 export function timeClass(tc: string | null): TimeClass | undefined {
 	if (!tc) return undefined;
 	if (/^1\/\d+$/.test(tc)) return 'daily';

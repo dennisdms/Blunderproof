@@ -1,11 +1,10 @@
 <script lang="ts">
-	import type { TimeClass } from '#lib/targets.js';
+	import { TIME_CLASS_LABELS, type TimeClass } from '#lib/targets.js';
 
 	/** How fast a game was: a bullet, a lightning bolt, a stopwatch, or a sun for days per move. */
 	let { speed }: { speed: TimeClass | undefined } = $props();
 
-	const LABELS = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', daily: 'Daily' };
-	const label = $derived(speed ? LABELS[speed] : 'Unknown time control');
+	const label = $derived(speed ? TIME_CLASS_LABELS[speed] : 'Unknown time control');
 </script>
 
 <svg class={speed} viewBox="0 0 24 24" role="img" aria-label={label}>

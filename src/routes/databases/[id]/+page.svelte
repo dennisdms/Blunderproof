@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ACCURACY_RANGES } from '#lib/accuracy.js';
+	import { page } from '$app/state';
+	import { STATS_RANGES } from '#lib/accuracy.js';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import Players from '#lib/components/Players.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -12,20 +12,22 @@
 	import { formatAgo } from '#lib/srs.js';
 	import { resultFor, timeClass } from '#lib/targets.js';
 	import type { PageProps, SubmitFunction } from './$types';
-	import AccuracyChart from './AccuracyChart.svelte';
 	import Head from './Head.svelte';
+	import Overview from './Overview.svelte';
+	import Stats from './Stats.svelte';
+	import type { SyncStatus } from './sync-status';
 
 	let { data, form }: PageProps = $props();
 
 	const d = $derived(data.database);
-	const average = $derived(
-		data.accuracy.reduce((sum, g) => sum + g.accuracy, 0) / data.accuracy.length
-	);
+	/** How its sync is going, which the top of the page follows while it runs. */
+	let status = $derived<SyncStatus>(data.sync);
 	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
-	/** Changes what the accuracy covers, leaving the rest of the page as it is. */
+
+	/** Changes the time all the stats cover. */
 	function setRange(range: string) {
 		const url = new URL(page.url.href);
-		url.searchParams.set('accuracy', range);
+		url.searchParams.set('range', range);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page
 		void goto(url, { reset: false, replace: true });
 	}
@@ -62,19 +64,49 @@
 
 <div class="page">
 	{#key d.id}
-		<Head database={d} sync={data.sync}>
-			{#if data.searchers.length > 0}
-				<button
-					form="automation"
-					formaction="?/analyzeAll"
-					disabled={toAnalyse === 0}
-					title={toAnalyse === 0
-						? 'No games left to analyse'
-						: `${toAnalyse} game${toAnalyse === 1 ? '' : 's'} to analyse`}
-				>
-					Analyse all games
-				</button>
-			{/if}
+		<Head id={d.id} bind:status>
+			<div class="left">
+				<nav class="views" aria-label="Views">
+					<a
+						href={resolve('/databases/[id]', { id: d.id })}
+						aria-current={data.stats ? undefined : 'page'}
+					>
+						Overview
+					</a>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view added -->
+					<a
+						href="{resolve('/databases/[id]', { id: d.id })}?view=stats"
+						aria-current={data.stats ? 'page' : undefined}
+					>
+						Stats
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				</nav>
+				{#if data.stats}
+					<select
+						aria-label="Games the stats cover"
+						value={data.stats.range}
+						onchange={(e) => setRange(e.currentTarget.value)}
+					>
+						{#each STATS_RANGES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+					</select>
+				{/if}
+			</div>
+			{#snippet actions()}
+				{#if data.searchers.length > 0}
+					<form method="POST" action="?/analyzeAll" use:enhance={keep}>
+						<input type="hidden" name="engine" value={engine} />
+						<button
+							disabled={toAnalyse === 0}
+							title={toAnalyse === 0
+								? 'No games left to analyse'
+								: `${toAnalyse} game${toAnalyse === 1 ? '' : 's'} to analyse`}
+						>
+							Analyse all games
+						</button>
+					</form>
+				{/if}
+			{/snippet}
 		</Head>
 	{/key}
 	{#if d.syncError && d.syncErrorAt}
@@ -91,247 +123,208 @@
 	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
 	{#if form?.reviewError}<p class="error notice" role="alert">{form.reviewError}</p>{/if}
 
-	<div class="cards">
-		<section class="card" aria-labelledby="accuracy">
-			<header>
-				<h2 id="accuracy">Accuracy</h2>
-				{#if data.accuracy.length > 0 || data.range !== 'latest'}
-					<select
-						aria-label="Games the accuracy covers"
-						value={data.range}
-						onchange={(e) => setRange(e.currentTarget.value)}
-					>
-						{#each ACCURACY_RANGES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
-					</select>
-				{/if}
-			</header>
-			{#if data.accuracy.length > 0}
-				<p class="average">
-					<strong>{Math.round(average)}%</strong>
-					{#if data.accuracy.length > 1}average over {data.accuracy.length} games{:else}in 1 game{/if}
-				</p>
-				{#if data.accuracy.length > 1}
-					{#key `${d.id} ${data.range}`}<AccuracyChart
-							games={data.accuracy}
-							href={gameHref}
-						/>{/key}
-				{/if}
-			{:else if data.range !== 'latest'}
-				<p class="muted">No analysed games in this time.</p>
-			{:else}
-				<p class="muted">Analyse games to see how accurate {d.username} plays, game by game.</p>
-			{/if}
-		</section>
+	{#if data.stats}
+		<h1 class="sr-only">{d.name}</h1>
+		<div class="cards">
+			<Stats databaseId={d.id} player={d.username} stats={data.stats} href={gameHref} />
+		</div>
+	{:else if data.overview}
+		<div class="cards">
+			<Overview
+				database={d}
+				{status}
+				ratings={data.overview.ratings}
+				results={data.overview.results}
+				href={gameHref}
+			/>
 
-		<section class="card" aria-labelledby="openings">
-			<header>
-				<h2 id="openings">Win rate by opening</h2>
-				<span class="muted">Games won</span>
-			</header>
-			{#if data.openings.length > 0}
-				<ul class="openings">
-					{#each data.openings as o (o.name)}
-						<li>
-							<span class="opening" title={o.name}>
-								{o.name}<span class="muted">, {o.games} game{o.games === 1 ? '' : 's'}</span>
-							</span>
-							<span class="track" aria-hidden="true"><span style:width="{o.won}%"></span></span>
-							<b>{Math.round(o.won)}%</b>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="muted">Finished games show here by the opening they had.</p>
-			{/if}
-		</section>
-
-		<section class="card" aria-labelledby="automation-title">
-			<header><h2 id="automation-title">Automation</h2></header>
-			<div class="switches">
-				<form method="POST" action="?/autoSync" use:enhance={keep}>
-					<label>
-						<span>
-							Sync every hour
-							<span class="muted">
-								{#if d.autoSync && data.nextSync}Next at {data.nextSync.toLocaleTimeString(
-										undefined,
-										{ hour: 'numeric', minute: '2-digit' }
-									)}{:else}Fetches your new games{/if}
-							</span>
-						</span>
-						<input
-							class="switch"
-							type="checkbox"
-							name="autoSync"
-							checked={d.autoSync}
-							onchange={(e) => e.currentTarget.form?.requestSubmit()}
-						/>
-					</label>
-					<noscript><button>Save</button></noscript>
-				</form>
-				{#if data.searchers.length > 0}
-					<form id="automation" method="POST" action="?/automation" use:enhance={keep}>
+			<section class="card" aria-labelledby="automation-title">
+				<header><h2 id="automation-title">Automation</h2></header>
+				<div class="switches">
+					<form method="POST" action="?/autoSync" use:enhance={keep}>
 						<label>
 							<span>
-								Analyse newly synced games <span class="muted">For accuracy and mistakes</span>
+								Sync every hour
+								<span class="muted">
+									{#if d.autoSync && data.nextSync}Next at {data.nextSync.toLocaleTimeString(
+											undefined,
+											{ hour: 'numeric', minute: '2-digit' }
+										)}{:else}Fetches your new games{/if}
+								</span>
 							</span>
 							<input
 								class="switch"
 								type="checkbox"
-								name="autoAnalyze"
-								checked={d.autoAnalyze}
+								name="autoSync"
+								checked={d.autoSync}
 								onchange={(e) => e.currentTarget.form?.requestSubmit()}
 							/>
 						</label>
-						<label>
-							<span>
-								Add newly synced games to Inbox <span class="muted">To review, once analysed</span>
-							</span>
-							<input
-								class="switch"
-								type="checkbox"
-								name="autoReview"
-								checked={d.autoReview}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							/>
-						</label>
-						<div class="engine">
-							<span class="muted">Engine</span>
-							<select
-								name="engine"
-								aria-label="Engine for new games"
-								bind:value={engine}
-								onchange={(e) =>
-									(d.autoAnalyze || d.autoReview) && e.currentTarget.form?.requestSubmit()}
-							>
-								{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
-									<option value={d.analysisEngine} disabled>
-										{d.analysisEngine} (not installed)
-									</option>
-								{/if}
-								{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-							</select>
-						</div>
 						<noscript><button>Save</button></noscript>
 					</form>
-				{:else}
-					<p class="muted">
-						<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
-					</p>
-				{/if}
-			</div>
-		</section>
-	</div>
+					{#if data.searchers.length > 0}
+						<form id="automation" method="POST" action="?/automation" use:enhance={keep}>
+							<label>
+								<span>
+									Analyse newly synced games <span class="muted">For accuracy and mistakes</span>
+								</span>
+								<input
+									class="switch"
+									type="checkbox"
+									name="autoAnalyze"
+									checked={d.autoAnalyze}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								/>
+							</label>
+							<label>
+								<span>
+									Add newly synced games to Inbox <span class="muted">
+										To review, once analysed
+									</span>
+								</span>
+								<input
+									class="switch"
+									type="checkbox"
+									name="autoReview"
+									checked={d.autoReview}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								/>
+							</label>
+							<div class="engine">
+								<span class="muted">Engine</span>
+								<select
+									name="engine"
+									aria-label="Engine for new games"
+									bind:value={engine}
+									onchange={(e) =>
+										(d.autoAnalyze || d.autoReview) && e.currentTarget.form?.requestSubmit()}
+								>
+									{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
+										<option value={d.analysisEngine} disabled>
+											{d.analysisEngine} (not installed)
+										</option>
+									{/if}
+									{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+								</select>
+							</div>
+							<noscript><button>Save</button></noscript>
+						</form>
+					{:else}
+						<p class="muted">
+							<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
+						</p>
+					{/if}
+				</div>
+			</section>
+		</div>
 
-	<section class="card games" aria-labelledby="games">
-		<header>
-			<h2 id="games">Games</h2>
-			<span class="muted">{data.total}</span>
-		</header>
-		{#if data.games.length === 0}
-			<p class="muted">No games yet. Sync to import them.</p>
-		{:else}
-			<table>
-				<thead>
-					<tr>
-						<th scope="col" class="board"><span class="hidden">Final position</span></th>
-						<th scope="col" class="time"><span class="hidden">Time control</span></th>
-						<th scope="col">Players</th>
-						<th scope="col" class="result">Result</th>
-						<th scope="col" class="n">Accuracy</th>
-						<th scope="col" class="n moves">Moves</th>
-						<th scope="col" class="n date">Date</th>
-						<th scope="col"><span class="hidden">Review</span></th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.games as g (g.id)}
+		<section class="card games" aria-labelledby="games">
+			<header>
+				<h2 id="games">Games</h2>
+				<span class="muted">{data.total}</span>
+			</header>
+			{#if data.games.length === 0}
+				<p class="muted">No games yet. Sync to import them.</p>
+			{:else}
+				<table>
+					<thead>
 						<tr>
-							<td class="board">
-								<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
-							</td>
-							<td class="time">
-								<TimeIcon speed={timeClass(g.timeControl)} />
-								<span class="control">{formatTimeControl(g.timeControl)}</span>
-							</td>
-							<td class="players">
-								<a href={gameHref(g.id)}><Players game={g} /></a>
-							</td>
-							<td class="result">
-								<Score result={resultFor(g.result, g.side)} side={g.side} />
-							</td>
-							<td class="n accuracy">
-								{#if g.analysis?.status === 'done'}
-									<span class="pair">
-										{#each SIDES as side (side)}
-											<span title="{g[side]}’s accuracy">
-												{g.analysis[side]?.toFixed(1) ?? '—'}
-											</span>
-										{/each}
-									</span>
-								{:else if g.analysis}
-									<span class="status" class:error={g.analysis.status === 'failed'}>
-										{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[
-											g.analysis.status
-										]}
-									</span>
-								{:else}
-									<span class="muted">—</span>
-								{/if}
-							</td>
-							<td class="n moves">{g.moves}</td>
-							<td class="n date">{date(g.playedAt)}</td>
-							<td class="n review">
-								{#if g.review?.status === 'preparing'}
-									<button disabled>Preparing…</button>
-								{:else if g.review}
-									<a
-										class="button"
-										class:primary={g.review.status !== 'reviewed'}
-										href={resolve('/review/[id]', { id: g.review.id })}
-									>
-										{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
-									</a>
-								{:else}
-									<form method="POST" action="?/review" use:enhance>
-										<input type="hidden" name="game" value={g.id} />
-										<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
-										<button class="primary">Review</button>
-									</form>
-								{/if}
-							</td>
+							<th scope="col" class="board"><span class="hidden">Final position</span></th>
+							<th scope="col" class="time"><span class="hidden">Time control</span></th>
+							<th scope="col">Players</th>
+							<th scope="col" class="result">Result</th>
+							<th scope="col" class="n">Accuracy</th>
+							<th scope="col" class="n moves">Moves</th>
+							<th scope="col" class="n date">Date</th>
+							<th scope="col"><span class="hidden">Review</span></th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-			{#if data.pages > 1}
-				<form class="pages" method="GET" aria-label="Pages">
-					{#if data.range !== 'latest'}
-						<input type="hidden" name="accuracy" value={data.range} />
-					{/if}
-					{#if data.page > 1}
-						<button class="link" name="page" value={data.page - 1}>Newer</button>
-					{/if}
-					<span class="muted">Page {data.page} of {data.pages}</span>
-					{#if data.page < data.pages}
-						<button class="link" name="page" value={data.page + 1}>Older</button>
-					{/if}
-				</form>
+					</thead>
+					<tbody>
+						{#each data.games as g (g.id)}
+							<tr>
+								<td class="board">
+									<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
+								</td>
+								<td class="time">
+									<TimeIcon speed={timeClass(g.timeControl)} />
+									<span class="control">{formatTimeControl(g.timeControl)}</span>
+								</td>
+								<td class="players">
+									<a href={gameHref(g.id)}><Players game={g} /></a>
+								</td>
+								<td class="result">
+									<Score result={resultFor(g.result, g.side)} side={g.side} />
+								</td>
+								<td class="n accuracy">
+									{#if g.analysis?.status === 'done'}
+										<span class="pair">
+											{#each SIDES as side (side)}
+												<span title="{g[side]}’s accuracy">
+													{g.analysis[side]?.toFixed(1) ?? '—'}
+												</span>
+											{/each}
+										</span>
+									{:else if g.analysis}
+										<span class="status" class:error={g.analysis.status === 'failed'}>
+											{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[
+												g.analysis.status
+											]}
+										</span>
+									{:else}
+										<span class="muted">—</span>
+									{/if}
+								</td>
+								<td class="n moves">{g.moves}</td>
+								<td class="n date">{date(g.playedAt)}</td>
+								<td class="n review">
+									{#if g.review?.status === 'preparing'}
+										<button disabled>Preparing…</button>
+									{:else if g.review}
+										<a
+											class="button"
+											class:primary={g.review.status !== 'reviewed'}
+											href={resolve('/review/[id]', { id: g.review.id })}
+										>
+											{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
+										</a>
+									{:else}
+										<form method="POST" action="?/review" use:enhance>
+											<input type="hidden" name="game" value={g.id} />
+											<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
+											<button class="primary">Review</button>
+										</form>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				{#if data.pages > 1}
+					<form class="pages" method="GET" aria-label="Pages">
+						{#if data.page > 1}
+							<button class="link" name="page" value={data.page - 1}>Newer</button>
+						{/if}
+						<span class="muted">Page {data.page} of {data.pages}</span>
+						{#if data.page < data.pages}
+							<button class="link" name="page" value={data.page + 1}>Older</button>
+						{/if}
+					</form>
+				{/if}
 			{/if}
-		{/if}
-	</section>
+		</section>
 
-	<section class="danger-zone">
-		{#if confirming === d.id}
-			<form method="POST" action="?/delete" use:enhance>
-				<span>Delete {d.name}? Its games go too, unless another database has them.</span>
-				<button class="danger">Delete</button>
-				<button type="button" onclick={() => (confirming = undefined)}>Cancel</button>
-			</form>
-		{:else}
-			<button class="link" onclick={() => (confirming = d.id)}>Delete database</button>
-		{/if}
-	</section>
+		<section class="danger-zone">
+			{#if confirming === d.id}
+				<form method="POST" action="?/delete" use:enhance>
+					<span>Delete {d.name}? Its games go too, unless another database has them.</span>
+					<button class="danger">Delete</button>
+					<button type="button" onclick={() => (confirming = undefined)}>Cancel</button>
+				</form>
+			{:else}
+				<button class="link" onclick={() => (confirming = d.id)}>Delete database</button>
+			{/if}
+		</section>
+	{/if}
 </div>
 
 <style>
@@ -348,52 +341,39 @@
 		gap: var(--space-4);
 		margin-bottom: var(--space-4);
 	}
-	.card > p {
+	.cards :global(.card > p) {
 		margin: 0;
 	}
-	.average {
-		font-size: var(--text-s);
-	}
-	.average strong {
-		margin-right: var(--space-1);
-		font-size: 2rem;
-		line-height: 1.1;
-		letter-spacing: -0.03em;
-	}
-	.openings {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: var(--space-2);
-		font-size: var(--text-s);
-	}
-	.openings li {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 4.5rem 2.5rem;
+	.left {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
+		font-size: var(--text-s);
 	}
-	.opening {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	/* Two ways to look at the database, one at a time. */
+	.views {
+		display: inline-flex;
+		gap: 2px;
+		padding: 2px;
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) + 2px);
+		background: var(--bg-deep);
+		font-size: var(--text-s);
+		font-weight: 500;
 	}
-	.openings b {
-		text-align: right;
-		font-weight: 600;
+	.views a {
+		padding: var(--space-1) var(--space-4);
+		border-radius: var(--radius);
+		color: var(--fg-muted);
 	}
-	.track {
-		height: 5px;
-		border-radius: 3px;
+	.views a:hover {
+		color: var(--fg);
+		text-decoration: none;
+	}
+	.views a[aria-current='page'] {
 		background: var(--bg-hover);
-		overflow: hidden;
-	}
-	.track span {
-		display: block;
-		height: 100%;
-		border-radius: 3px;
-		background: var(--fg-muted);
+		color: var(--fg);
 	}
 	.switches,
 	.switches form {

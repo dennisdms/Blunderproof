@@ -122,13 +122,20 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(analysis('alpha')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
 	await expect(analysis('mated')).toHaveText(/^\d+\.\d\s*\d+\.\d$/, { timeout: 30_000 });
+	await expect(page.getByRole('region', { name: 'Rating' })).toContainText('1500');
+	await expect(page.getByRole('region', { name: 'Accuracy' })).toHaveCount(0);
+	const views = page.getByRole('navigation', { name: 'Views' });
+	await views.getByRole('link', { name: 'Stats' }).click();
+	await expect(page.getByRole('region', { name: 'Win rate by opening' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Automation' })).toHaveCount(0);
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(
 		/\d+% average over 2 games/
 	);
 	// These games are from 2024: none in the last week, both in all time.
-	const range = page.getByLabel('Games the accuracy covers');
+	const range = page.getByLabel('Games the stats cover');
 	await range.selectOption('Last 7 days');
 	await expect(page.getByText('No analysed games in this time.')).toBeVisible();
+	await expect(page.getByText('No finished games in this time.')).toBeVisible();
 	await range.selectOption('All time');
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText('over 2 games');
 	// Touching the start of the accuracy line opens the game there, not the latest.
@@ -140,5 +147,6 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await chart.dispatchEvent('pointerleave', touch);
 	await expect(chart).not.toHaveAttribute('href', latest!);
 	// Analysing new games stays as it was.
+	await views.getByRole('link', { name: 'Overview' }).click();
 	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
 });

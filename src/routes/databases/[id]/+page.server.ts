@@ -1,7 +1,13 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { ACCURACY_RANGES } from '#lib/accuracy.js';
+import { STATS_RANGES } from '#lib/accuracy.js';
 import { analyseAll, gamesToAnalyse, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
-import { accuracyOver, finalPositions, winsByOpening } from '#lib/server/database-stats.js';
+import {
+	accuracyOver,
+	finalPositions,
+	ratingsOver,
+	resultsOf,
+	winsByOpening
+} from '#lib/server/database-stats.js';
 import { deleteDatabase, getDatabase, hasGame, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
@@ -20,8 +26,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const sync = syncStatus(params.id);
 	const database = getDatabase(db(), params.id);
 	if (!database) error(404, 'Database not found');
-	const range =
-		ACCURACY_RANGES.find((r) => r.id === url.searchParams.get('accuracy'))?.id ?? 'latest';
+	const view = url.searchParams.get('view') === 'stats' ? 'stats' : 'overview';
+	const range = STATS_RANGES.find((r) => r.id === url.searchParams.get('range'))?.id ?? 'latest';
 	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
 	const { games, total } = listGames(db(), database.id, database.username, {
 		page,
@@ -36,9 +42,21 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		database: { ...database, sourceName: source(database.source).name },
 		games: games.map((g) => ({ ...g, ...boards.get(g.id)! })),
-		range,
-		accuracy: accuracyOver(db(), database.id, database.username, range),
-		openings: winsByOpening(db(), database.id, database.username),
+		overview:
+			view === 'overview'
+				? {
+						ratings: ratingsOver(db(), database.id, database.username),
+						results: resultsOf(db(), database.id, database.username)
+					}
+				: undefined,
+		stats:
+			view === 'stats'
+				? {
+						range,
+						accuracy: accuracyOver(db(), database.id, database.username, range),
+						openings: winsByOpening(db(), database.id, database.username, range)
+					}
+				: undefined,
 		total,
 		page,
 		pages: Math.ceil(total / PAGE_SIZE),

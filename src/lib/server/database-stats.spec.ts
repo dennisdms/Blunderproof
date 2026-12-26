@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
-import { accuracyOver, finalPositions, winsByOpening } from './database-stats';
+import {
+	accuracyOver,
+	finalPositions,
+	ratingsOver,
+	resultsOf,
+	winsByOpening
+} from './database-stats';
 import { openDb } from './db/open';
 import { analysis, database } from './db/schema';
 import { setSide, storeGames } from './games';
@@ -47,6 +53,17 @@ describe('database stats', () => {
 		]);
 	});
 
+	it('keeps openings to the games of a range', () => {
+		const { db } = setup();
+		const over = (range: 'week' | 'latest', day: string) =>
+			winsByOpening(db, 'd', 'fan', range, new Date(day)).map((o) => [o.name, o.games]);
+		expect(over('week', '2024-02-18T12:00Z')).toEqual([["Queen's Gambit", 1]]);
+		expect(over('week', '2024-03-18T12:00Z')).toEqual([]);
+		const many = Array.from({ length: 30 }, (_, i) => pgn('Fan', `X${i}`, '1-0', 20, '1. e4 e5'));
+		storeGames(db, 'd', parseGames(many.join('\n\n')).games, 'chesscom');
+		expect(over('latest', '2024-03-18T12:00Z').map(([, games]) => games)).toEqual([30]);
+	});
+
 	it('gives the player’s accuracy oldest first, a game with two analyses once', () => {
 		const { db, added } = setup();
 		setSide(db, added[0], 'black');
@@ -88,5 +105,42 @@ describe('database stats', () => {
 				[added[3], { fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR', lastMove: 'c7c5' }]
 			])
 		);
+	});
+
+	it('gives results in all and by color, unfinished games aside', () => {
+		const { db } = setup();
+		expect(resultsOf(db, 'd', 'fan')).toEqual({
+			all: { won: 1, drawn: 1, lost: 1 },
+			white: { won: 1, drawn: 0, lost: 1 },
+			black: { won: 0, drawn: 1, lost: 0 },
+			bestWin: undefined
+		});
+	});
+
+	it('gives the rating at each speed by day, and the best player beaten', () => {
+		const { db } = setup();
+		const rated = (day: number, time: string, elo: number, opponent: number, tc: string) =>
+			`[White "Fan"]\n[Black "R${opponent}"]\n[WhiteElo "${elo}"]\n[BlackElo "${opponent}"]\n` +
+			`[Result "1-0"]\n[UTCDate "2024.03.${day}"]\n[UTCTime "${time}"]\n[TimeControl "${tc}"]\n\n1. e4 1-0`;
+		storeGames(
+			db,
+			'd',
+			parseGames(
+				[
+					rated(12, '12:00:00', 1010, 900, '600'),
+					rated(10, '12:00:00', 1000, 1100, '600'),
+					rated(10, '12:30:00', 1020, 950, '600'),
+					rated(11, '12:00:00', 800, 1050, '180')
+				].join('\n\n')
+			).games,
+			'chesscom'
+		);
+		expect(
+			ratingsOver(db, 'd', 'fan').map((r) => ({ ...r, days: r.days.map((d) => d.rating) }))
+		).toEqual([
+			{ speed: 'rapid', games: 3, now: 1010, best: 1020, days: [1020, 1010] },
+			{ speed: 'blitz', games: 1, now: 800, best: 800, days: [800] }
+		]);
+		expect(resultsOf(db, 'd', 'fan').bestWin).toMatchObject({ opponent: 'R1100', rating: 1100 });
 	});
 });

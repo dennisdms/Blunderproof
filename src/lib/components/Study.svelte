@@ -60,6 +60,10 @@
 		player?: Snippet<[Color]>;
 		/** The engines you added, for the Analysis tab; without them there's no such tab. */
 		engines?: EngineRef[];
+		/** The engine picked in the Analysis tab, remembered in this browser. */
+		engineId?: string;
+		/** The engine to start with until one is picked; without, the first. */
+		defaultEngine?: string;
 		/** Whether analysis is on: the Analysis tab's switch, remembered in this browser. */
 		analysisOn?: boolean;
 		/** Whether the switch is remembered; without, analysis starts off, e.g. to not spoil a game. */
@@ -100,6 +104,8 @@
 		footer,
 		player,
 		engines,
+		engineId = $bindable(),
+		defaultEngine,
 		analysisOn = $bindable(false),
 		rememberAnalysis = true,
 		evaluation: stored,
@@ -265,7 +271,6 @@
 	]);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
-	let engineId = $state<string>();
 	let chosenRating = $state<number>();
 	$effect(() => {
 		try {
@@ -284,7 +289,11 @@
 			// Not remembered, which is fine.
 		}
 	}
-	const engine = $derived(engines?.find((e) => e.id === engineId) ?? engines?.[0]);
+	const engine = $derived(
+		engines?.find((e) => e.id === engineId) ??
+			engines?.find((e) => e.id === defaultEngine) ??
+			engines?.[0]
+	);
 	const ratings = $derived(engine?.ratings ?? []);
 	/** The rating chosen, or the middle one. */
 	const rating = $derived(

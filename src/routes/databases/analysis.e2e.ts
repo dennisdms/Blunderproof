@@ -15,7 +15,7 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
 
 	await analysisOn(page);
-	await page.getByLabel('Analyse with').selectOption({ label: 'Fake Stockfish' });
+	await page.getByLabel('Engine', { exact: true }).selectOption({ label: 'Fake Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
 	const accuracy = page.getByRole('row', { name: /Accuracy \d+\.\d \d+\.\d/ });
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -65,14 +65,13 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await page.getByRole('button', { name: 'Flip board' }).click();
 	await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
 
-	// The analysis is kept, and can be run again.
+	// The analysis is kept, with nothing left to ask for.
 	// Analysis starts off again.
 	await page.reload();
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 	await analysisOn(page);
 	await expect(accuracy).toBeVisible();
-	await page.getByRole('button', { name: 'Analyse again' }).click();
-	await expect(accuracy).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Analyse/ })).toHaveCount(0);
 });
 
 test('games a sync brings in are analysed automatically; the first import isn’t', async ({

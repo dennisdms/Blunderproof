@@ -42,8 +42,11 @@
 		const timer = setInterval(() => void invalidateAll(), 1500);
 		return () => clearInterval(timer);
 	});
-	let engineId = $derived(data.engine);
-	/** The analysis with the engine picked. */
+	/** The engine picked in the Analysis tab. */
+	let picked = $state<string>();
+	/** The one to analyse the game with: Maia can't, so then it's the usual one. */
+	const engineId = $derived(data.searchers.find((e) => e.id === picked)?.id ?? data.engine);
+	/** The analysis with that engine. */
 	const current = $derived(analyses.find(engineId));
 	const analysed = $derived(Math.max(0, (current?.evals.length ?? 0) - 1));
 
@@ -202,6 +205,8 @@
 	top={head}
 	{player}
 	engines={data.engines}
+	bind:engineId={picked}
+	defaultEngine={data.engine}
 	{tree}
 	{path}
 	onselect={(p: Path) => (path = p)}
@@ -224,23 +229,22 @@
 					<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
 				</p>
 			{:else}
-				<div class="row" class:off={!on} inert={!on}>
-					<select bind:value={engineId} aria-label="Analyse with">
-						{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-					</select>
-					{#if current?.status === 'queued' || current?.status === 'running'}
-						<span role="status" class="muted">
-							{current.status === 'queued'
-								? 'Waiting for the engine…'
-								: `Analysing move ${analysed} of ${g.moves.length}…`}
-						</span>
-						<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
-					{:else}
-						<button class:primary={!current} onclick={() => engineId && analyses.start(engineId)}>
-							{current ? 'Analyse again' : 'Analyse'}
-						</button>
-					{/if}
-				</div>
+				{#if current?.status !== 'done'}
+					<div class="row" class:off={!on} inert={!on}>
+						{#if current?.status === 'queued' || current?.status === 'running'}
+							<span role="status" class="muted">
+								{current.status === 'queued'
+									? 'Waiting for the engine…'
+									: `Analysing move ${analysed} of ${g.moves.length}…`}
+							</span>
+							<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
+						{:else}
+							<button class="primary" onclick={() => engineId && analyses.start(engineId)}>
+								Analyse
+							</button>
+						{/if}
+					</div>
+				{/if}
 				{#if on && current?.status === 'failed'}<p class="error" role="alert">
 						{current.error}
 					</p>{/if}
@@ -254,11 +258,7 @@
 					current={ply}
 					onselect={(p: number) => (path = mainLine.slice(0, p))}
 				/>
-				{#if !on}
-					<p class="muted ghost" aria-hidden="true">Stockfish, depth 20.</p>
-				{:else if current}
-					<p class="muted">{current.engineName}, depth {current.depth}.</p>
-				{:else}
+				{#if on && !current}
 					<p class="muted">
 						Analyse the game for a graph of who was winning, each move’s class and each side’s
 						accuracy.
@@ -434,10 +434,6 @@
 	.note {
 		font-family: ui-serif, Georgia, serif;
 		color: var(--fg-muted);
-	}
-	.row select {
-		flex: 1 1 8rem;
-		min-width: 0;
 	}
 	/* The panel's padding is less there. */
 	@media (max-width: 760px) {

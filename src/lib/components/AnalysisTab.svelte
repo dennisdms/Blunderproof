@@ -98,6 +98,19 @@
 			<span class="track"><span class="knob"></span></span>
 			Analysis
 		</button>
+		<select
+			class="engine"
+			aria-label="Engine"
+			value={engine?.id ?? ''}
+			disabled={engines.length === 0}
+			onchange={(e) => onengine(e.currentTarget.value)}
+		>
+			{#each engines as e (e.id)}
+				<option value={e.id}>{e.name}</option>
+			{:else}
+				<option value="">No engines</option>
+			{/each}
+		</select>
 		{#if engines.length > 0 && !human && !(on && (outcome || analysis?.status === 'error'))}
 			{#if on && analysis && analysis.depth > 0}
 				<span class="depth" title={engine?.name}>depth {analysis.depth}</span>
@@ -107,14 +120,6 @@
 		{/if}
 	</div>
 
-	{#if engines.length > 1}
-		<label class="pick">
-			Engine
-			<select value={engine?.id} onchange={(e) => onengine(e.currentTarget.value)}>
-				{#each engines as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-			</select>
-		</label>
-	{/if}
 	{#if engine?.ratings?.length && rating}
 		<label class="pick">
 			Plays like players rated
@@ -229,9 +234,10 @@
 		min-height: 1.5rem;
 		display: flex;
 		align-items: center;
-		gap: var(--space-3);
+		gap: var(--space-2);
 	}
 	.switch {
+		flex: none;
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -272,13 +278,17 @@
 		background: var(--on-accent);
 		transform: translateX(0.875rem);
 	}
+	.engine {
+		min-width: 0;
+		padding-inline: var(--space-1);
+		font-size: var(--text-s);
+	}
 	.depth {
+		flex: none;
 		margin-left: auto;
 		font-size: var(--text-xs);
 		color: var(--fg-muted);
-		padding: 0.05rem var(--space-2);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius);
+		font-variant-numeric: tabular-nums;
 	}
 	.small {
 		font-size: var(--text-xs);

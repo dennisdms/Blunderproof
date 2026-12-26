@@ -6,12 +6,8 @@ import { install, preset } from '../engines.helpers';
 // Repeated runs share it: they install the same Stockfish and Maia, and each has its own to break
 // and delete.
 
-/** Chooses the engine, when there's more than one to choose from. */
 async function pick(page: Page, name: string) {
-	const picker = page.getByLabel('Engine');
-	if (await picker.count()) await picker.selectOption({ label: name });
-	// With one engine there's nothing to pick.
-	else await expect(page.getByRole('switch', { name: 'Analysis' })).toBeEnabled();
+	await page.getByLabel('Engine', { exact: true }).selectOption({ label: name });
 }
 
 async function newDeck(page: Page) {

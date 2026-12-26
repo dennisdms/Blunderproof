@@ -10,7 +10,7 @@ async function analyse(page: Page, url: string, opponent: string) {
 		.getByRole('link')
 		.click();
 	await analysisOn(page);
-	await page.getByLabel('Analyse with').selectOption({ label: 'Slow Stockfish' });
+	await page.getByLabel('Engine', { exact: true }).selectOption({ label: 'Slow Stockfish' });
 	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
 	await expect(page.getByRole('status')).toBeVisible();
 }

@@ -442,7 +442,9 @@
 			display: contents;
 		}
 		.group :is(a, button):not(.add) {
-			flex: 1;
+			/* A long label gets more room than a short one, so all seven fit. */
+			flex: 1 1 auto;
+			width: auto;
 			flex-direction: column;
 			justify-content: center;
 			gap: 2px;
@@ -450,7 +452,8 @@
 			padding: 0;
 			border-radius: 1rem;
 			color: var(--fg-muted);
-			font-size: var(--text-xs);
+			font-size: 0.6875rem;
+			line-height: 1.5;
 			font-weight: 500;
 		}
 		.group :is(a, button):not(.add)[aria-current='page'],

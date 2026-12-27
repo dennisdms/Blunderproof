@@ -51,9 +51,13 @@
 
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
 
+{#snippet actions()}
+	<Settings {data} />
+{/snippet}
+
 <div>
 	{#key d.id}
-		<Head id={d.id} bind:status>
+		<Head id={d.id} bind:status actions={data.stats ? undefined : actions}>
 			<nav class="views" aria-label="Views">
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view and filter added -->
 				<a
@@ -72,12 +76,7 @@
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</nav>
-			{#snippet actions()}
-				<Settings {data} />
-			{/snippet}
-		</Head>
-		{#if data.speeds.length > 1 || data.stats}
-			<div class="filters">
+			{#snippet filters()}
 				{#if data.speeds.length > 1}
 					<select
 						aria-label="Time control"
@@ -97,8 +96,8 @@
 						{#each STATS_RANGES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
 					</select>
 				{/if}
-			</div>
-		{/if}
+			{/snippet}
+		</Head>
 	{/key}
 	{#if d.syncError && d.syncErrorAt}
 		<p class="error notice" role="alert">
@@ -258,14 +257,6 @@
 	}
 	.cards :global(.card > p) {
 		margin: 0;
-	}
-	/* What everything below keeps to. */
-	.filters {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin-bottom: var(--space-4);
-		font-size: var(--text-s);
 	}
 	/* Two ways to look at the database, one at a time. */
 	.views {

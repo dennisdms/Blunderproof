@@ -4,20 +4,23 @@
 	import type { SyncStatus } from './sync-status';
 
 	/*
-	 * The top of a database's page: what's given to switch views, and a button to sync now. How a
-	 * sync is going is checked every second while it runs or waits for another database's.
+	 * The top of a database's page: what's given to switch views, and under it the filters, with a
+	 * button to sync now where there are actions. How a sync is going is checked every second while
+	 * it runs or waits for another database's, whether or not the button is there.
 	 */
 
 	interface Props {
 		id: string;
 		status: SyncStatus;
-		/** What goes on the left. */
+		/** What switches views. */
 		children: Snippet;
-		/** More buttons beside Sync. */
+		/** What everything below keeps to. */
+		filters: Snippet;
+		/** More buttons beside Sync; without them, Sync isn't there either. */
 		actions?: Snippet;
 	}
 
-	let { id, status = $bindable(), children, actions }: Props = $props();
+	let { id, status = $bindable(), children, filters, actions }: Props = $props();
 
 	const busy = $derived(Boolean(status.running) || status.queued);
 	let error = $state<string>();
@@ -43,23 +46,24 @@
 
 <div class="head">
 	{@render children()}
-	<div class="actions">
-		{#if error}<span class="error" role="alert">{error}</span>{/if}
-		<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
-		{@render actions?.()}
+	<div class="controls">
+		{@render filters()}
+		{#if actions}
+			<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
+			{@render actions()}
+			{#if error}<span class="error" role="alert">{error}</span>{/if}
+		{/if}
 	</div>
 </div>
 
 <style>
 	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3) var(--space-6);
+		display: grid;
+		justify-items: start;
+		gap: var(--space-4);
 		margin-bottom: var(--space-4);
 	}
-	.actions {
+	.controls {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

@@ -140,7 +140,7 @@
 				<button type="button" onclick={() => (confirming = false)}>Cancel</button>
 			</form>
 		{:else}
-			<button class="link" onclick={() => (confirming = true)}>Delete database</button>
+			<button class="danger" onclick={() => (confirming = true)}>Delete database</button>
 		{/if}
 	</div>
 </div>
@@ -177,10 +177,17 @@
 	@supports (position-area: bottom) {
 		.settings {
 			position-anchor: --database-settings;
-			position-area: bottom span-left;
+			position-area: bottom span-right;
 			position-try-fallbacks: flip-inline;
 			inset: auto;
 			margin: var(--space-2) 0;
+		}
+		/* On a phone it's as wide as the page. */
+		@media (max-width: 640px) {
+			.settings {
+				position-area: bottom span-all;
+				justify-self: center;
+			}
 		}
 	}
 	h2 {
@@ -217,13 +224,25 @@
 		border-top: 1px solid var(--border);
 	}
 	.delete {
+		display: flex;
+		justify-content: flex-end;
 		margin-top: var(--space-3);
 		padding-top: var(--space-3);
 		border-top: 1px solid var(--border);
 	}
+	.delete .danger {
+		border-color: var(--danger);
+		background: var(--danger);
+		color: var(--bg-panel);
+	}
+	.delete .danger:hover {
+		filter: brightness(1.08);
+	}
+	/* Cancel ends up where Delete database was, so a double click deletes nothing. */
 	.delete form {
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: var(--space-2);
 	}
 	.delete span {

@@ -411,7 +411,8 @@
 
 	main {
 		min-width: 0;
-		padding: var(--space-6) var(--space-6) var(--space-12);
+		/* Scrolled to the end, the page's last panel lines up with the sidebar's bottom edge. */
+		padding: var(--space-6) var(--space-6) var(--inset);
 	}
 	/* A board page fits the window: it sizes itself to end just above the bottom edge. */
 	@media (min-width: 761px) {

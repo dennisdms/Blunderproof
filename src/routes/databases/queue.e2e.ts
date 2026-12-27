@@ -28,7 +28,7 @@ test('the jobs show what the server is analysing; waiting analyses can be remove
 	const accuracy = (opponent: string) =>
 		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await page.goto(url);
-	await expect(accuracy('mated')).toHaveText('analysing…');
+	await expect(accuracy('mated')).toHaveText(/^\s*move [1-4] of 4\s*$/);
 	await expect(accuracy('beta')).toHaveText('queued');
 
 	// The sidebar's Jobs button counts them on any page, and pops up the list.

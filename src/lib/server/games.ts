@@ -139,7 +139,13 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 			return {
 				...g,
 				side: playerSide(g, player),
-				analysis: a && { status: a.status, white: a.accuracyWhite, black: a.accuracyBlack },
+				analysis: a && {
+					status: a.status,
+					white: a.accuracyWhite,
+					black: a.accuracyBlack,
+					/** The full move it's on: the first eval is of the position before any move. */
+					move: Math.min(g.moves, Math.max(1, Math.ceil(a.evals / 2)))
+				},
 				review: reviews.get(g.id)
 			};
 		}),
@@ -186,6 +192,7 @@ function analysesShown(db: Db, gameIds: string[], engine: string | null | undefi
 			gameId: analysis.gameId,
 			engineId: analysis.engineId,
 			status: analysis.status,
+			evals: sql<number>`json_array_length(${analysis.evals})`,
 			accuracyWhite: analysis.accuracyWhite,
 			accuracyBlack: analysis.accuracyBlack
 		})

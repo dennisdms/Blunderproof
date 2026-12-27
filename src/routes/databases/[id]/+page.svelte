@@ -182,10 +182,14 @@
 											{/each}
 										</span>
 									{:else if g.analysis}
-										<span class="status" class:error={g.analysis.status === 'failed'}>
-											{{ queued: 'queued', running: 'analysing…', failed: 'failed' }[
-												g.analysis.status
-											]}
+										<span
+											class="status"
+											class:error={g.analysis.status === 'failed'}
+											title={g.analysis.status === 'running' ? 'Analysing' : undefined}
+										>
+											{g.analysis.status === 'running'
+												? `move ${g.analysis.move} of ${g.moves}`
+												: g.analysis.status}
 										</span>
 									{:else}
 										<span class="muted">—</span>

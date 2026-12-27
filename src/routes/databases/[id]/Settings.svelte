@@ -177,7 +177,7 @@
 	@supports (position-area: bottom) {
 		.settings {
 			position-anchor: --database-settings;
-			position-area: bottom span-right;
+			position-area: bottom span-left;
 			position-try-fallbacks: flip-inline;
 			inset: auto;
 			margin: var(--space-2) 0;

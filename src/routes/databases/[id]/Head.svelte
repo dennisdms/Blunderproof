@@ -5,7 +5,7 @@
 
 	/*
 	 * The top of a database's page: what's given to switch views, and under it the filters, with a
-	 * button to sync now where there are actions. How a sync is going is checked every second while
+	 * button to sync now on the right where there are actions. How a sync is going is checked every second while
 	 * it runs or waits for another database's, whether or not the button is there.
 	 */
 
@@ -49,9 +49,11 @@
 	<div class="controls">
 		{@render filters()}
 		{#if actions}
-			<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
-			{@render actions()}
-			{#if error}<span class="error" role="alert">{error}</span>{/if}
+			<div class="actions">
+				{#if error}<span class="error" role="alert">{error}</span>{/if}
+				<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
+				{@render actions()}
+			</div>
 		{/if}
 	</div>
 </div>
@@ -64,10 +66,17 @@
 		margin-bottom: var(--space-4);
 	}
 	.controls {
+		justify-self: stretch;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 		font-size: var(--text-s);
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-left: auto;
 	}
 </style>

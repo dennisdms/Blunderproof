@@ -25,7 +25,7 @@
 	let review = $state(false);
 </script>
 
-<div class="page">
+<div>
 	<p class="crumb"><a href={resolve('/databases')}>Databases</a> /</p>
 	<h1>New database</h1>
 
@@ -51,14 +51,16 @@
 		</fieldset>
 
 		<div class="panel">
-			<label class="field">
-				<span>{source.name} username</span>
-				<input name="username" bind:value={username} required autocomplete="off" />
-			</label>
-			<label class="field">
-				<span>Name <span class="muted">(optional)</span></span>
-				<input name="name" bind:value={name} placeholder="The username" />
-			</label>
+			<div class="names">
+				<label class="field">
+					<span>{source.name} username</span>
+					<input name="username" bind:value={username} required autocomplete="off" />
+				</label>
+				<label class="field">
+					<span>Name <span class="muted">(optional)</span></span>
+					<input name="name" bind:value={name} placeholder="The username" />
+				</label>
+			</div>
 			<fieldset class="classes">
 				<legend>Time controls</legend>
 				{#each source.timeClasses as c (c)}
@@ -110,9 +112,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 36rem;
-	}
 	.crumb {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-s);
@@ -170,6 +169,11 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-l);
 		background: var(--bg-panel);
+	}
+	.names {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+		gap: var(--space-4);
 	}
 	.field {
 		display: grid;

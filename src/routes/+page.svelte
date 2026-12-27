@@ -283,7 +283,6 @@
 <style>
 	.home {
 		container-type: inline-size;
-		max-width: 84rem;
 	}
 	h1 {
 		margin: 0;
@@ -437,7 +436,7 @@
 	}
 	.boards {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 7.5rem));
+		grid-template-columns: repeat(5, minmax(0, 11rem));
 		gap: var(--space-3);
 	}
 	.boards a {

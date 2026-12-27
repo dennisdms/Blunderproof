@@ -122,7 +122,6 @@
 	/** The bar below the board, if the page puts anything there. */
 	const below = $derived(player ? PLAYER : caption || corner ? BAR : 0);
 	const PANEL_MIN = 300;
-	const PANEL_MAX = 440;
 	const STACKED = 760;
 
 	let study: HTMLElement | undefined = $state();
@@ -160,17 +159,15 @@
 		const wide = room - evalWidth - GAP - PANEL_MIN;
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
-	const panel = $derived(
-		Math.max(PANEL_MIN, Math.min(PANEL_MAX, board * 0.55, room - evalWidth - GAP - board))
-	);
+	/** The panel takes all the board leaves. */
+	const panel = $derived(Math.max(PANEL_MIN, room - evalWidth - GAP - board));
 	const width = $derived(evalWidth + board + GAP + panel);
-	const shift = $derived(Math.max(0, (room - width) / 2));
 	const size = $derived(
 		room <= 0
 			? undefined
 			: stacked
 				? `--board-size: ${board}px`
-				: `--board-size: ${board}px; --panel: ${panel}px; --below: ${below}px; width: ${width}px; margin-left: ${shift}px`
+				: `--board-size: ${board}px; --panel: ${panel}px; --below: ${below}px; width: ${width}px`
 	);
 
 	// The widget under the open tab: as tall as it's dragged to, leaving room for the tab.

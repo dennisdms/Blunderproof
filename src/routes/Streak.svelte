@@ -80,7 +80,7 @@
 	.calendar {
 		flex: 1;
 		min-width: 0;
-		max-width: 34rem;
+		max-width: 44rem;
 		display: grid;
 		grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
 		gap: 3px;

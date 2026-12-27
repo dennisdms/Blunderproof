@@ -304,7 +304,6 @@
 		margin-left: var(--space-2);
 	}
 	.done {
-		max-width: var(--measure);
 		margin-top: var(--space-6);
 		padding: var(--space-4) var(--space-6);
 		border: 1px solid var(--border);

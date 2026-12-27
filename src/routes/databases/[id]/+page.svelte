@@ -51,7 +51,7 @@
 
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
 
-<div class="page">
+<div>
 	{#key d.id}
 		<Head id={d.id} bind:status>
 			<nav class="views" aria-label="Views">
@@ -235,9 +235,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 84rem;
-	}
 	.notice {
 		margin: 0 0 var(--space-4);
 		font-size: var(--text-s);

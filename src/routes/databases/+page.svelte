@@ -16,7 +16,7 @@
 	});
 </script>
 
-<div class="page">
+<div>
 	<h1>Databases</h1>
 	<p class="intro muted">
 		A database is a collection of games to review, like one Chess.com player’s: yours, a student’s,
@@ -55,9 +55,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 64rem;
-	}
 	.intro {
 		margin-top: 0;
 	}

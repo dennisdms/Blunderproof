@@ -7,7 +7,7 @@
 	let { form }: PageProps = $props();
 </script>
 
-<div class="page">
+<div>
 	<div class="head">
 		<Back href={resolve('/decks/(library)/[[id]]', {})} label="All decks" />
 		<h2>New deck</h2>
@@ -65,9 +65,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 36rem;
-	}
 	.head {
 		display: flex;
 		align-items: center;

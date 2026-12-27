@@ -8,7 +8,7 @@
 
 <svelte:head><title>Settings · Blunderproof</title></svelte:head>
 
-<div class="page">
+<div>
 	<h1>Settings</h1>
 
 	<div class="cards">
@@ -69,9 +69,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 64rem;
-	}
 	.cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));

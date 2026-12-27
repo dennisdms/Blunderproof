@@ -24,11 +24,9 @@
 
 <svelte:head><title>Inbox · Blunderproof</title></svelte:head>
 
-<div class="page">
-	<div class="bar">
-		<h1>Inbox</h1>
-		<GameFilter filter={data.filter} label="Filter games" />
-	</div>
+<div>
+	<h1>Inbox</h1>
+	<GameFilter filter={data.filter} label="Filter games" />
 
 	{#if data.inbox.length === 0}
 		{#if filtered}
@@ -87,20 +85,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 64rem;
-	}
-	.bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
-	}
-	h1 {
-		margin: 0;
-	}
 	.items {
 		list-style: none;
 		margin: 0;

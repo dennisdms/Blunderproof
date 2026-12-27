@@ -26,21 +26,19 @@
 
 <svelte:head><title>Reviews · Blunderproof</title></svelte:head>
 
-<div class="page">
-	<div class="bar">
-		<h1>Reviews</h1>
-		{#if filtered || data.reviews.length > 0}
-			<GameFilter filter={data.filter} label="Find a review">
-				<input
-					type="search"
-					name="q"
-					aria-label="Search opponents and notes"
-					placeholder="Search opponents and notes"
-					value={data.filter.text ?? ''}
-				/>
-			</GameFilter>
-		{/if}
-	</div>
+<div>
+	<h1>Reviews</h1>
+	{#if filtered || data.reviews.length > 0}
+		<GameFilter filter={data.filter} label="Find a review">
+			<input
+				type="search"
+				name="q"
+				aria-label="Search opponents and notes"
+				placeholder="Search opponents and notes"
+				value={data.filter.text ?? ''}
+			/>
+		</GameFilter>
+	{/if}
 
 	{#if data.reviews.length > 0}
 		<ul class="card items" aria-label="Reviews">
@@ -84,20 +82,6 @@
 </div>
 
 <style>
-	.page {
-		max-width: 64rem;
-	}
-	.bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
-	}
-	h1 {
-		margin: 0;
-	}
 	input {
 		width: 15rem;
 		max-width: 100%;

@@ -1,9 +1,9 @@
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Move } from 'chessops/types';
-import { makeUci } from 'chessops/util';
 import { whiteWin, type PositionEval } from './review';
 import { acceptable, type TopLine } from './targets';
+import { engineUci } from './uci';
 
 /*
  * Judging a move you play in a review with an engine on the server.
@@ -34,7 +34,7 @@ export async function judgeMove(
 	best: TopLine,
 	move: Move
 ): Promise<{ ok: boolean; after?: PositionEval }> {
-	if (best.pv[0] === makeUci(move)) return { ok: true };
+	if (best.pv[0] === engineUci(pos, move)) return { ok: true };
 	const next = pos.clone();
 	next.play(move);
 	const after = await evaluate(engine, next);

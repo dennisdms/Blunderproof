@@ -1,7 +1,7 @@
-import type { Position } from 'chessops/chess';
+import { castlingSide, type Position } from 'chessops/chess';
 import { makeSanAndPlay } from 'chessops/san';
-import type { Color } from 'chessops/types';
-import { parseUci } from 'chessops/util';
+import type { Color, Move } from 'chessops/types';
+import { makeUci, parseUci } from 'chessops/util';
 
 /*
  * Reading what a UCI engine says about a position: its evaluation and best lines.
@@ -66,6 +66,17 @@ export function formatScore(score: Score): string {
 	if ('mate' in score) return `${score.mate < 0 ? '−' : ''}M${Math.abs(score.mate)}`;
 	const pawns = (Math.abs(score.cp) / 100).toFixed(2);
 	return score.cp > 0 ? `+${pawns}` : score.cp < 0 ? `−${pawns}` : pawns;
+}
+
+/**
+ * A move in `pos` as engines write it. Only castling differs: chessops has the king take its own
+ * rook (e1h1), engines have it go two squares (e1g1).
+ */
+export function engineUci(pos: Position, move: Move): string {
+	const side = castlingSide(pos, move);
+	if (!side || !('from' in move)) return makeUci(move);
+	const rank = move.from - (move.from % 8);
+	return makeUci({ from: move.from, to: rank + (side === 'h' ? 6 : 2) });
 }
 
 /** The line's moves as SAN, stopping at the first one that isn't legal. */

@@ -9,10 +9,8 @@
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
 	import { between } from '#lib/lines.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
-	import { formatScore, winPercent } from '#lib/uci.js';
-	import { normalizeMove } from 'chessops/chess';
+	import { engineUci, formatScore, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
-	import { makeUci, parseUci } from 'chessops/util';
 	import AnalysisTab from './AnalysisTab.svelte';
 	import Board, { MOST_STEPS } from './Board.svelte';
 	import EvalBar from './EvalBar.svelte';
@@ -364,11 +362,7 @@
 		const after: PositionEval | undefined = outcome
 			? { end: outcome.winner ?? 'draw' }
 			: analysis?.evals[makeFen(position.pos.toSetup())];
-		// Engines write castling as the king's two steps, the tree as the king taking its rook.
-		const top = evalBefore.pv?.[0] && parseUci(evalBefore.pv[0]);
-		const best =
-			Boolean(top) &&
-			makeUci(normalizeMove(before.pos, top as Move)) === makeUci(position.lastMove);
+		const best = evalBefore.pv?.[0] === engineUci(before.pos, position.lastMove);
 		const v = verdict(before.pos.turn, evalBefore, after, best);
 		return v && markOf(v.class);
 	});

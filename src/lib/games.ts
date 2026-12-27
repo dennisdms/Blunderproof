@@ -4,6 +4,7 @@ import { emptyHeaders, makePgn, parseComment, parsePgn, startingPosition } from 
 import { makeSan, parseSan } from 'chessops/san';
 import { makeUci } from 'chessops/util';
 import type { MoveNode, Tree } from './tree';
+import { engineUci } from './uci';
 
 /** A game read from PGN: its players, result and main line. */
 export interface ParsedGame {
@@ -174,7 +175,7 @@ export function formatClock(s: number | undefined): string {
 		: `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-/** A game's moves as UCI, and the position before each move and after the last, as FEN. */
+/** A game's moves as engines write them, and the position before each move and after the last, as FEN. */
 export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 	const pos = Chess.default();
 	const ucis: string[] = [];
@@ -182,7 +183,7 @@ export function replay(sans: string[]): { ucis: string[]; fens: string[] } {
 	for (const san of sans) {
 		const move = parseSan(pos, san);
 		if (!move) break;
-		ucis.push(makeUci(move));
+		ucis.push(engineUci(pos, move));
 		pos.play(move);
 		fens.push(makeFen(pos.toSetup()));
 	}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clocksAt, formatClock, formatTimeControl, gameTree, moveTimes, parseGames } from './games';
+import {
+	clocksAt,
+	formatClock,
+	formatTimeControl,
+	gameTree,
+	moveTimes,
+	parseGames,
+	replay
+} from './games';
+import { judge } from './review';
 
 const CHESSCOM = `[Event "Live Chess"]
 [Site "Chess.com"]
@@ -101,6 +110,20 @@ describe('moveTimes', () => {
 	it('knows nothing without clocks, or for daily games', () => {
 		expect(moveTimes(null, '180+2')).toEqual([]);
 		expect(moveTimes([86000], '1/86400')).toEqual([]);
+	});
+});
+
+describe('replay', () => {
+	it('writes castling as engines do, so it can be the best move', () => {
+		const short = replay('e4 e5 Nf3 Nf6 Bc4 Bc5 O-O O-O'.split(' '));
+		expect(short.ucis.slice(-2)).toEqual(['e1g1', 'e8g8']);
+		const long = replay('d4 d5 Nc3 Nc6 Bf4 Bf5 Qd2 Qd7 O-O-O O-O-O'.split(' '));
+		expect(long.ucis.slice(-2)).toEqual(['e1c1', 'e8c8']);
+		const evals = short.fens.map((_, i) => ({
+			score: { cp: 20 },
+			pv: i === 6 ? ['e1g1'] : ['a2a3']
+		}));
+		expect(judge(short.ucis, evals, 0)[6]?.class).toBe('best');
 	});
 });
 

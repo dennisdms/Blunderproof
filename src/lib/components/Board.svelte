@@ -14,7 +14,8 @@
 	import { chessgroundDests } from 'chessops/compat';
 	import { makeFen } from 'chessops/fen';
 	import type { Color, Move } from 'chessops/types';
-	import { makeSquare, parseSquare } from 'chessops/util';
+	import { makeSquare, opposite, parseSquare, squareFile, squareRank } from 'chessops/util';
+	import type { Mark } from '#lib/game-report.js';
 	import { Glide } from '#lib/glide.js';
 	import { makeShape, parseShape, type Shape, type ShapeColor } from '#lib/shapes.js';
 	import 'chessground/assets/chessground.base.css';
@@ -33,6 +34,8 @@
 		/** Makes `shapes` editable: right-click to draw, with Shift/Alt for other colors. */
 		onshapes?: (shapes: Shape[]) => void;
 		onmove?: (move: Move) => void;
+		/** How good the last move was, as a badge on the piece that made it. */
+		mark?: Mark;
 	}
 
 	let {
@@ -43,7 +46,8 @@
 		preview = [],
 		shapes = [],
 		onshapes,
-		onmove
+		onmove,
+		mark
 	}: Props = $props();
 
 	let cg: Api | undefined;
@@ -166,6 +170,8 @@
 	let pending: Position[] | undefined;
 	/** The position being glided to. */
 	let target: string | undefined;
+	/** Whether pieces are on their way: the badge waits for its piece to land. */
+	let gliding = $state(false);
 
 	/** Has the pieces glide to the position set right after, through these on the way there. */
 	export function glideThrough(positions: Position[]) {
@@ -178,12 +184,14 @@
 	function finishGlide() {
 		if (target === undefined) return;
 		target = undefined;
+		gliding = false;
 		glide?.stop();
 		cg?.set(config());
 	}
 
 	function startGlide(via: Position[], fen: string) {
 		target = fen;
+		gliding = true;
 		glide?.start(
 			[
 				...via.map((p) => () => cg?.set({ ...placement(p), drawable: { autoShapes: [] } })),
@@ -238,14 +246,55 @@
 		}
 		if (target !== undefined) glide?.stop();
 		target = undefined;
+		gliding = false;
 		cg?.set(next);
+	});
+
+	/** The badge's center, in % of the board: the top right corner of the moved piece's square. */
+	const badge = $derived.by(() => {
+		if (!mark || !lastMove) return;
+		// Castling is stored as the king taking its rook, whose square is then empty.
+		const square = pos.board.has(lastMove.to) ? lastMove.to : pos.board.kingOf(opposite(pos.turn));
+		if (square === undefined) return;
+		const [file, rank] = [squareFile(square), squareRank(square)];
+		const [col, row] = orientation === 'white' ? [file, 7 - rank] : [7 - file, rank];
+		// Kept whole at the board's edges.
+		return { x: Math.min(97, (col + 0.95) * 12.5), y: Math.max(3, (row + 0.05) * 12.5) };
 	});
 </script>
 
 <!-- chessground draws coordinates only when created, so the setting shows or hides them instead. -->
-<div class="board" class:bare={page.data.coordinates === false} {@attach board}></div>
+<div class="frame">
+	<div class="board" class:bare={page.data.coordinates === false} {@attach board}></div>
+	{#if mark && badge && !gliding}
+		<span
+			class="badge class-icon {mark.id}"
+			role="img"
+			aria-label={mark.label}
+			style:left="{badge.x}%"
+			style:top="{badge.y}%"
+		>
+			{mark.symbol}
+		</span>
+	{/if}
+</div>
 
 <style>
+	.frame {
+		position: relative;
+		container-type: inline-size;
+	}
+	.badge {
+		position: absolute;
+		/* Over the pieces, but under one being dragged. */
+		z-index: 4;
+		translate: -50% -50%;
+		width: 1.6em;
+		height: 1.6em;
+		font-size: 3.6cqi;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+		pointer-events: none;
+	}
 	.board {
 		--coord-on-light: #6f4529;
 		--coord-on-dark: #ebd5b3;

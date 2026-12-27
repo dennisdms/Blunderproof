@@ -387,7 +387,7 @@ input[type='checkbox'].switch:checked::after {
 	}
 }
 
-/* A move's class as a small round icon, like a chess site's: warm for good moves, hot for bad. */
+/* A move's class as a small round icon, like a chess site's: green for good moves, hot for bad. */
 .class-icon {
 	display: inline-grid;
 	place-items: center;
@@ -405,10 +405,10 @@ input[type='checkbox'].switch:checked::after {
 	background: #a89984;
 }
 .class-icon.best {
-	background: #fabd2f;
+	background: #b8bb26;
 }
 .class-icon.excellent {
-	background: #d79921;
+	background: #98971a;
 }
 .class-icon.good {
 	background: #928374;

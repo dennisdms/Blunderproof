@@ -80,6 +80,65 @@ test('install Stockfish and analyse a deck with it', async ({ page }) => {
 	expect((await lines.boundingBox())!.height).toBe(height);
 });
 
+test('with analysis on, a badge on the moved piece says how good the move was', async ({
+	page
+}) => {
+	await install(page, 'Fake Stockfish');
+	await newDeck(page);
+	await pick(page, 'Fake Stockfish');
+	const toggle = page.getByRole('switch', { name: 'Analysis' });
+	if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+	await expect(page.getByRole('list', { name: 'Engine lines' })).toContainText('+0.35');
+
+	const badge = page.locator('.badge');
+	await expect(badge).toHaveCount(0);
+	await click(page, 'e2');
+	await click(page, 'e4');
+	await expect(badge).toHaveAttribute('aria-label', 'Best');
+	// The board takes the next move once it shows the last one.
+	const play = async (from: string, to: string, san = to) => {
+		await click(page, from);
+		await click(page, to);
+		await expect(page.locator('.annotate .selected')).toContainText(san);
+	};
+	await play('e7', 'e5');
+	await play('g1', 'f3');
+	await play('d8', 'h4');
+	await expect(badge).toHaveAttribute('aria-label', 'Blunder');
+	await expect(badge).toHaveText('??');
+	// It sits by the queen, on h4.
+	const board = (await page.locator('cg-board').boundingBox())!;
+	const box = (await badge.boundingBox())!;
+	expect((box.x - board.x) / board.width).toBeGreaterThan(7 / 8);
+	expect((box.y + box.height / 2 - board.y) / board.height).toBeCloseTo(4 / 8, 1);
+
+	// Off, it goes; back on, the move is judged though the engine never saw the position before it.
+	await toggle.click();
+	await expect(badge).toHaveCount(0);
+	await toggle.click();
+	await expect(badge).toHaveAttribute('aria-label', 'Blunder');
+
+	// Castling puts it by the king, on g1.
+	await page.keyboard.press('ArrowLeft');
+	await expect(page.locator('.annotate .selected')).toContainText('f3');
+	await play('b8', 'c6');
+	await play('f1', 'c4');
+	await play('g8', 'f6');
+	await play('e1', 'g1', 'O-O');
+	await expect
+		.poll(async () => {
+			const b = await badge.boundingBox();
+			return b && Math.round(((b.x + b.width / 2 - board.x) / board.width) * 8);
+		})
+		.toBe(7);
+	await expect
+		.poll(async () => {
+			const b = await badge.boundingBox();
+			return b && Math.round(((b.y + b.height / 2 - board.y) / board.height) * 8);
+		})
+		.toBe(7);
+});
+
 test('install Maia and see the moves players at a rating are likely to make', async ({ page }) => {
 	await install(page, 'Fake Maia');
 	await newDeck(page);

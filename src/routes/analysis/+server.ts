@@ -8,7 +8,8 @@ const KEEP_ALIVE_MS = 20_000;
 
 /**
  * Starts an engine and streams what it finds as server-sent events: `ready` with the session to
- * post positions to, `info` with each line of output, and `failed`. Closing the stream stops it.
+ * post positions to, `info` with each line of output, `done` when a
+ * position's search ends, and `failed`. Closing the stream stops it.
  */
 export const GET: RequestHandler = ({ url, request }) => {
 	const found = findEngines(ENGINES_DIR).find((e) => e.id === url.searchParams.get('engine'));
@@ -53,6 +54,7 @@ export const GET: RequestHandler = ({ url, request }) => {
 				(e) => {
 					if (e.type === 'ready') send('ready', { session: s.id });
 					else if (e.type === 'info') send('info', { fen: e.fen, line: e.line });
+					else if (e.type === 'done') send('done', { fen: e.fen });
 					else if (e.type === 'failed') {
 						send('failed', { error: e.error });
 						end();

@@ -1,4 +1,8 @@
 import type { Color } from 'chessops/types';
+import type { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
+import { evaluate } from './evaluate';
+import type { PositionEval } from './review';
 import type { EngineRef } from './study';
 import { parseInfo, parseMoveStat, type EngineLine } from './uci';
 
@@ -12,6 +16,9 @@ interface Position {
 	turn: Color;
 }
 
+/** How deep a search goes before its eval is good enough to judge a move by. */
+const JUDGING_DEPTH = 10;
+
 export class Analysis {
 	status = $state<'starting' | 'ready' | 'error'>('starting');
 	error = $state<string>();
@@ -19,6 +26,8 @@ export class Analysis {
 	lines = $state<EngineLine[]>([]);
 	/** For human-like engines: the moves people are likely to play there, most likely first. */
 	likely = $state<{ uci: string; percent: number }[]>([]);
+	/** What the engine made of each position it has looked at long enough, by FEN, to judge moves. */
+	evals = $state<Record<string, PositionEval>>({});
 	depth = $derived(Math.max(0, ...this.lines.filter(Boolean).map((l) => l.depth)));
 
 	#source: EventSource;
@@ -54,7 +63,14 @@ export class Analysis {
 				return;
 			}
 			const parsed = parseInfo(line, this.#position.turn);
-			if (parsed) this.lines[parsed.rank - 1] = parsed;
+			if (!parsed) return;
+			this.lines[parsed.rank - 1] = parsed;
+			if (parsed.rank === 1 && parsed.depth >= JUDGING_DEPTH) this.evals[fen] = parsed;
+		});
+		// A search can end short of the judging depth, if the server is set to; that's its verdict.
+		this.#source.addEventListener('done', (e) => {
+			const { fen } = JSON.parse((e as MessageEvent<string>).data) as { fen: string };
+			if (fen === this.#position?.fen && this.lines[0]) this.evals[fen] ??= this.lines[0];
 		});
 		this.#source.addEventListener('failed', (e) => {
 			const { error } = JSON.parse((e as MessageEvent<string>).data) as { error: string };
@@ -72,6 +88,16 @@ export class Analysis {
 		this.lines = [];
 		this.likely = [];
 		this.#post();
+	}
+
+	/** Finds the eval of a position the board didn't stay on long enough, beside the live analysis. */
+	async lookUp(pos: Chess) {
+		try {
+			const found = await evaluate(this.engine.id, pos);
+			this.evals[makeFen(pos.toSetup())] ??= found;
+		} catch {
+			// The move just goes unmarked.
+		}
 	}
 
 	dispose() {

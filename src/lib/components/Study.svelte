@@ -3,12 +3,16 @@
 	import type { Color, Move } from 'chessops/types';
 	import { onMount, type Snippet } from 'svelte';
 	import { Analysis } from '#lib/analysis.svelte.js';
+	import { markOf, type Mark } from '#lib/game-report.js';
+	import { verdict, type PositionEval } from '#lib/review.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
 	import { between } from '#lib/lines.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { formatScore, winPercent } from '#lib/uci.js';
+	import { normalizeMove } from 'chessops/chess';
 	import { makeFen } from 'chessops/fen';
+	import { makeUci, parseUci } from 'chessops/util';
 	import AnalysisTab from './AnalysisTab.svelte';
 	import Board, { MOST_STEPS } from './Board.svelte';
 	import EvalBar from './EvalBar.svelte';
@@ -73,8 +77,8 @@
 		rememberAnalysis?: boolean;
 		/** An eval to show in the eval bar while analysis is on, until the live engine has one. */
 		evaluation?: { win: number; label: string };
-		/** A mark after a move in the move list. */
-		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
+		/** A move's mark, for the move list and, with analysis on, the board. */
+		mark?: (path: Path) => Mark | undefined;
 		/** How long a move took, in seconds, for the move list. */
 		spent?: (path: Path) => number | undefined;
 	}
@@ -336,6 +340,38 @@
 		// The stored eval stands in until the live engine has one.
 		return best ? { win: winPercent(best), label: formatScore(best) } : stored;
 	});
+
+	// How good the move on the board was: the page's own mark, or else what the live engine makes of
+	// the positions before and after it.
+	const given = $derived(analysisOn ? mark?.(path) : undefined);
+	const before = $derived.by(() => {
+		if (!live || given || path.length === 0) return undefined;
+		const { pos } = positionAt(tree, path.slice(0, -1));
+		return { pos, fen: makeFen(pos.toSetup()) };
+	});
+	const evalBefore = $derived(before && analysis?.evals[before.fen]);
+	// Usually the engine saw the position before the move while it was on the board. If not, e.g.
+	// after a quick reply or a jump into a line, it's looked up once the board rests.
+	$effect(() => {
+		if (!before || evalBefore || analysis?.status !== 'ready') return;
+		const [a, { pos }] = [analysis, before];
+		const timer = setTimeout(() => void a.lookUp(pos), 300);
+		return () => clearTimeout(timer);
+	});
+	const boardMark = $derived.by(() => {
+		if (given) return given;
+		if (!before || !evalBefore || !position.lastMove) return undefined;
+		const after: PositionEval | undefined = outcome
+			? { end: outcome.winner ?? 'draw' }
+			: analysis?.evals[makeFen(position.pos.toSetup())];
+		// Engines write castling as the king's two steps, the tree as the king taking its rook.
+		const top = evalBefore.pv?.[0] && parseUci(evalBefore.pv[0]);
+		const best =
+			Boolean(top) &&
+			makeUci(normalizeMove(before.pos, top as Move)) === makeUci(position.lastMove);
+		const v = verdict(before.pos.turn, evalBefore, after, best);
+		return v && markOf(v.class);
+	});
 </script>
 
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
@@ -389,6 +425,7 @@
 			{shapes}
 			{onshapes}
 			{onmove}
+			mark={boardMark}
 		/>
 	</div>
 	<!-- On a phone, the steps and the page's actions go right under the board, so the main flow

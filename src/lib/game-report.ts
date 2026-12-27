@@ -23,6 +23,14 @@ export const SYMBOLS: Record<MoveClass, string> = {
 
 const classOf = (id: MoveClass) => CLASSES.find((c) => c.id === id)!;
 
+/** What marks a move of a class, in the move list and on the board. */
+export interface Mark {
+	id: string;
+	label: string;
+	symbol: string;
+}
+export const markOf = (id: MoveClass): Mark => ({ ...classOf(id), symbol: SYMBOLS[id] });
+
 /** What an engine's evals, as many as there are yet, say of a game: for its graph, table and marks. */
 export function gameReport(ucis: string[], evals: PositionEval[], bookPlies: number) {
 	const verdicts = judge(ucis, evals, bookPlies);
@@ -56,7 +64,7 @@ export function gameReport(ucis: string[], evals: PositionEval[], bookPlies: num
 		mark: (path: Path) => {
 			if (path.length === 0 || path.some((i) => i !== 0)) return undefined;
 			const v = verdicts[path.length - 1];
-			return v && { id: v.class, label: classOf(v.class).label, symbol: SYMBOLS[v.class] };
+			return v && markOf(v.class);
 		},
 		/** The eval at a ply, for the eval bar. */
 		evaluation: (ply: number | undefined) => {

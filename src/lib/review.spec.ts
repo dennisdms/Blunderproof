@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameAccuracy, judge, moveAccuracy, whiteWin, type PositionEval } from './review';
+import { gameAccuracy, judge, moveAccuracy, verdict, whiteWin, type PositionEval } from './review';
 
 const cp = (n: number, pv?: string[]): PositionEval => ({ score: { cp: n }, pv });
 
@@ -49,6 +49,15 @@ describe('judge', () => {
 		const [, black] = judge(['e2e4', 'f7f6'], [cp(0), cp(30), cp(400)], 0);
 		expect(black?.class).toBe('blunder');
 		expect(black?.loss).toBeGreaterThan(20);
+	});
+});
+
+describe('verdict', () => {
+	it('judges one move for its mover once both evals are in', () => {
+		expect(verdict('black', cp(0), cp(900), false)?.class).toBe('blunder');
+		expect(verdict('white', cp(0), cp(900), false)?.class).toBe('excellent');
+		expect(verdict('white', cp(30), cp(20), true)?.class).toBe('best');
+		expect(verdict('white', cp(30), undefined, true)).toBeUndefined();
 	});
 });
 

@@ -59,26 +59,39 @@ export function judge(
 	bookPlies: number
 ): (MoveVerdict | undefined)[] {
 	return moves.map((uci, i) => {
-		const before = evals[i] && whiteWin(evals[i]);
-		const after = evals[i + 1] && whiteWin(evals[i + 1]);
-		if (before === undefined || after === undefined) return undefined;
-		const white = i % 2 === 0;
-		const loss = Math.max(0, white ? before - after : after - before);
-		const accuracy = moveAccuracy(loss);
-		if (i < bookPlies) return { class: 'book', loss, accuracy };
-		if (evals[i].pv?.[0] === uci) return { class: 'best', loss, accuracy };
-		const cls: MoveClass =
-			loss < 2
-				? 'excellent'
-				: loss < 5
-					? 'good'
-					: loss < 10
-						? 'inaccuracy'
-						: loss < 20
-							? 'mistake'
-							: 'blunder';
-		return { class: cls, loss, accuracy };
+		const best = evals[i]?.pv?.[0] === uci;
+		const v = verdict(i % 2 === 0 ? 'white' : 'black', evals[i], evals[i + 1], best);
+		return v && i < bookPlies ? { ...v, class: 'book' } : v;
 	});
+}
+
+/**
+ * The verdict on one move by `mover`, given the evals before and after it and whether it was the
+ * engine's `best` move; undefined while either eval is missing.
+ */
+export function verdict(
+	mover: Color,
+	before: PositionEval | undefined,
+	after: PositionEval | undefined,
+	best: boolean
+): MoveVerdict | undefined {
+	const from = before && whiteWin(before);
+	const to = after && whiteWin(after);
+	if (from === undefined || to === undefined) return undefined;
+	const loss = Math.max(0, mover === 'white' ? from - to : to - from);
+	const accuracy = moveAccuracy(loss);
+	if (best) return { class: 'best', loss, accuracy };
+	const cls: MoveClass =
+		loss < 2
+			? 'excellent'
+			: loss < 5
+				? 'good'
+				: loss < 10
+					? 'inaccuracy'
+					: loss < 20
+						? 'mistake'
+						: 'blunder';
+	return { class: cls, loss, accuracy };
 }
 
 /** Lichess's accuracy for a move that gave away `loss` of the mover's winning chances. */

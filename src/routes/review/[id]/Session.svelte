@@ -164,6 +164,11 @@
 	const times = moveTimes(g.clocks, g.timeControl);
 	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
 
+	/** A finished review has nothing to show there once its database is deleted and no game is next. */
+	const hasFooter = $derived(
+		Boolean(status !== 'reviewed' || review.databaseId || data.next || problem)
+	);
+
 	const tabs = $derived<StudyTab[]>([
 		{
 			id: 'moves',
@@ -283,8 +288,6 @@
 				<button class="primary" onclick={finish} disabled={finishing}>Save</button>
 			{:else if data.next}
 				<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
-			{:else}
-				<a class="button primary" href={resolve('/inbox')}>Back to Inbox</a>
 			{/if}
 		</div>
 	{/if}
@@ -302,7 +305,7 @@
 	{spent}
 	startNoted={Boolean(notes[0]?.trim())}
 	widget={noteBox}
-	{footer}
+	footer={hasFooter ? footer : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}

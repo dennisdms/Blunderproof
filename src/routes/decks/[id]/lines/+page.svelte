@@ -4,7 +4,7 @@
 	import San from '#lib/components/San.svelte';
 	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
-	import type { Tab } from '#lib/study.js';
+	import type { StudyTab, Tab } from '#lib/study.js';
 	import { branchBefore, lineStarts, planLines, yourTurn } from '#lib/lines.js';
 	import { Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, positionKey, sansAt, type MoveNode, type Path } from '#lib/tree.js';
@@ -46,6 +46,10 @@
 	/** Whether you asked to see the book move after a miss. */
 	let revealed = $state(false);
 	let tab = $state<Tab>('moves');
+	const tabs: StudyTab[] = [
+		{ id: 'notes', label: 'Notes', content: notes },
+		{ id: 'moves', label: 'Moves' }
+	];
 	/** The position on the board while looking back; null follows play. */
 	let view = $state<Path | null>(null);
 	let misses = $state<Miss[]>([]);
@@ -205,6 +209,17 @@
 	</div>
 {/snippet}
 
+{#snippet notes()}
+	{#if shownMove?.comment}
+		<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
+	{:else if !hasNotes(shownMove)}
+		<p class="muted">No note on this move.</p>
+	{/if}
+	{#if live && revealed && expected?.comment}
+		<p class="comment"><San san={expected.san} />: {expected.comment}</p>
+	{/if}
+{/snippet}
+
 {#if current}
 	<Study
 		top={head}
@@ -212,6 +227,7 @@
 		path={shownPath}
 		onselect={select}
 		{color}
+		{tabs}
 		bind:tab
 		actions={(atBranch && !atEnd) || (live && ((played && expected) || atEnd)) || saveError
 			? actions
@@ -222,18 +238,7 @@
 		hint={live ? hint : undefined}
 		shapes={tab === 'notes' ? shownMove?.shapes : []}
 		onmove={live && mine && !atEnd ? onmove : undefined}
-	>
-		{#snippet notes()}
-			{#if shownMove?.comment}
-				<p class="comment"><San san={shownMove.san} />: {shownMove.comment}</p>
-			{:else if !hasNotes(shownMove)}
-				<p class="muted">No note on this move.</p>
-			{/if}
-			{#if live && revealed && expected?.comment}
-				<p class="comment"><San san={expected.san} />: {expected.comment}</p>
-			{/if}
-		{/snippet}
-	</Study>
+	/>
 {:else}
 	<div class="bare">{@render head()}</div>
 	<div class="done">

@@ -9,7 +9,7 @@
 	import { gameReport } from '#lib/game-report.js';
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { NoteKeeper } from '#lib/note-keeper.js';
-	import type { Tab } from '#lib/study.js';
+	import type { StudyTab, Tab } from '#lib/study.js';
 	import type { MoveNode, Path } from '#lib/tree.js';
 	import type { PageData, SubmitFunction } from './$types';
 
@@ -164,6 +164,15 @@
 	const times = moveTimes(g.clocks, g.timeControl);
 	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
 
+	const tabs = $derived<StudyTab[]>([
+		{
+			id: 'moves',
+			label: 'Moves',
+			content: (status === 'reviewed' && !nothing) || data.reviews.length ? reviews : undefined
+		},
+		{ id: 'analysis', label: 'Analysis', content: gameTab }
+	]);
+
 	const day = (d: Date) =>
 		d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 	/** How one of the game's other reviews went, in a few words. */
@@ -287,11 +296,11 @@
 	onselect={(p: Path) => (path = p)}
 	color={side}
 	follow={mainLine}
+	{tabs}
 	bind:tab
 	{player}
 	{spent}
 	startNoted={Boolean(notes[0]?.trim())}
-	underMoves={(status === 'reviewed' && !nothing) || data.reviews.length ? reviews : undefined}
 	widget={noteBox}
 	{footer}
 	engines={data.engines}
@@ -299,7 +308,6 @@
 	rememberAnalysis={false}
 	evaluation={analysis?.evaluation(ply)}
 	mark={analysis?.mark}
-	review={gameTab}
 />
 
 <style>

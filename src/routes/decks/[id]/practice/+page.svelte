@@ -3,7 +3,7 @@
 	import San from '#lib/components/San.svelte';
 	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
-	import type { Tab } from '#lib/study.js';
+	import type { StudyTab, Tab } from '#lib/study.js';
 	import { formatInterval, grades, previewIntervals, Rating, type Grade } from '#lib/srs.js';
 	import { nodeAt, positionAt, type Path } from '#lib/tree.js';
 	import { makeSan } from 'chessops/san';
@@ -24,6 +24,10 @@
 	/** Your latest wrong move on this card. */
 	let played = $state<string>();
 	let tab = $state<Tab>('moves');
+	const tabs: StudyTab[] = [
+		{ id: 'notes', label: 'Notes', content: notes },
+		{ id: 'moves', label: 'Moves' }
+	];
 	/** The position on the board while looking back; null follows the card. */
 	let view = $state<Path | null>(null);
 	let saving = $state(false);
@@ -183,6 +187,12 @@
 	</div>
 {/snippet}
 
+{#snippet notes()}
+	{#if asking}<p class="muted">The note on the book move shows once you’ve answered.</p>
+	{:else if answer.comment}<p class="comment"><San san={answer.san} />: {answer.comment}</p>
+	{:else if !answer.shapes?.length}<p class="muted">No note on this move.</p>{/if}
+{/snippet}
+
 {#if item}
 	<Study
 		top={head}
@@ -190,6 +200,7 @@
 		path={shownPath}
 		onselect={select}
 		color={data.deck.color}
+		{tabs}
 		bind:tab
 		actions={phase === 'ask' ? undefined : actions}
 		{visible}
@@ -197,13 +208,7 @@
 		empty=""
 		shapes={tab === 'notes' && !asking && !view ? answer.shapes : []}
 		onmove={asking && !view && !saving ? onmove : undefined}
-	>
-		{#snippet notes()}
-			{#if asking}<p class="muted">The note on the book move shows once you’ve answered.</p>
-			{:else if answer.comment}<p class="comment"><San san={answer.san} />: {answer.comment}</p>
-			{:else if !answer.shapes?.length}<p class="muted">No note on this move.</p>{/if}
-		{/snippet}
-	</Study>
+	/>
 {:else}
 	<div class="bare">{@render head()}</div>
 	<div class="done">

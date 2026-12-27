@@ -3,7 +3,7 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { Analysis } from '#lib/analysis.svelte.js';
 	import type { Shape } from '#lib/shapes.js';
-	import type { EngineRef, Tab } from '#lib/study.js';
+	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { formatScore, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
@@ -13,10 +13,11 @@
 	import MoveTree from './MoveTree.svelte';
 
 	/*
-	 * Laid out like a chess site's game view: the board as tall as the window allows, a bar above
-	 * and below it, and a panel as tall as the board beside it with tabs for the moves and the notes, the
-	 * page's actions, and buttons to step through the moves. Given engines, an Analysis tab runs one
-	 * on the position and an eval bar sits beside the board.
+	 * The board and the panel beside it, for every page with a board to play or step through: a page
+	 * picks the tabs and fills the slots, and leaves the layout to this. Laid out like a chess site's
+	 * game view: the board as tall as the window allows, a bar above and below it, and a panel as tall
+	 * as the board with the page's tabs and actions, and buttons to step through the moves. Given
+	 * engines, an eval bar sits beside the board.
 	 */
 
 	interface Props {
@@ -26,6 +27,8 @@
 		onselect: (path: Path) => void;
 		/** The deck's color: the board is seen from this side. */
 		color: Color;
+		/** The panel's tabs, in order. */
+		tabs: StudyTab[];
 		/** The open tab. */
 		tab?: Tab;
 		/** Limits the moves listed, e.g. to those already played while practicing. */
@@ -40,16 +43,16 @@
 		onshapes?: (shapes: Shape[]) => void;
 		/** The bar above the board: what's being studied. */
 		top?: Snippet;
+		/** A line over the panel, level with the bar above the board, e.g. the opening. */
+		heading?: Snippet;
+		/** Down the board's right edge: small controls for the board, icons as `.icon`. */
+		tools?: Snippet;
 		/** The bar below the board: whose move it is and the like. */
 		caption?: Snippet;
 		/** The right end of the bar below the board. */
 		corner?: Snippet;
-		/** The Notes tab; without it there's no such tab. */
-		notes?: Snippet;
 		/** Whether there's a note on the whole game, for the move list to show. */
 		startNoted?: boolean;
-		/** Shown under the move list. */
-		underMoves?: Snippet;
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
 		/** Under the moves, or the open tab, e.g. for notes; its top edge drags to resize it. */
@@ -58,7 +61,7 @@
 		footer?: Snippet;
 		/** Each player's bar, over and under the board. It takes the place of `caption`. */
 		player?: Snippet<[Color]>;
-		/** The engines you added, for the Analysis tab; without them there's no such tab. */
+		/** The engines you added, for the Analysis tab and the eval bar. */
 		engines?: EngineRef[];
 		/** The engine picked in the Analysis tab, remembered in this browser. */
 		engineId?: string;
@@ -70,10 +73,6 @@
 		rememberAnalysis?: boolean;
 		/** An eval to show in the eval bar while analysis is on, until the live engine has one. */
 		evaluation?: { win: number; label: string };
-		/** More for the Analysis tab, e.g. a game's stored analysis; blurred while analysis is off. */
-		review?: Snippet;
-		/** The Review tab, e.g. a game's reviews; without it there's no such tab. */
-		reviews?: Snippet;
 		/** A mark after a move in the move list. */
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 		/** How long a move took, in seconds, for the move list. */
@@ -85,6 +84,7 @@
 		path,
 		onselect,
 		color,
+		tabs,
 		tab = $bindable('moves'),
 		visible = () => true,
 		follow,
@@ -94,11 +94,11 @@
 		shapes,
 		onshapes,
 		top: topBar,
+		heading,
+		tools,
 		caption,
 		corner,
-		notes,
 		startNoted,
-		underMoves,
 		actions,
 		widget,
 		footer,
@@ -109,8 +109,6 @@
 		analysisOn = $bindable(false),
 		rememberAnalysis = true,
 		evaluation: stored,
-		review,
-		reviews,
 		mark,
 		spent
 	}: Props = $props();
@@ -260,15 +258,11 @@
 
 	// A phone shows one tab under the board, and the notes are what's worth seeing there.
 	onMount(() => {
-		if (window.innerWidth < STACKED && notes) tab = 'notes';
+		if (window.innerWidth < STACKED && tabs.some((t) => t.id === 'notes')) tab = 'notes';
 	});
 
-	const tabs = $derived<{ id: Tab; label: string }[]>([
-		...(notes ? [{ id: 'notes' as const, label: 'Notes' }] : []),
-		{ id: 'moves', label: 'Moves' },
-		...(engines ? [{ id: 'analysis' as const, label: 'Analysis' }] : []),
-		...(reviews ? [{ id: 'review' as const, label: 'Review' }] : [])
-	]);
+	/** What the page puts in the open tab. */
+	const content = $derived(tabs.find((t) => t.id === tab)?.content);
 
 	// The engine: on or off, which one, and Maia's rating, remembered in this browser.
 	let chosenRating = $state<number>();
@@ -375,6 +369,8 @@
 				/>{/if}
 		</div>
 	{/if}
+	{#if heading}<div class="heading">{@render heading()}</div>{/if}
+	{#if tools}<div class="tools">{@render tools()}</div>{/if}
 	<div class="above" bind:offsetHeight={aboveHeight}>
 		{#if topBar}<div class="bar">{@render topBar()}</div>{/if}
 		{@render player?.(color === 'white' ? 'black' : 'white')}
@@ -450,7 +446,7 @@
 							{spent}
 						/>
 					</div>
-					{#if underMoves}<div class="notes">{@render underMoves()}</div>{/if}
+					{#if content}<div class="notes">{@render content()}</div>{/if}
 				{:else if tab === 'analysis' && engines}
 					<AnalysisTab
 						{engines}
@@ -475,11 +471,9 @@
 						}}
 						onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
 					/>
-					{#if review && engines.length}<div class="review">{@render review()}</div>{/if}
-				{:else if tab === 'review'}
-					<div class="notes">{@render reviews?.()}</div>
+					{#if content && engines.length}<div class="under">{@render content()}</div>{/if}
 				{:else}
-					<div class="notes">{@render notes?.()}</div>
+					<div class="notes">{@render content?.()}</div>
 				{/if}
 			</div>
 			{#if actions && !stacked}
@@ -529,15 +523,15 @@
 		grid-template-columns: var(--board-size) 24px var(--panel);
 		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px);
 		grid-template-areas:
-			'above . .'
-			'board . panel'
+			'above . heading'
+			'board tools panel'
 			'below . .';
 	}
 	.with-eval {
 		grid-template-columns: 24px 4px var(--board-size) 24px var(--panel);
 		grid-template-areas:
-			'. . above . .'
-			'eval . board . panel'
+			'. . above . heading'
+			'eval . board tools panel'
 			'. . below . .';
 	}
 	.eval {
@@ -549,6 +543,54 @@
 	}
 	.above .bar {
 		min-height: 48px;
+	}
+	/* As tall as a player's bar, to be level with it. */
+	.heading {
+		grid-area: heading;
+		display: flex;
+		align-items: center;
+		height: 2.75rem;
+		min-width: 0;
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.heading > :global(*) {
+		min-width: 0;
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* In the gap between the board and the panel, so they take no room from either. */
+	.tools {
+		grid-area: tools;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.tools :global(.icon) {
+		display: grid;
+		place-items: center;
+		width: 1.5rem;
+		height: 2rem;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--fg-muted);
+	}
+	.tools :global(.icon:hover) {
+		background: var(--bg-hover);
+		color: var(--fg);
+	}
+	.tools :global(.icon svg) {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.board {
 		grid-area: board;
@@ -640,7 +682,7 @@
 		padding: var(--space-2) 0;
 	}
 	/* Set like the Analysis tab above it. */
-	.review {
+	.under {
 		padding: var(--space-4);
 		border-top: 1px solid var(--border);
 	}
@@ -755,8 +797,8 @@
 		.study {
 			--board-size: 100%;
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: repeat(6, auto);
-			grid-template-areas: 'above' 'board' 'steps' 'below' 'actions' 'panel';
+			grid-template-rows: repeat(7, auto);
+			grid-template-areas: 'top' 'above' 'board' 'steps' 'below' 'actions' 'panel';
 		}
 		.board {
 			justify-self: center;
@@ -767,10 +809,27 @@
 		}
 		/* The players stay right over and under the board. */
 		.with-players {
-			grid-template-areas: 'above' 'board' 'below' 'steps' 'actions' 'panel';
+			grid-template-areas: 'top' 'above' 'board' 'below' 'steps' 'actions' 'panel';
 		}
 		.above .bar {
 			min-height: 40px;
+		}
+		/* One row over the board: the heading, and the tools at its right end. */
+		.heading,
+		.tools {
+			grid-area: top;
+			height: 2.5rem;
+		}
+		.heading {
+			padding: 0 5.5rem 0 var(--space-3);
+		}
+		.tools {
+			flex-direction: row;
+			justify-self: end;
+			padding-right: var(--space-1);
+		}
+		.tools :global(.icon) {
+			width: 2.25rem;
 		}
 		.study > .actions {
 			grid-area: actions;
@@ -813,7 +872,7 @@
 		.tabs button {
 			padding: var(--space-2) var(--space-3);
 		}
-		.review {
+		.under {
 			margin-top: var(--space-4);
 			padding-top: var(--space-4);
 			border-top: 1px solid var(--border);

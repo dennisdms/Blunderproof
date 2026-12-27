@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
-	import type { Tab } from '#lib/study.js';
+	import type { StudyTab, Tab } from '#lib/study.js';
 	import San from '#lib/components/San.svelte';
 	import type { Shape } from '#lib/shapes.js';
 	import {
@@ -55,6 +55,11 @@
 	let confirmDelete = $state(false);
 	let renaming = $state(false);
 	let tab = $state<Tab>('moves');
+	const tabs: StudyTab[] = [
+		{ id: 'notes', label: 'Notes', content: notes },
+		{ id: 'moves', label: 'Moves' },
+		{ id: 'analysis', label: 'Analysis' }
+	];
 
 	const valid = $derived.by(() => {
 		try {
@@ -139,6 +144,30 @@
 		{/if}
 	</div>
 {/snippet}
+{#snippet notes()}
+	{#if selected}
+		{#key valid.join(',')}
+			<textarea
+				rows="4"
+				aria-label="Comment on {selected.san}"
+				placeholder="Comment on {selected.san}"
+				value={selected.comment ?? ''}
+				onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
+		{/key}
+		<p class="muted hint">
+			Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
+			other colors.
+			{#if selected.shapes?.length}
+				<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
+					Clear shapes
+				</button>
+			{/if}
+		</p>
+	{:else}
+		<p class="muted">Select a move to write a note on it.</p>
+	{/if}
+{/snippet}
+
 <Study
 	top={head}
 	{engines}
@@ -146,6 +175,7 @@
 	path={valid}
 	onselect={(p: Path) => (path = p)}
 	color={deck.color}
+	{tabs}
 	bind:tab
 	shapes={selected?.shapes}
 	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
@@ -168,30 +198,6 @@
 				<a href={resolve('/decks/[id]/lines', { id: deck.id })}>Play through lines</a>
 			{/if}
 		</span>
-	{/snippet}
-
-	{#snippet notes()}
-		{#if selected}
-			{#key valid.join(',')}
-				<textarea
-					rows="4"
-					aria-label="Comment on {selected.san}"
-					placeholder="Comment on {selected.san}"
-					value={selected.comment ?? ''}
-					onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
-			{/key}
-			<p class="muted hint">
-				Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
-				other colors.
-				{#if selected.shapes?.length}
-					<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
-						Clear shapes
-					</button>
-				{/if}
-			</p>
-		{:else}
-			<p class="muted">Select a move to write a note on it.</p>
-		{/if}
 	{/snippet}
 
 	{#snippet actions()}

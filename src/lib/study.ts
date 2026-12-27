@@ -1,5 +1,15 @@
-/** The tabs in the panel beside the board. */
-export type Tab = 'moves' | 'notes' | 'analysis' | 'review';
+import type { Snippet } from 'svelte';
+
+/**
+ * A tab in the panel beside the board. `Study` fills `moves` with the move list and `analysis` with
+ * the engine, and a page can add content under those; any other tab is the page's own.
+ */
+export type StudyTab =
+	| { id: 'moves' | 'analysis'; label: string; content?: Snippet }
+	| { id: string; label: string; content: Snippet };
+
+/** The id of the open tab. */
+export type Tab = string;
 
 /** An engine on the server, as the browser picks it. */
 export interface EngineRef {

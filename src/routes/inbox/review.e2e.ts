@@ -162,7 +162,10 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page.getByText('Expected this.')).toBeVisible();
 	await expect(page.getByText('Played too fast.')).toBeVisible();
 	await expect(page.locator('.reviewed .verdict')).toHaveCount(0);
-	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible();
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await expect(page.getByRole('list', { name: 'Your reviews' }).getByRole('listitem')).toHaveText([
+		/4 notes/
+	]);
 
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
@@ -256,8 +259,8 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(item(page, 'omega')).toHaveCount(0);
 	await page.goto(game);
 	await page.getByRole('tab', { name: 'Review' }).click();
-	await expect(page.getByText('You haven’t reviewed this game yet.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'New Review' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Delete the review of/ })).toHaveCount(0);
 });
 
 test('review any game, by hand: it waits for its analysis', async ({ page }) => {
@@ -268,11 +271,13 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	await page.getByRole('row', { name: /mated/ }).getByRole('link').click();
 	await expect(page.locator('cg-board')).toBeVisible(); // the list has Review buttons too
 
-	await page.getByRole('button', { name: 'Review', exact: true }).click();
+	await page.getByRole('tab', { name: 'Review' }).click();
+	await page.getByRole('button', { name: 'New Review' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	// White mates in four without a mistake: nothing to review, so it's done once analysed.
-	await expect(page.getByRole('link', { name: 'Your review' })).toBeVisible({ timeout: 30_000 });
-	await page.getByRole('link', { name: 'Your review' }).click();
+	const done = page.getByRole('list', { name: 'Your reviews' }).getByRole('link');
+	await expect(done).toBeVisible({ timeout: 30_000 });
+	await done.click();
 	await expect(page.getByRole('status')).toContainText('reviewed');
 	await page.getByRole('textbox', { name: 'Note on the game' }).fill('A quick mate.');
 	await expect(page.getByRole('status')).toContainText('reviewed');

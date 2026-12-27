@@ -11,7 +11,7 @@
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { gameReport } from '#lib/game-report.js';
 	import { CAUSES } from '#lib/targets.js';
-	import type { Tab } from '#lib/study.js';
+	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
@@ -71,6 +71,12 @@
 		path = result.path;
 	}
 
+	const tabs = $derived<StudyTab[]>([
+		{ id: 'moves', label: 'Moves' },
+		{ id: 'analysis', label: 'Analysis', content: gameAnalysis },
+		{ id: 'review', label: 'Review', content: reviews }
+	]);
+
 	const opponent = $derived(data.playerSide === 'white' ? g.black : g.white);
 	const siteOf = (link: string) =>
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
@@ -80,7 +86,10 @@
 		d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 	/** How one of the game's reviews went, in a few words. */
 	function summary(r: (typeof data.reviews)[number]) {
-		if (r.status === 'waiting') return reviewStuck ? 'Not analysed' : 'Being prepared';
+		if (r.status === 'waiting') {
+			if (reviewStuck) return 'Not analysed';
+			return reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…';
+		}
 		if (r.status === 'inbox') return 'Not finished';
 		return r.notes === 0 ? 'No notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
 	}
@@ -113,58 +122,39 @@
 	/>
 {/snippet}
 
-{#snippet head()}
-	<div class="head">
-		<p class="opening" title={data.opening?.eco}>{data.opening?.name}</p>
-		<div class="controls">
-			{#if data.review && data.review.status !== 'waiting'}
-				<a
-					class="button"
-					class:primary={data.review.status !== 'reviewed'}
-					href={resolve('/review/[id]', { id: data.review.id })}
-				>
-					{data.review.status === 'reviewed' ? 'Your review' : 'Review'}
-				</a>
-			{:else if data.review && !reviewStuck}
-				<span role="status" class="muted">
-					{reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…'}
-				</span>
-			{:else if data.searchers.length > 0}
-				<form method="POST" action="?/review" use:enhance>
-					<input type="hidden" name="engine" value={engineId ?? ''} />
-					<button class="primary">Review</button>
-				</form>
-			{/if}
-			<form method="POST" action="?/side" use:enhance>
-				<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
-				<button class="icon" aria-label="Flip board" title="Flip board">
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
-					</svg>
-				</button>
-			</form>
-			{#if g.link}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- another site -->
-				<a
-					href={g.link}
-					class="button icon"
-					target="_blank"
-					rel="noreferrer"
-					title="View on {siteOf(g.link)}"
-					aria-label="View on {siteOf(g.link)}"
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-					</svg>
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			{/if}
-		</div>
-		{#if form?.reviewError}<p class="error" role="alert">{form.reviewError}</p>{/if}
-	</div>
+{#snippet heading()}
+	<p title={data.opening?.name}>{data.opening?.name}</p>
+{/snippet}
+
+{#snippet tools()}
+	<form method="POST" action="?/side" use:enhance>
+		<input type="hidden" name="side" value={g.side === 'white' ? 'black' : 'white'} />
+		<button class="icon" aria-label="Flip board" title="Flip board">
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4m0 16-3.5-3.5M17 20l3.5-3.5" />
+			</svg>
+		</button>
+	</form>
+	{#if g.link}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- another site -->
+		<a
+			href={g.link}
+			class="button icon"
+			target="_blank"
+			rel="noreferrer"
+			title="View on {siteOf(g.link)}"
+			aria-label="View on {siteOf(g.link)}"
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+			</svg>
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
 {/snippet}
 
 {#snippet reviews()}
+	{#if form?.reviewError}<p class="error" role="alert">{form.reviewError}</p>{/if}
 	{#if data.reviews.length}
 		<ul class="reviews" aria-label="Your reviews">
 			{#each data.reviews as r (r.id)}
@@ -176,14 +166,14 @@
 						{:else}
 							<a href={resolve('/review/[id]', { id: r.id })}>{date}</a>
 						{/if}
-						<span class="muted">{summary(r)}</span>
+						<span class="muted" role={r.status === 'waiting' ? 'status' : undefined}>
+							{summary(r)}
+						</span>
 					</span>
 					<DeleteReview id={r.id} name="the review of {date}" />
 				</li>
 			{/each}
 		</ul>
-	{:else}
-		<p class="muted">You haven’t reviewed this game yet.</p>
 	{/if}
 	{#if data.again}
 		<form method="POST" action="?/again" use:enhance>
@@ -201,8 +191,78 @@
 	{/if}
 {/snippet}
 
+{#snippet gameAnalysis()}
+	<div class="analysis">
+		<h3>This game</h3>
+		{#if data.searchers.length === 0}
+			<p class="muted">
+				<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
+			</p>
+		{:else}
+			{#if current?.status !== 'done'}
+				<div class="row" class:off={!on} inert={!on}>
+					{#if current?.status === 'queued' || current?.status === 'running'}
+						<span role="status" class="muted">
+							{current.status === 'queued'
+								? 'Waiting for the engine…'
+								: `Analysing move ${analysed} of ${g.moves.length}…`}
+						</span>
+						<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
+					{:else}
+						<button class="primary" onclick={() => engineId && analyses.start(engineId)}>
+							Analyse
+						</button>
+					{/if}
+				</div>
+			{/if}
+			{#if on && current?.status === 'failed'}<p class="error" role="alert">
+					{current.error}
+				</p>{/if}
+			{#if analyses.error}<p class="error" role="alert">{analyses.error}</p>{/if}
+			<GameReport
+				report={on && current?.evals.length ? report : undefined}
+				loading={on && (current?.status === 'queued' || current?.status === 'running')}
+				white={g.white}
+				black={g.black}
+				sans={g.moves}
+				current={ply}
+				onselect={(p: number) => (path = mainLine.slice(0, p))}
+			/>
+			{#if on && !current}
+				<p class="muted">
+					Analyse the game for a graph of who was winning, each move’s class and each side’s
+					accuracy.
+				</p>
+			{/if}
+			{#if on && reviewed.length}
+				<h3>Your review</h3>
+				<ul class="reviewed">
+					{#each reviewed as r (r.ply)}
+						<li class:here={ply === r.ply}>
+							<button class="link" onclick={() => (path = mainLine.slice(0, r.ply))}>
+								{moveName(r.ply)}
+							</button>
+							{#if r.target}
+								<span class="verdict {r.target.class}">
+									{r.target.kind === 'missed' ? 'missed chance' : r.target.class}
+								</span>{#if causeLabel(r.target.cause)}<span class="cause">
+										{` · ${causeLabel(r.target.cause)}`}
+									</span>{/if}
+								{#if r.target.lesson}<p class="lesson">{r.target.lesson}</p>{/if}
+							{/if}
+							{#if r.note}<p class="note">{r.note}</p>{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
 <Study
-	top={head}
+	{heading}
+	{tools}
+	{tabs}
 	{player}
 	engines={data.engines}
 	bind:engineId={picked}
@@ -218,124 +278,10 @@
 	rememberAnalysis={false}
 	{spent}
 	{evaluation}
-	{reviews}
 	mark={on ? report.mark : undefined}
->
-	{#snippet review()}
-		<div class="analysis">
-			<h3>This game</h3>
-			{#if data.searchers.length === 0}
-				<p class="muted">
-					<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
-				</p>
-			{:else}
-				{#if current?.status !== 'done'}
-					<div class="row" class:off={!on} inert={!on}>
-						{#if current?.status === 'queued' || current?.status === 'running'}
-							<span role="status" class="muted">
-								{current.status === 'queued'
-									? 'Waiting for the engine…'
-									: `Analysing move ${analysed} of ${g.moves.length}…`}
-							</span>
-							<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
-						{:else}
-							<button class="primary" onclick={() => engineId && analyses.start(engineId)}>
-								Analyse
-							</button>
-						{/if}
-					</div>
-				{/if}
-				{#if on && current?.status === 'failed'}<p class="error" role="alert">
-						{current.error}
-					</p>{/if}
-				{#if analyses.error}<p class="error" role="alert">{analyses.error}</p>{/if}
-				<GameReport
-					report={on && current?.evals.length ? report : undefined}
-					loading={on && (current?.status === 'queued' || current?.status === 'running')}
-					white={g.white}
-					black={g.black}
-					sans={g.moves}
-					current={ply}
-					onselect={(p: number) => (path = mainLine.slice(0, p))}
-				/>
-				{#if on && !current}
-					<p class="muted">
-						Analyse the game for a graph of who was winning, each move’s class and each side’s
-						accuracy.
-					</p>
-				{/if}
-				{#if on && reviewed.length}
-					<h3>Your review</h3>
-					<ul class="reviewed">
-						{#each reviewed as r (r.ply)}
-							<li class:here={ply === r.ply}>
-								<button class="link" onclick={() => (path = mainLine.slice(0, r.ply))}>
-									{moveName(r.ply)}
-								</button>
-								{#if r.target}
-									<span class="verdict {r.target.class}">
-										{r.target.kind === 'missed' ? 'missed chance' : r.target.class}
-									</span>{#if causeLabel(r.target.cause)}<span class="cause">
-											{` · ${causeLabel(r.target.cause)}`}
-										</span>{/if}
-									{#if r.target.lesson}<p class="lesson">{r.target.lesson}</p>{/if}
-								{/if}
-								{#if r.note}<p class="note">{r.note}</p>{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{/if}
-		</div>
-	{/snippet}
-</Study>
+/>
 
 <style>
-	.head {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-4);
-	}
-	.opening {
-		flex: 1 1 8rem;
-		min-width: 0;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.controls {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.head .error {
-		flex-basis: 100%;
-		margin: 0;
-		white-space: normal;
-		font-size: var(--text-s);
-	}
-	.icon {
-		display: grid;
-		place-items: center;
-		height: 1.75rem;
-		padding: 0 var(--space-2);
-	}
-	.icon svg {
-		width: 1rem;
-		height: 1rem;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
 	.verdict.inaccuracy {
 		color: var(--yellow);
 	}

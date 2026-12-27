@@ -48,32 +48,3 @@ test('the sidebar collapses to icons and stays that way', async ({ page }) => {
 	await page.getByRole('button', { name: 'Expand sidebar' }).click();
 	await expect(nav.getByText('Settings')).toBeVisible();
 });
-
-test("the sidebar's edge drags to resize it, and all the way in to collapse it", async ({
-	page
-}) => {
-	await page.goto('/inbox');
-	const sidebar = page.getByRole('banner');
-	const width = async () => (await sidebar.boundingBox())!.width;
-	const drag = async (by: number) => {
-		const box = (await page.getByRole('button', { name: /sidebar/ }).boundingBox())!;
-		const x = box.x + box.width / 2;
-		await page.mouse.move(x, 300);
-		await page.mouse.down();
-		await page.mouse.move(x + by, 300, { steps: 5 });
-		await page.mouse.up();
-	};
-	expect(await width()).toBe(224);
-	await drag(60);
-	expect(await width()).toBe(284);
-	await page.reload();
-	expect(await width()).toBe(284);
-	await drag(-220);
-	expect(await width()).toBe(60);
-	// Clicked open again, it's as wide as before.
-	await page.getByRole('button', { name: 'Expand sidebar' }).click();
-	expect(await width()).toBe(284);
-	await drag(-284);
-	await drag(200);
-	expect(await width()).toBe(260);
-});

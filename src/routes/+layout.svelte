@@ -2,7 +2,7 @@
 	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Jobs from '#lib/components/Jobs.svelte';
-	import { dragSidebar, formatSidebar, SIDEBAR_COOKIE } from '#lib/sidebar.js';
+	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '../app.css';
@@ -14,38 +14,10 @@
 	const immersive = $derived(/^\/decks\/(?!new$)[^/]+/.test(page.url.pathname));
 
 	// svelte-ignore state_referenced_locally
-	let sidebar = $state(data.sidebar);
-	function remember() {
-		document.cookie = `${SIDEBAR_COOKIE}=${formatSidebar(sidebar)}; path=/; max-age=31536000; samesite=lax`;
-	}
-
-	/** The sidebar's edge while it's held: where it was grabbed, and how wide the sidebar was. */
-	let grab: { x: number; edge: number; width: number } | undefined;
-	let dragged = false;
-	let header: HTMLElement;
-	function grabEdge(e: PointerEvent & { currentTarget: HTMLElement }) {
-		if (e.button !== 0) return;
-		e.currentTarget.setPointerCapture(e.pointerId);
-		grab = { x: e.clientX, edge: header.offsetWidth, width: sidebar.width };
-		dragged = false;
-	}
-	function dragEdge(e: PointerEvent) {
-		if (!grab) return;
-		const moved = e.clientX - grab.x;
-		// A click may wobble a little.
-		if (!dragged && Math.abs(moved) < 4) return;
-		dragged = true;
-		sidebar = dragSidebar(grab.edge + moved, grab.width);
-	}
-	function releaseEdge() {
-		if (grab && dragged) remember();
-		grab = undefined;
-	}
-	function toggle(e: MouseEvent) {
-		// Letting go after a drag also clicks; a key press has no detail and always counts.
-		if (dragged && e.detail > 0) return;
-		sidebar.collapsed = !sidebar.collapsed;
-		remember();
+	let collapsed = $state(data.collapsed);
+	function toggle() {
+		collapsed = !collapsed;
+		document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
 	}
 
 	// svelte-ignore state_referenced_locally
@@ -63,18 +35,24 @@
 	<title>Blunderproof</title>
 </svelte:head>
 
-<div
-	class="shell"
-	class:immersive
-	class:collapsed={sidebar.collapsed}
-	style:--width="{sidebar.width}px"
->
-	<header bind:this={header}>
+<div class="shell" class:immersive class:collapsed>
+	<header>
 		<div class="brand">
 			<a class="logo" href={resolve('/')} title="Blunderproof">
 				<img src={favicon} alt="" width="24" height="24" />
 				<span class="text">Blunderproof</span>
 			</a>
+			<button
+				class="toggle"
+				onclick={toggle}
+				aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+				title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<rect x="4" y="5" width="16" height="14" rx="2" />
+					<path d="M9.5 5v14" />
+				</svg>
+			</button>
 		</div>
 		<nav aria-label="Main">
 			<div class="group">
@@ -188,21 +166,6 @@
 			</div>
 		</nav>
 	</header>
-	<button
-		class="edge"
-		onpointerdown={grabEdge}
-		onpointermove={dragEdge}
-		onpointerup={releaseEdge}
-		onpointercancel={releaseEdge}
-		onclick={toggle}
-		aria-label={sidebar.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-		title="{sidebar.collapsed ? 'Expand' : 'Collapse'} sidebar, or drag to resize"
-	>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<rect x="4" y="5" width="16" height="14" rx="2" />
-			<path d="M9.5 5v14" />
-		</svg>
-	</button>
 
 	<main>
 		{@render children()}
@@ -213,12 +176,10 @@
 
 <style>
 	.shell {
-		--sidebar: var(--width);
+		--sidebar: 14rem;
 		--inset: 0.875rem;
 		display: grid;
 		grid-template-columns: var(--sidebar) minmax(0, 1fr);
-		/* With a page's own padding, room for the edge's icon. */
-		column-gap: var(--space-2);
 		min-height: 100svh;
 		padding-left: var(--inset);
 	}
@@ -226,7 +187,7 @@
 		--sidebar: 3.75rem;
 	}
 	header {
-		/* What's inside follows its width, whether its edge or a small window narrowed it. */
+		/* What's inside follows its width, whether the button or a small window narrowed it. */
 		container: sidebar / inline-size;
 		position: sticky;
 		top: var(--inset);
@@ -242,9 +203,8 @@
 	.brand {
 		display: flex;
 		align-items: center;
-		flex: none;
-		height: 3.0625rem;
-		padding: 0 var(--space-4);
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
 		border-bottom: 1px solid var(--border);
 	}
 	.logo {
@@ -264,6 +224,7 @@
 	.logo img {
 		flex: none;
 	}
+	.toggle,
 	.add {
 		display: grid;
 		place-items: center;
@@ -276,35 +237,9 @@
 		background: none;
 		color: var(--fg-muted);
 	}
+	.toggle:hover:not(:disabled),
 	.add:hover {
 		background: var(--bg-raised);
-		color: var(--fg);
-	}
-	/* The gap right of the sidebar: click to collapse or expand, drag to resize. */
-	.edge {
-		position: fixed;
-		z-index: 10;
-		top: var(--inset);
-		bottom: var(--inset);
-		left: calc(var(--inset) + var(--sidebar));
-		display: flex;
-		justify-content: center;
-		width: 1.5rem;
-		/* The icon is level with the logo. */
-		padding: 0.90625rem 0 0;
-		border: none;
-		background: none;
-		color: var(--fg-muted);
-		cursor: col-resize;
-		touch-action: none;
-		user-select: none;
-	}
-	.edge svg {
-		width: 1.25rem;
-		height: 1.25rem;
-	}
-	.edge:hover:not(:disabled) {
-		background: none;
 		color: var(--fg);
 	}
 	nav {
@@ -425,8 +360,8 @@
 	/* Collapsed: icons alone, with what's waiting as badges. */
 	@container sidebar (max-width: 6rem) {
 		.brand {
-			justify-content: center;
-			padding: 0;
+			flex-direction: column;
+			padding: var(--space-3) 0 var(--space-2);
 		}
 		.logo {
 			flex: none;
@@ -489,9 +424,8 @@
 	@media (max-width: 1100px) {
 		.shell {
 			--sidebar: 3.75rem;
-			column-gap: 0;
 		}
-		.edge {
+		.toggle {
 			display: none;
 		}
 	}

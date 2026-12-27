@@ -119,6 +119,7 @@
 		name={g[side]}
 		elo={side === 'white' ? g.whiteElo : g.blackElo}
 		clock={clocks && { seconds: clocks[side], running: clocks.running === side }}
+		tools={side === g.side ? undefined : tools}
 	/>
 {/snippet}
 
@@ -261,7 +262,6 @@
 
 <Study
 	{heading}
-	{tools}
 	{tabs}
 	{player}
 	engines={data.engines}

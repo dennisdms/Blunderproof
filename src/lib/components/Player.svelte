@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Color } from 'chessops/types';
+	import type { Snippet } from 'svelte';
 	import Clock from './Clock.svelte';
 
 	/** A player's bar over or under the board: who they are, and their clock where there is one. */
@@ -9,14 +10,17 @@
 		elo: number | null;
 		/** Seconds left; none when the game has no clocks. */
 		clock?: { seconds: number | undefined; running: boolean };
+		/** Small controls for the board, left of the clock: icons as `.icon`. */
+		tools?: Snippet;
 	}
-	let { color, name, elo, clock }: Props = $props();
+	let { color, name, elo, clock, tools }: Props = $props();
 </script>
 
 <div class="player">
 	<span class="swatch {color}" title={color === 'white' ? 'White' : 'Black'}></span>
 	<b>{name}</b>
 	{#if elo}<span class="elo">{elo}</span>{/if}
+	{#if tools}<div class="tools">{@render tools()}</div>{/if}
 	{#if clock}<Clock side={color} seconds={clock.seconds} running={clock.running} />{/if}
 </div>
 
@@ -53,7 +57,40 @@
 		background: var(--eval-black);
 	}
 	.player > :global(.clock) {
+		flex: none;
 		margin-left: auto;
+	}
+	.tools {
+		flex: none;
+		display: flex;
+		align-items: center;
+		margin-left: auto;
+	}
+	.tools + :global(.clock) {
+		margin-left: 0;
+	}
+	.tools :global(.icon) {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--fg-muted);
+	}
+	.tools :global(.icon:hover) {
+		background: var(--bg-hover);
+		color: var(--fg);
+	}
+	.tools :global(.icon svg) {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	@media (max-width: 760px) {
 		.player {

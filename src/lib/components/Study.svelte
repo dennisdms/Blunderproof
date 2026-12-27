@@ -45,8 +45,6 @@
 		top?: Snippet;
 		/** A line over the panel, level with the bar above the board, e.g. the opening. */
 		heading?: Snippet;
-		/** Down the board's right edge: small controls for the board, icons as `.icon`. */
-		tools?: Snippet;
 		/** The bar below the board: whose move it is and the like. */
 		caption?: Snippet;
 		/** The right end of the bar below the board. */
@@ -95,7 +93,6 @@
 		onshapes,
 		top: topBar,
 		heading,
-		tools,
 		caption,
 		corner,
 		startNoted,
@@ -370,7 +367,6 @@
 		</div>
 	{/if}
 	{#if heading}<div class="heading">{@render heading()}</div>{/if}
-	{#if tools}<div class="tools">{@render tools()}</div>{/if}
 	<div class="above" bind:offsetHeight={aboveHeight}>
 		{#if topBar}<div class="bar">{@render topBar()}</div>{/if}
 		{@render player?.(color === 'white' ? 'black' : 'white')}
@@ -524,14 +520,14 @@
 		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px);
 		grid-template-areas:
 			'above . heading'
-			'board tools panel'
+			'board . panel'
 			'below . .';
 	}
 	.with-eval {
 		grid-template-columns: 24px 4px var(--board-size) 24px var(--panel);
 		grid-template-areas:
 			'. . above . heading'
-			'eval . board tools panel'
+			'eval . board . panel'
 			'. . below . .';
 	}
 	.eval {
@@ -560,37 +556,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	/* In the gap between the board and the panel, so they take no room from either. */
-	.tools {
-		grid-area: tools;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-1);
-	}
-	.tools :global(.icon) {
-		display: grid;
-		place-items: center;
-		width: 1.5rem;
-		height: 2rem;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--fg-muted);
-	}
-	.tools :global(.icon:hover) {
-		background: var(--bg-hover);
-		color: var(--fg);
-	}
-	.tools :global(.icon svg) {
-		width: 1rem;
-		height: 1rem;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 	.board {
 		grid-area: board;
@@ -814,22 +779,10 @@
 		.above .bar {
 			min-height: 40px;
 		}
-		/* One row over the board: the heading, and the tools at its right end. */
-		.heading,
-		.tools {
+		.heading {
 			grid-area: top;
 			height: 2.5rem;
-		}
-		.heading {
-			padding: 0 5.5rem 0 var(--space-3);
-		}
-		.tools {
-			flex-direction: row;
-			justify-self: end;
-			padding-right: var(--space-1);
-		}
-		.tools :global(.icon) {
-			width: 2.25rem;
+			padding: 0 var(--space-3);
 		}
 		.study > .actions {
 			grid-area: actions;

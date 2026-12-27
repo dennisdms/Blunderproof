@@ -10,7 +10,6 @@
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { gameReport } from '#lib/game-report.js';
-	import { CAUSES } from '#lib/targets.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
@@ -93,19 +92,6 @@
 		if (r.status === 'inbox') return 'Not finished';
 		return r.notes === 0 ? 'No notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
 	}
-
-	const moveName = (p: number) =>
-		p === 0 ? 'The game' : `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'} ${g.moves[p - 1]}`;
-	const causeLabel = (id: string | null) => CAUSES.find((c) => c.id === id)?.label;
-	/** Your review's notes and critical moments, in the order played. */
-	const reviewed = $derived.by(() => {
-		const r = data.reviewed;
-		if (!r) return [];
-		const plies = new Set([...Object.keys(r.notes).map(Number), ...r.targets.map((t) => t.ply)]);
-		return [...plies]
-			.sort((a, b) => a - b)
-			.map((p) => ({ ply: p, note: r.notes[p], target: r.targets.find((t) => t.ply === p) }));
-	});
 </script>
 
 <svelte:head><title>{g.white} vs {g.black} · Blunderproof</title></svelte:head>
@@ -235,27 +221,6 @@
 					accuracy.
 				</p>
 			{/if}
-			{#if on && reviewed.length}
-				<h3>Your review</h3>
-				<ul class="reviewed">
-					{#each reviewed as r (r.ply)}
-						<li class:here={ply === r.ply}>
-							<button class="link" onclick={() => (path = mainLine.slice(0, r.ply))}>
-								{moveName(r.ply)}
-							</button>
-							{#if r.target}
-								<span class="verdict {r.target.class}">
-									{r.target.kind === 'missed' ? 'missed chance' : r.target.class}
-								</span>{#if causeLabel(r.target.cause)}<span class="cause">
-										{` · ${causeLabel(r.target.cause)}`}
-									</span>{/if}
-								{#if r.target.lesson}<p class="lesson">{r.target.lesson}</p>{/if}
-							{/if}
-							{#if r.note}<p class="note">{r.note}</p>{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
 		{/if}
 	</div>
 {/snippet}
@@ -282,21 +247,9 @@
 />
 
 <style>
-	.verdict.inaccuracy {
-		color: var(--yellow);
-	}
-	.verdict.mistake {
-		color: var(--accent);
-	}
-	.verdict.blunder {
-		color: var(--danger);
-	}
 	h3 {
 		margin: 0;
 		font-size: var(--text-m);
-	}
-	p + h3 {
-		margin-top: var(--space-3);
 	}
 	.analysis {
 		display: grid;
@@ -353,33 +306,6 @@
 	.reviews :global(form) {
 		position: relative;
 		z-index: 1;
-	}
-	.reviewed {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: grid;
-		gap: var(--space-2);
-	}
-	.reviewed li {
-		padding-left: var(--space-2);
-		border-left: 2px solid transparent;
-	}
-	.reviewed li.here {
-		border-left-color: var(--accent);
-	}
-	.reviewed button {
-		margin-right: var(--space-2);
-	}
-	.cause {
-		color: var(--fg-muted);
-	}
-	.lesson {
-		font-weight: 600;
-	}
-	.note {
-		font-family: ui-serif, Georgia, serif;
-		color: var(--fg-muted);
 	}
 	/* The panel's padding is less there. */
 	@media (max-width: 760px) {

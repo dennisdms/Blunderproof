@@ -38,12 +38,6 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		reviews,
 		/** Whether it can be reviewed again: nothing's under way, and it has moments to go through. */
 		again: review?.status === 'reviewed' && Boolean(done?.targets.length),
-		/** What you made of the game, once reviewed. */
-		reviewed: done && {
-			notes: done.notes,
-			// Moments you didn't go through say nothing of your review.
-			targets: done.targets.filter((t) => t.cause)
-		},
 		database: { id: database.id, name: database.name },
 		game,
 		/** The side the database's player had, however the board is turned. */

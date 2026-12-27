@@ -154,14 +154,10 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('button', { name: 'Last move' }).click();
 	await expect(note).toHaveValue('Should have seen it.');
 
-	// The game's analysis shows the notes, and no moments that weren't gone through.
+	// The game's Review tab lists the review.
 	await page.getByRole('link', { name: 'Open game' }).click();
 	// The review has an Analysis tab too, so wait until it's gone.
 	await expect(page.getByRole('heading', { name: 'Game against omega' })).toBeVisible();
-	await analysisOn(page);
-	await expect(page.getByText('Expected this.')).toBeVisible();
-	await expect(page.getByText('Played too fast.')).toBeVisible();
-	await expect(page.locator('.reviewed .verdict')).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Review' }).click();
 	await expect(page.getByRole('list', { name: 'Your reviews' }).getByRole('listitem')).toHaveText([
 		/4 notes/

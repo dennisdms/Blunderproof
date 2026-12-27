@@ -4,7 +4,7 @@ import { lastPosition } from '../games';
 import { resultFor, timeClass, type GameResult, type TimeClass } from '../targets';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game } from './db/schema';
-import { playerSide } from './games';
+import { gamesOf, playerSide } from './games';
 import { openingOf } from './openings';
 
 /*
@@ -67,6 +67,7 @@ export function accuracyOver(
 	databaseId: string,
 	player: string,
 	range: StatsRange = 'latest',
+	controls?: string[],
 	now = new Date()
 ) {
 	const query = db
@@ -81,7 +82,7 @@ export function accuracyOver(
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
 		.innerJoin(analysis, and(eq(analysis.gameId, game.id), eq(analysis.status, 'done')))
-		.where(and(eq(databaseGame.databaseId, databaseId), within(range, now)))
+		.where(and(gamesOf(databaseId, controls), within(range, now)))
 		// A game can have an analysis for each engine; its latest counts.
 		.orderBy(desc(playedAt), desc(analysis.createdAt));
 	const rows = range === 'latest' ? query.limit(RECENT * 4).all() : query.all();
@@ -106,6 +107,7 @@ export function winsByOpening(
 	databaseId: string,
 	player: string,
 	range: StatsRange = 'all',
+	controls?: string[],
 	now = new Date()
 ) {
 	const games = db
@@ -117,7 +119,7 @@ export function winsByOpening(
 		})
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
-		.where(and(eq(databaseGame.databaseId, databaseId), within(range, now)))
+		.where(and(gamesOf(databaseId, controls), within(range, now)))
 		.orderBy(desc(playedAt))
 		.all();
 	const names = openings(
@@ -184,35 +186,26 @@ export function ratingsOver(db: Db, databaseId: string, player: string): Rating[
 	return [...ratings.values()].sort((a, b) => b.games - a.games);
 }
 
-/** How the player's finished games went, in all and with each color, and the best player beaten. */
-export function resultsOf(db: Db, databaseId: string, player: string) {
+/** How the player's finished games went, in all and with each color. */
+export function resultsOf(db: Db, databaseId: string, player: string, controls?: string[]) {
 	const games = db
 		.select({
-			id: game.id,
 			white: game.white,
 			black: game.black,
-			whiteElo: game.whiteElo,
-			blackElo: game.blackElo,
 			result: game.result
 		})
 		.from(databaseGame)
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
-		.where(eq(databaseGame.databaseId, databaseId))
+		.where(gamesOf(databaseId, controls))
 		.all();
 	const none = (): Record<GameResult, number> => ({ won: 0, drawn: 0, lost: 0 });
 	const sides = { white: none(), black: none() };
-	let bestWin: { id: string; opponent: string; rating: number } | undefined;
 	for (const g of games) {
 		const side = playerSide(g, player);
 		const result = resultFor(g.result, side);
-		if (!result) continue;
-		sides[side][result]++;
-		const rating = side === 'white' ? g.blackElo : g.whiteElo;
-		if (result === 'won' && rating && rating > (bestWin?.rating ?? 0)) {
-			bestWin = { id: g.id, opponent: side === 'white' ? g.black : g.white, rating };
-		}
+		if (result) sides[side][result]++;
 	}
 	const all = none();
 	for (const k of ['won', 'drawn', 'lost'] as const) all[k] = sides.white[k] + sides.black[k];
-	return { all, ...sides, bestWin };
+	return { all, ...sides };
 }

@@ -13,7 +13,7 @@ import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
-import { getGame, listGames, PAGE_SIZE, playerSide } from '#lib/server/games.js';
+import { getGame, listGames, PAGE_SIZE, playerSide, speedsOf } from '#lib/server/games.js';
 import { getSetting } from '#lib/server/settings.js';
 import { source } from '#lib/server/sources/index.js';
 import { startReview } from '#lib/server/start-review.js';
@@ -28,9 +28,13 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	if (!database) error(404, 'Database not found');
 	const view = url.searchParams.get('view') === 'stats' ? 'stats' : 'overview';
 	const range = STATS_RANGES.find((r) => r.id === url.searchParams.get('range'))?.id ?? 'latest';
+	const speeds = speedsOf(db(), database.id);
+	/** The speed the whole page keeps to, if one is picked. */
+	const time = speeds.find((s) => s.speed === url.searchParams.get('time'));
 	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
 	const { games, total } = listGames(db(), database.id, database.username, {
 		page,
+		controls: time?.controls,
 		engine: database.analysisEngine
 	});
 	const boards = finalPositions(
@@ -46,17 +50,19 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			view === 'overview'
 				? {
 						ratings: ratingsOver(db(), database.id, database.username),
-						results: resultsOf(db(), database.id, database.username)
+						results: resultsOf(db(), database.id, database.username, time?.controls)
 					}
 				: undefined,
 		stats:
 			view === 'stats'
 				? {
 						range,
-						accuracy: accuracyOver(db(), database.id, database.username, range),
-						openings: winsByOpening(db(), database.id, database.username, range)
+						accuracy: accuracyOver(db(), database.id, database.username, range, time?.controls),
+						openings: winsByOpening(db(), database.id, database.username, range, time?.controls)
 					}
 				: undefined,
+		speeds: speeds.map((s) => s.speed),
+		time: time?.speed,
 		total,
 		page,
 		pages: Math.ceil(total / PAGE_SIZE),

@@ -9,7 +9,7 @@ import {
 } from './database-stats';
 import { openDb } from './db/open';
 import { analysis, database } from './db/schema';
-import { setSide, storeGames } from './games';
+import { listGames, setSide, speedsOf, storeGames } from './games';
 
 const pgn = (white: string, black: string, result: string, day: number, moves: string) =>
 	`[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n[UTCDate "2024.02.${day}"]\n\n${moves} ${result}`;
@@ -56,7 +56,7 @@ describe('database stats', () => {
 	it('keeps openings to the games of a range', () => {
 		const { db } = setup();
 		const over = (range: 'week' | 'latest', day: string) =>
-			winsByOpening(db, 'd', 'fan', range, new Date(day)).map((o) => [o.name, o.games]);
+			winsByOpening(db, 'd', 'fan', range, undefined, new Date(day)).map((o) => [o.name, o.games]);
 		expect(over('week', '2024-02-18T12:00Z')).toEqual([["Queen's Gambit", 1]]);
 		expect(over('week', '2024-03-18T12:00Z')).toEqual([]);
 		const many = Array.from({ length: 30 }, (_, i) => pgn('Fan', `X${i}`, '1-0', 20, '1. e4 e5'));
@@ -92,7 +92,7 @@ describe('database stats', () => {
 		]);
 		const now = new Date('2024-02-17T12:00Z');
 		const over = (range: 'week' | 'month' | 'all') =>
-			accuracyOver(db, 'd', 'fan', range, now).map((g) => g.opponent);
+			accuracyOver(db, 'd', 'fan', range, undefined, now).map((g) => g.opponent);
 		expect(over('week')).toEqual(['B']);
 		expect(over('month')).toEqual(['A', 'B']);
 		expect(over('all')).toEqual(['A', 'B']);
@@ -112,12 +112,11 @@ describe('database stats', () => {
 		expect(resultsOf(db, 'd', 'fan')).toEqual({
 			all: { won: 1, drawn: 1, lost: 1 },
 			white: { won: 1, drawn: 0, lost: 1 },
-			black: { won: 0, drawn: 1, lost: 0 },
-			bestWin: undefined
+			black: { won: 0, drawn: 1, lost: 0 }
 		});
 	});
 
-	it('gives the rating at each speed by day, and the best player beaten', () => {
+	it('gives the rating at each speed by day, and keeps to one speed when asked', () => {
 		const { db } = setup();
 		const rated = (day: number, time: string, elo: number, opponent: number, tc: string) =>
 			`[White "Fan"]\n[Black "R${opponent}"]\n[WhiteElo "${elo}"]\n[BlackElo "${opponent}"]\n` +
@@ -141,6 +140,21 @@ describe('database stats', () => {
 			{ speed: 'rapid', games: 3, now: 1010, best: 1020, days: [1020, 1010] },
 			{ speed: 'blitz', games: 1, now: 800, best: 800, days: [800] }
 		]);
-		expect(resultsOf(db, 'd', 'fan').bestWin).toMatchObject({ opponent: 'R1100', rating: 1100 });
+
+		// Kept to one speed, everything counts its games alone.
+		const speeds = speedsOf(db, 'd');
+		expect(speeds).toEqual([
+			{ speed: 'rapid', games: 3, controls: ['600'] },
+			{ speed: 'blitz', games: 1, controls: ['180'] }
+		]);
+		const { controls } = speeds[1];
+		expect(resultsOf(db, 'd', 'fan', controls)).toMatchObject({
+			all: { won: 1, drawn: 0, lost: 0 }
+		});
+		expect(winsByOpening(db, 'd', 'fan', 'all', controls)).toMatchObject([{ games: 1 }]);
+		expect(listGames(db, 'd', 'fan', { controls })).toMatchObject({
+			total: 1,
+			games: [{ black: 'R1050' }]
+		});
 	});
 });

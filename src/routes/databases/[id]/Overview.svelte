@@ -12,13 +12,12 @@
 		database: PageData['database'];
 		/** How its sync is going, followed while it runs. */
 		status: SyncStatus;
-		href: (game: string) => string;
+		/** The speed the page keeps to; without one, the rating is for the one played most. */
+		time: PageData['time'];
 	}
-	let { database: d, status, ratings, results, href }: Props = $props();
+	let { database: d, status, ratings, results, time }: Props = $props();
 
-	/** The speed picked, for as long as there are ratings at it; else the one played most. */
-	let picked = $state<string>();
-	const rating = $derived(ratings.find((r) => r.speed === picked) ?? ratings.at(0));
+	const rating = $derived(time ? ratings.find((r) => r.speed === time) : ratings.at(0));
 	const change = $derived(rating ? rating.now - rating.days[0].rating : 0);
 
 	const OUTCOMES = [
@@ -89,16 +88,6 @@
 					<dd>{rating.best}</dd>
 				</div>
 			{/if}
-			{#if results.bestWin}
-				<div>
-					<dt>Best win</dt>
-					<dd>
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the page -->
-						<a href={href(results.bestWin.id)}>{results.bestWin.opponent}</a>
-						{results.bestWin.rating}
-					</dd>
-				</div>
-			{/if}
 		</dl>
 	{:else}
 		<p class="muted">Finished games show here by how they went.</p>
@@ -108,17 +97,7 @@
 <section class="card" aria-labelledby="rating">
 	<header>
 		<h2 id="rating">Rating</h2>
-		{#if ratings.length > 1}
-			<select
-				aria-label="Speed the rating is for"
-				value={rating?.speed}
-				onchange={(e) => (picked = e.currentTarget.value)}
-			>
-				{#each ratings as r (r.speed)}
-					<option value={r.speed}>{TIME_CLASS_LABELS[r.speed]}</option>
-				{/each}
-			</select>
-		{:else if rating}
+		{#if rating}
 			<span class="muted">{TIME_CLASS_LABELS[rating.speed]}</span>
 		{/if}
 	</header>

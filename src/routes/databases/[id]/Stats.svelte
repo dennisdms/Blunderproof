@@ -7,9 +7,11 @@
 		databaseId: string;
 		player: string;
 		stats: NonNullable<PageData['stats']>;
+		/** The speed the page keeps to, if one is picked. */
+		time: PageData['time'];
 		href: (game: string) => string;
 	}
-	let { databaseId, player, stats, href }: Props = $props();
+	let { databaseId, player, stats, time, href }: Props = $props();
 
 	const { range, accuracy, openings } = $derived(stats);
 	const average = $derived(accuracy.reduce((sum, g) => sum + g.accuracy, 0) / accuracy.length);
@@ -25,7 +27,7 @@
 			{#if accuracy.length > 1}average over {accuracy.length} games{:else}in 1 game{/if}
 		</p>
 		{#if accuracy.length > 1}
-			{#key `${databaseId} ${range}`}<AccuracyChart games={accuracy} {href} />{/key}
+			{#key `${databaseId} ${range} ${time}`}<AccuracyChart games={accuracy} {href} />{/key}
 		{/if}
 	{:else if range !== 'latest'}
 		<p class="muted">No analysed games in this time.</p>

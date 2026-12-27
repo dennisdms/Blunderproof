@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import type { ParsedGame } from '../games';
+import { timeClass, type TimeClass } from '../targets';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game, review, type GameRow } from './db/schema';
 
@@ -65,7 +66,34 @@ export function playerSide(g: Pick<GameRow, 'white' | 'black'>, player: string):
 	return g.black.toLowerCase() === name && g.white.toLowerCase() !== name ? 'black' : 'white';
 }
 
+/** The speeds a database has games at, the one with most first, each with its time controls. */
+export function speedsOf(db: Db, databaseId: string) {
+	const rows = db
+		.select({ control: game.timeControl, games: count() })
+		.from(databaseGame)
+		.innerJoin(game, eq(game.id, databaseGame.gameId))
+		.where(eq(databaseGame.databaseId, databaseId))
+		.groupBy(game.timeControl)
+		.all();
+	const speeds = new Map<TimeClass, { speed: TimeClass; games: number; controls: string[] }>();
+	for (const { control, games } of rows) {
+		const speed = timeClass(control);
+		if (!control || !speed) continue;
+		const s = speeds.get(speed) ?? { speed, games: 0, controls: [] };
+		speeds.set(speed, s);
+		s.games += games;
+		s.controls.push(control);
+	}
+	return [...speeds.values()].sort((a, b) => b.games - a.games);
+}
+
+/** A database's games, only those at the given time controls if there are any. */
+export const gamesOf = (databaseId: string, controls?: string[]) =>
+	and(eq(databaseGame.databaseId, databaseId), controls && inArray(game.timeControl, controls));
+
 export interface GameFilter {
+	/** Only games at these time controls. */
+	controls?: string[];
 	page?: number;
 	/** The engine whose analysis to show, when a game has several. */
 	engine?: string | null;
@@ -73,7 +101,7 @@ export interface GameFilter {
 
 /** A database's games newest first, a page at a time, each seen from its player's side. */
 export function listGames(db: Db, databaseId: string, player: string, filter: GameFilter = {}) {
-	const where = eq(databaseGame.databaseId, databaseId);
+	const where = gamesOf(databaseId, filter.controls);
 	const page = Math.max(1, filter.page ?? 1);
 	const rows = db
 		.select({
@@ -95,7 +123,13 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 		.limit(PAGE_SIZE)
 		.offset((page - 1) * PAGE_SIZE)
 		.all();
-	const total = db.select({ n: count() }).from(databaseGame).where(where).get()?.n ?? 0;
+	const total =
+		db
+			.select({ n: count() })
+			.from(databaseGame)
+			.innerJoin(game, eq(game.id, databaseGame.gameId))
+			.where(where)
+			.get()?.n ?? 0;
 	const ids = rows.map((g) => g.id);
 	const shown = analysesShown(db, ids, filter.engine);
 	const reviews = reviewsShown(db, ids);

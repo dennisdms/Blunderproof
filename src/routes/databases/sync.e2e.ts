@@ -15,6 +15,21 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	await expect(row('beta').locator('.name')).toHaveText(['beta', fan]);
 	await expect(page.getByRole('row', { name: /gamma|delta/ })).toHaveCount(0);
 
+	// A time control narrows the whole page, and stays from one view to the other.
+	const time = page.getByLabel('Time control', { exact: true });
+	await time.selectOption('Rapid');
+	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await expect(row('beta')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Rating' })).toContainText('Rapid');
+	const views = page.getByRole('navigation', { name: 'Views' });
+	await views.getByRole('link', { name: 'Stats' }).click();
+	await expect(page.getByLabel('Games the stats cover')).toBeVisible();
+	await expect(time).toHaveValue('rapid');
+	await views.getByRole('link', { name: 'Overview' }).click();
+	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await time.selectOption('Any time control');
+	await expect(page.locator('tbody tr')).toHaveCount(3);
+
 	// Sync fetches February again and everything since.
 	await page.getByRole('button', { name: 'Sync' }).click();
 	await expect(row('epsilon')).toBeVisible();

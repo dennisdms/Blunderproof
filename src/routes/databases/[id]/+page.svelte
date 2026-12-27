@@ -10,7 +10,7 @@
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
-	import { resultFor, timeClass } from '#lib/targets.js';
+	import { resultFor, TIME_CLASS_LABELS, timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
 	import Head from './Head.svelte';
 	import Overview from './Overview.svelte';
@@ -25,10 +25,12 @@
 	let status = $derived<SyncStatus>(data.sync);
 	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
 
-	/** Changes the time all the stats cover. */
-	function setRange(range: string) {
+	/** Narrows the games everything on the page covers, from its first page of them. */
+	function setFilter(name: 'time' | 'range', value: string) {
 		const url = new URL(page.url.href);
-		url.searchParams.set('range', range);
+		if (value) url.searchParams.set(name, value);
+		else url.searchParams.delete(name);
+		url.searchParams.delete('page');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page
 		void goto(url, { reset: false, replace: true });
 	}
@@ -52,37 +54,51 @@
 <div class="page">
 	{#key d.id}
 		<Head id={d.id} bind:status>
-			<div class="left">
-				<nav class="views" aria-label="Views">
-					<a
-						href={resolve('/databases/[id]', { id: d.id })}
-						aria-current={data.stats ? undefined : 'page'}
+			<nav class="views" aria-label="Views">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view and filter added -->
+				<a
+					href="{resolve('/databases/[id]', { id: d.id })}{data.time ? `?time=${data.time}` : ''}"
+					aria-current={data.stats ? undefined : 'page'}
+				>
+					Overview
+				</a>
+				<a
+					href="{resolve('/databases/[id]', { id: d.id })}?view=stats{data.time
+						? `&time=${data.time}`
+						: ''}"
+					aria-current={data.stats ? 'page' : undefined}
+				>
+					Stats
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</nav>
+			{#snippet actions()}
+				<Settings {data} />
+			{/snippet}
+		</Head>
+		{#if data.speeds.length > 1 || data.stats}
+			<div class="filters">
+				{#if data.speeds.length > 1}
+					<select
+						aria-label="Time control"
+						value={data.time ?? ''}
+						onchange={(e) => setFilter('time', e.currentTarget.value)}
 					>
-						Overview
-					</a>
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view added -->
-					<a
-						href="{resolve('/databases/[id]', { id: d.id })}?view=stats"
-						aria-current={data.stats ? 'page' : undefined}
-					>
-						Stats
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				</nav>
+						<option value="">Any time control</option>
+						{#each data.speeds as s (s)}<option value={s}>{TIME_CLASS_LABELS[s]}</option>{/each}
+					</select>
+				{/if}
 				{#if data.stats}
 					<select
 						aria-label="Games the stats cover"
 						value={data.stats.range}
-						onchange={(e) => setRange(e.currentTarget.value)}
+						onchange={(e) => setFilter('range', e.currentTarget.value)}
 					>
 						{#each STATS_RANGES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
 					</select>
 				{/if}
 			</div>
-			{#snippet actions()}
-				<Settings {data} />
-			{/snippet}
-		</Head>
+		{/if}
 	{/key}
 	{#if d.syncError && d.syncErrorAt}
 		<p class="error notice" role="alert">
@@ -101,7 +117,13 @@
 	{#if data.stats}
 		<h1 class="sr-only">{d.name}</h1>
 		<div class="cards">
-			<Stats databaseId={d.id} player={d.username} stats={data.stats} href={gameHref} />
+			<Stats
+				databaseId={d.id}
+				player={d.username}
+				stats={data.stats}
+				time={data.time}
+				href={gameHref}
+			/>
 		</div>
 	{:else if data.overview}
 		<div class="cards overview">
@@ -110,7 +132,7 @@
 				{status}
 				ratings={data.overview.ratings}
 				results={data.overview.results}
-				href={gameHref}
+				time={data.time}
 			/>
 		</div>
 
@@ -197,6 +219,7 @@
 				</table>
 				{#if data.pages > 1}
 					<form class="pages" method="GET" aria-label="Pages">
+						{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
 						{#if data.page > 1}
 							<button class="link" name="page" value={data.page - 1}>Newer</button>
 						{/if}
@@ -239,11 +262,12 @@
 	.cards :global(.card > p) {
 		margin: 0;
 	}
-	.left {
+	/* What everything below keeps to. */
+	.filters {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
+		gap: var(--space-2);
+		margin-bottom: var(--space-4);
 		font-size: var(--text-s);
 	}
 	/* Two ways to look at the database, one at a time. */

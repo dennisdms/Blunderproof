@@ -462,6 +462,9 @@
 		width: 100%;
 		max-width: 0;
 	}
+	.players a:hover {
+		text-decoration: none;
+	}
 	/* The whole row opens the game. */
 	.players a::after {
 		content: '';

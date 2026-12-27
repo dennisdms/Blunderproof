@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createDatabase } from '../databases.helpers';
+import { createDatabase, databaseSettings } from '../databases.helpers';
 
 test('create a Chess.com database, sync newer games, and delete it', async ({ page }) => {
 	const fan = `E2E-Fan-${test.info().repeatEachIndex}`;
@@ -34,6 +34,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	const card = page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) });
 	await expect(card).toContainText('5 games');
 	await card.click();
+	await databaseSettings(page);
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
@@ -47,6 +48,7 @@ test('what one database is asked or says doesn’t carry over to the next', asyn
 	await page.route('**/databases/*/sync', (r) => r.fulfill({ status: 500 }));
 	await page.getByRole('button', { name: 'Sync' }).click();
 	await expect(page.getByText('Something went wrong (500).')).toBeVisible();
+	await databaseSettings(page);
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
 
@@ -55,6 +57,7 @@ test('what one database is asked or says doesn’t carry over to the next', asyn
 		.getByRole('link', { name: `E2E-Fan-one-${n}` })
 		.click();
 	await expect(page.getByRole('heading', { name: `E2E-Fan-one-${n}`, level: 1 })).toBeVisible();
+	await databaseSettings(page);
 	await expect(page.getByRole('button', { name: 'Delete database' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
 	await expect(page.getByText('Something went wrong (500).')).toHaveCount(0);
@@ -83,6 +86,7 @@ test('unknown players are reported before anything is created; rate limits when 
 		.getByRole('main')
 		.getByRole('link', { name: /^slowpoke/ })
 		.click();
+	await databaseSettings(page);
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
@@ -96,6 +100,7 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 	await expect(page.getByRole('row', { name: /alpha/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /epsilon/ })).toHaveCount(0);
 
+	await databaseSettings(page);
 	await page.getByLabel('Sync every hour').check();
 	await expect(page.getByRole('row', { name: /epsilon/ })).toBeVisible();
 	await expect(page.getByText(/Next at \d/)).toBeVisible();

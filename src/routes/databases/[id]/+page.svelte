@@ -11,9 +11,10 @@
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { resultFor, timeClass } from '#lib/targets.js';
-	import type { PageProps, SubmitFunction } from './$types';
+	import type { PageProps } from './$types';
 	import Head from './Head.svelte';
 	import Overview from './Overview.svelte';
+	import Settings from './Settings.svelte';
 	import Stats from './Stats.svelte';
 	import type { SyncStatus } from './sync-status';
 
@@ -32,14 +33,6 @@
 		void goto(url, { reset: false, replace: true });
 	}
 
-	// The engine picked, kept while the page refreshes: only another usual one changes it.
-	const usualEngine = $derived(d.analysisEngine ?? data.searchers[0]?.id);
-	let engine = $derived(usualEngine);
-	const toAnalyse = $derived((engine && data.toAnalyse[engine]) || 0);
-
-	/** The database you're asked about deleting: going to another one mustn't carry it over. */
-	let confirming = $state<string>();
-
 	// The games' accuracy and reviews follow the server while it has work here.
 	$effect(() => {
 		if (!data.working) return;
@@ -52,12 +45,6 @@
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
-
-	/** Saves without resetting the form, which would flip its switches back for a moment. */
-	const keep: SubmitFunction =
-		() =>
-		({ update }) =>
-			update({ reset: false });
 </script>
 
 <svelte:head><title>{d.name} · Blunderproof</title></svelte:head>
@@ -93,19 +80,7 @@
 				{/if}
 			</div>
 			{#snippet actions()}
-				{#if data.searchers.length > 0}
-					<form method="POST" action="?/analyzeAll" use:enhance={keep}>
-						<input type="hidden" name="engine" value={engine} />
-						<button
-							disabled={toAnalyse === 0}
-							title={toAnalyse === 0
-								? 'No games left to analyse'
-								: `${toAnalyse} game${toAnalyse === 1 ? '' : 's'} to analyse`}
-						>
-							Analyse all games
-						</button>
-					</form>
-				{/if}
+				<Settings {data} />
 			{/snippet}
 		</Head>
 	{/key}
@@ -117,7 +92,7 @@
 
 	{#if data.engineMissing}
 		<p class="error notice" role="alert">
-			The engine for new games isn’t installed any more. Pick another engine.
+			The engine for new games isn’t installed any more. Pick another in the database’s settings.
 		</p>
 	{/if}
 	{#if form?.analyzeError}<p class="error notice" role="alert">{form.analyzeError}</p>{/if}
@@ -129,7 +104,7 @@
 			<Stats databaseId={d.id} player={d.username} stats={data.stats} href={gameHref} />
 		</div>
 	{:else if data.overview}
-		<div class="cards">
+		<div class="cards overview">
 			<Overview
 				database={d}
 				{status}
@@ -137,85 +112,6 @@
 				results={data.overview.results}
 				href={gameHref}
 			/>
-
-			<section class="card" aria-labelledby="automation-title">
-				<header><h2 id="automation-title">Automation</h2></header>
-				<div class="switches">
-					<form method="POST" action="?/autoSync" use:enhance={keep}>
-						<label>
-							<span>
-								Sync every hour
-								<span class="muted">
-									{#if d.autoSync && data.nextSync}Next at {data.nextSync.toLocaleTimeString(
-											undefined,
-											{ hour: 'numeric', minute: '2-digit' }
-										)}{:else}Fetches your new games{/if}
-								</span>
-							</span>
-							<input
-								class="switch"
-								type="checkbox"
-								name="autoSync"
-								checked={d.autoSync}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							/>
-						</label>
-						<noscript><button>Save</button></noscript>
-					</form>
-					{#if data.searchers.length > 0}
-						<form id="automation" method="POST" action="?/automation" use:enhance={keep}>
-							<label>
-								<span>
-									Analyse newly synced games <span class="muted">For accuracy and mistakes</span>
-								</span>
-								<input
-									class="switch"
-									type="checkbox"
-									name="autoAnalyze"
-									checked={d.autoAnalyze}
-									onchange={(e) => e.currentTarget.form?.requestSubmit()}
-								/>
-							</label>
-							<label>
-								<span>
-									Add newly synced games to Inbox <span class="muted">
-										To review, once analysed
-									</span>
-								</span>
-								<input
-									class="switch"
-									type="checkbox"
-									name="autoReview"
-									checked={d.autoReview}
-									onchange={(e) => e.currentTarget.form?.requestSubmit()}
-								/>
-							</label>
-							<div class="engine">
-								<span class="muted">Engine</span>
-								<select
-									name="engine"
-									aria-label="Engine for new games"
-									bind:value={engine}
-									onchange={(e) =>
-										(d.autoAnalyze || d.autoReview) && e.currentTarget.form?.requestSubmit()}
-								>
-									{#if d.analysisEngine && !data.searchers.some((e) => e.id === d.analysisEngine)}
-										<option value={d.analysisEngine} disabled>
-											{d.analysisEngine} (not installed)
-										</option>
-									{/if}
-									{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-								</select>
-							</div>
-							<noscript><button>Save</button></noscript>
-						</form>
-					{:else}
-						<p class="muted">
-							<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
-						</p>
-					{/if}
-				</div>
-			</section>
 		</div>
 
 		<section class="card games" aria-labelledby="games">
@@ -312,18 +208,6 @@
 				{/if}
 			{/if}
 		</section>
-
-		<section class="danger-zone">
-			{#if confirming === d.id}
-				<form method="POST" action="?/delete" use:enhance>
-					<span>Delete {d.name}? Its games go too, unless another database has them.</span>
-					<button class="danger">Delete</button>
-					<button type="button" onclick={() => (confirming = undefined)}>Cancel</button>
-				</form>
-			{:else}
-				<button class="link" onclick={() => (confirming = d.id)}>Delete database</button>
-			{/if}
-		</section>
 	{/if}
 </div>
 
@@ -340,6 +224,17 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 		gap: var(--space-4);
 		margin-bottom: var(--space-4);
+	}
+	/* The rating gets the room the player's card doesn't need, or a row of its own when it's tight. */
+	.overview {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.overview > :global(.card) {
+		flex: 1 1 18rem;
+	}
+	.overview > :global(.card:last-child) {
+		flex-grow: 3;
 	}
 	.cards :global(.card > p) {
 		margin: 0;
@@ -374,35 +269,6 @@
 	.views a[aria-current='page'] {
 		background: var(--bg-hover);
 		color: var(--fg);
-	}
-	.switches,
-	.switches form {
-		display: grid;
-		gap: var(--space-3);
-		font-size: var(--text-s);
-	}
-	.switches p {
-		margin: 0;
-	}
-	.switches label {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		cursor: pointer;
-	}
-	.switches label .muted {
-		display: block;
-		font-size: var(--text-xs);
-	}
-	.engine {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.engine select {
-		flex: 1;
-		min-width: 0;
 	}
 	.games > header {
 		justify-content: flex-start;
@@ -494,16 +360,6 @@
 		justify-content: center;
 		margin-top: var(--space-3);
 		font-size: var(--text-s);
-	}
-	.danger-zone {
-		margin-top: var(--space-8);
-		font-size: var(--text-s);
-	}
-	.danger-zone form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-3);
 	}
 	@media (max-width: 900px) {
 		th,

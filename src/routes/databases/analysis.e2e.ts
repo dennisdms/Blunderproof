@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { analysisOn, createDatabase } from '../databases.helpers';
+import { analysisOn, createDatabase, databaseSettings } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 test('analyse a game on the server and review it', async ({ page }) => {
@@ -97,6 +97,7 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	await expect(analysis('alpha')).toHaveText('—');
 
 	// Off, a sync's new games aren't analysed.
+	await databaseSettings(page);
 	await page.getByLabel('Analyse newly synced games').uncheck();
 	await page.reload();
 	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
@@ -113,6 +114,7 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await expect(analysis('alpha')).toHaveText('—');
 
+	await databaseSettings(page);
 	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	const all = page.getByRole('button', { name: 'Analyse all games' });
 	await all.click();
@@ -126,7 +128,6 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	const views = page.getByRole('navigation', { name: 'Views' });
 	await views.getByRole('link', { name: 'Stats' }).click();
 	await expect(page.getByRole('region', { name: 'Win rate by opening' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Automation' })).toHaveCount(0);
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(
 		/\d+% average over 2 games/
 	);

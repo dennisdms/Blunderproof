@@ -6,7 +6,6 @@ import { install } from '../engines.helpers';
 async function openReview(page: Page, fan: string) {
 	await install(page, 'Fake Stockfish');
 	await createDatabase(page, fan);
-	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	const game = page.getByRole('row', { name: /omega/ });
 	await game.getByRole('button', { name: 'Review' }).click();
 	const link = game.getByRole('link', { name: 'Review', exact: true });

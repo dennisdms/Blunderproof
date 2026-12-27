@@ -294,7 +294,6 @@ test('review a game from its database’s list of games', async ({ page }) => {
 	await install(page, 'Fake Stockfish');
 	const fan = `E2E-Fan-inbox-list-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan);
-	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
 	const game = page.getByRole('row', { name: /omega/ });
 	await expect(game.locator('.accuracy')).toHaveText('—');
 

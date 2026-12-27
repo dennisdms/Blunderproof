@@ -33,6 +33,12 @@ export async function createDatabase(
 	);
 }
 
+/** Opens a database's settings, under the gear. */
+export async function databaseSettings(page: Page) {
+	await page.getByRole('button', { name: 'Database settings' }).click();
+	await expect(page.getByRole('dialog', { name: 'Database settings' })).toBeVisible();
+}
+
 /** Opens the Analysis tab with analysis on. */
 export async function analysisOn(page: Page) {
 	await page.getByRole('tab', { name: 'Analysis' }).click();

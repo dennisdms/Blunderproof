@@ -259,10 +259,10 @@
 	.board :global(coords coord:nth-child(even)) {
 		color: var(--coord-on-light);
 	}
-	.board :global(.orientation-black coords coord:nth-child(odd)) {
+	.board:global(.orientation-black) :global(coords coord:nth-child(odd)) {
 		color: var(--coord-on-light);
 	}
-	.board :global(.orientation-black coords coord:nth-child(even)) {
+	.board:global(.orientation-black) :global(coords coord:nth-child(even)) {
 		color: var(--coord-on-dark);
 	}
 </style>

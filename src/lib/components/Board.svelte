@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** The most steps a jump over several moves is shown in: more would be too quick to see. */
+	export const MOST_STEPS = 20;
+</script>
+
 <script lang="ts">
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
@@ -10,6 +15,7 @@
 	import { makeFen } from 'chessops/fen';
 	import type { Color, Move } from 'chessops/types';
 	import { makeSquare, parseSquare } from 'chessops/util';
+	import { Glide } from '#lib/glide.js';
 	import { makeShape, parseShape, type Shape, type ShapeColor } from '#lib/shapes.js';
 	import 'chessground/assets/chessground.base.css';
 	import 'chessground/assets/chessground.cburnett.css';
@@ -63,17 +69,26 @@
 	const fromDraw = (shape: DrawShape): Shape =>
 		makeShape({ color: shape.brush as ShapeColor, orig: shape.orig, dest: shape.dest });
 
+	interface Position {
+		pos: Chess;
+		lastMove?: Move;
+	}
+
+	const placement = ({ pos, lastMove }: Position) => ({
+		fen: makeFen(pos.toSetup()),
+		turnColor: pos.turn,
+		check: pos.isCheck(),
+		lastMove:
+			lastMove && 'from' in lastMove
+				? [makeSquare(lastMove.from), makeSquare(lastMove.to)]
+				: undefined
+	});
+
 	function config() {
 		return {
-			fen: makeFen(pos.toSetup()),
+			...placement({ pos, lastMove }),
 			orientation,
-			turnColor: pos.turn,
-			check: pos.isCheck(),
 			premovable: { enabled: false },
-			lastMove:
-				lastMove && 'from' in lastMove
-					? [makeSquare(lastMove.from), makeSquare(lastMove.to)]
-					: undefined,
 			movable: { free: false, color: onmove ? pos.turn : undefined, dests: chessgroundDests(pos) },
 			drawable: {
 				brushes,
@@ -142,6 +157,43 @@
 		return () => observer.disconnect();
 	}
 
+	/** The time between the moves of a jump, in ms, and the most for all of them. */
+	const PER_STEP = 40;
+	const LONGEST = 440;
+
+	let glide: Glide | undefined;
+	/** The positions to show on the way to the next one, if it's to be glided to. */
+	let pending: Position[] | undefined;
+	/** The position being glided to. */
+	let target: string | undefined;
+
+	/** Has the pieces glide to the position set right after, through these on the way there. */
+	export function glideThrough(positions: Position[]) {
+		pending = positions;
+		// Only for a change made now, not a later one.
+		void tick().then(() => (pending = undefined));
+	}
+
+	/** Ends a glide early, e.g. to move a piece in the position it goes to. */
+	function finishGlide() {
+		if (target === undefined) return;
+		target = undefined;
+		glide?.stop();
+		cg?.set(config());
+	}
+
+	function startGlide(via: Position[], fen: string) {
+		target = fen;
+		glide?.start(
+			[
+				...via.map((p) => () => cg?.set({ ...placement(p), drawable: { autoShapes: [] } })),
+				() => cg?.set(config())
+			],
+			Math.min(PER_STEP, LONGEST / Math.max(1, via.length)),
+			finishGlide
+		);
+	}
+
 	// Created once; prop changes go through the effect below instead of re-running this attachment.
 	function board(el: HTMLElement) {
 		cg = untrack(() =>
@@ -163,14 +215,30 @@
 			})
 		);
 		const unbend = bendKnightArrows(el);
+		glide = new Glide(cg);
+		el.addEventListener('pointerdown', finishGlide, { capture: true });
 		return () => {
+			el.removeEventListener('pointerdown', finishGlide, { capture: true });
+			glide?.stop();
 			unbend?.();
 			cg?.destroy();
 		};
 	}
 
 	$effect(() => {
-		cg?.set(config());
+		const next = config();
+		// A glide there ends with whatever the props are by then.
+		if (target === next.fen) return;
+		const via = pending;
+		pending = undefined;
+		if (via && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			// Pieces still gliding go on from where they are.
+			startGlide(via, next.fen);
+			return;
+		}
+		if (target !== undefined) glide?.stop();
+		target = undefined;
+		cg?.set(next);
 	});
 </script>
 

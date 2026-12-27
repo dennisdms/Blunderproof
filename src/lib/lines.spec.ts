@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branchBefore, lineKeys, lineStarts, planLines } from './lines';
+import { between, branchBefore, lineKeys, lineStarts, planLines } from './lines';
 import { positionAt, positionKey, sansAt, treeFromPgn, type Path, type Tree } from './tree';
 
 const tree = (pgn: string): Tree => treeFromPgn(pgn).tree;
@@ -19,6 +19,31 @@ const key = (t: Tree, sanLine: string) => {
 const deck = tree(
 	'1. d4 Nf6 (1... d5 2. Bf4 e6 3. e3) (1... f5 2. g3) 2. Bg5 (2. c4 e6) Ne4 3. Bf4 *'
 );
+
+describe('between', () => {
+	it('steps forward and back through the moves in between', () => {
+		expect(between([0], [0, 0, 0, 0])).toEqual([
+			[0, 0],
+			[0, 0, 0]
+		]);
+		expect(between([0, 0, 0], [])).toEqual([[0, 0], [0]]);
+	});
+
+	it('goes back to the branch before following another line', () => {
+		expect(between([0, 0, 0], [0, 1, 0])).toEqual([[0, 0], [0], [0, 1]]);
+	});
+
+	it('has nothing between neighbours or a position and itself', () => {
+		expect(between([0], [0, 0])).toEqual([]);
+		expect(between([0, 0], [0])).toEqual([]);
+		expect(between([0, 0], [0, 0])).toEqual([]);
+	});
+
+	it('spreads evenly over a long way', () => {
+		const to: Path = Array<number>(100).fill(0);
+		expect(between([], to, 4).map((p) => p.length)).toEqual([20, 40, 60, 80]);
+	});
+});
 
 describe('planLines', () => {
 	it('plays every opponent branch depth first, following your main moves', () => {

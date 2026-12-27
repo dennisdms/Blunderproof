@@ -76,6 +76,21 @@ export function commonPrefix(a: Path, b: Path): Path {
 	return a.slice(0, n);
 }
 
+/**
+ * The positions passed on the way from one to another: back to where their lines part, then on to
+ * the other, both ends left out. With more than `most`, an even spread of them.
+ */
+export function between(from: Path, to: Path, most = Infinity): Path[] {
+	const shared = commonPrefix(from, to).length;
+	const paths: Path[] = [];
+	for (let n = from.length - 1; n >= shared; n--) paths.push(from.slice(0, n));
+	for (let n = shared + 1; n <= to.length; n++) paths.push(to.slice(0, n));
+	paths.pop(); // `to` itself
+	if (paths.length <= most) return paths;
+	const step = (paths.length + 1) / (most + 1);
+	return Array.from({ length: most }, (_, i) => paths[Math.round((i + 1) * step) - 1]);
+}
+
 /** The last point on `path` (at or after `from`) where the opponent has more than one reply, else `from`. */
 export function branchBefore(tree: Tree, color: Color, path: Path, from: Path): Path {
 	for (let n = path.length - 1; n > from.length; n--) {

@@ -1,14 +1,16 @@
 <script lang="ts">
+	import type { Chess } from 'chessops/chess';
 	import type { Color, Move } from 'chessops/types';
 	import { onMount, type Snippet } from 'svelte';
 	import { Analysis } from '#lib/analysis.svelte.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
+	import { between } from '#lib/lines.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
 	import { formatScore, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
 	import AnalysisTab from './AnalysisTab.svelte';
-	import Board from './Board.svelte';
+	import Board, { MOST_STEPS } from './Board.svelte';
 	import EvalBar from './EvalBar.svelte';
 	import MoveTree from './MoveTree.svelte';
 
@@ -215,13 +217,21 @@
 	};
 	const next = $derived(nextOf(path));
 
-	const first = () => path.length > 0 && onselect([]);
-	const back = () => path.length > 0 && onselect(path.slice(0, -1));
-	const forward = () => next && onselect(next);
+	let boardView:
+		{ glideThrough: (positions: { pos: Chess; lastMove?: Move }[]) => void } | undefined = $state();
+	/** Goes to a position, with the board quickly playing the moves on the way there. */
+	function go(to: Path) {
+		boardView?.glideThrough(between(path, to, MOST_STEPS - 1).map((p) => positionAt(tree, p)));
+		onselect(to);
+	}
+
+	const first = () => path.length > 0 && go([]);
+	const back = () => path.length > 0 && go(path.slice(0, -1));
+	const forward = () => next && go(next);
 	function last() {
 		let p = path;
 		for (let n = nextOf(p); n; n = nextOf(p)) p = n;
-		if (p !== path) onselect(p);
+		if (p !== path) go(p);
 	}
 
 	// Keep the selected move in view as the list scrolls. Only the list: scrollIntoView would also
@@ -370,6 +380,7 @@
 	</div>
 	<div class="board">
 		<Board
+			bind:this={boardView}
 			pos={position.pos}
 			orientation={color}
 			lastMove={position.lastMove}
@@ -430,7 +441,7 @@
 							{tree}
 							current={path}
 							{color}
-							{onselect}
+							onselect={go}
 							{visible}
 							comments={false}
 							{startNoted}

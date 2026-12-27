@@ -251,3 +251,39 @@ test('shapes imported from PGN show after answering a card', async ({ page }) =>
 	await expect(shapes(page, GREEN)).toHaveCount(1);
 	await expect(shapes(page, RED)).toHaveCount(1);
 });
+
+test('a jump in the move list quickly plays the moves in between', async ({ page }) => {
+	await page.goto('/decks/new');
+	await page.getByLabel('Deck name').fill('Jumps');
+	await page.getByText('Start from PGN').click();
+	await page
+		.getByLabel('PGN', { exact: true })
+		.fill('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 *');
+	await page.getByRole('button', { name: 'Create deck' }).click();
+	await expect(moves(page)).toHaveCount(10);
+
+	// Every position shown from here on, by the squares of its last move.
+	await page.evaluate(() => {
+		const w = window as unknown as { seen: string[] };
+		w.seen = [];
+		const look = () => {
+			const now = [...document.querySelectorAll<HTMLElement>('cg-board square.last-move')]
+				.map((s) => s.style.transform)
+				.sort()
+				.join();
+			if (now !== (w.seen.at(-1) ?? '')) w.seen.push(now);
+			requestAnimationFrame(look);
+		};
+		look();
+	});
+	const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.length);
+	await move(page, 'Be7').click();
+	await expect(move(page, 'Be7')).toHaveClass(/current/);
+	// A slow machine may skip a few.
+	await expect.poll(seen).toBeGreaterThan(4);
+
+	// Moving a piece doesn't wait for the jump to end.
+	await page.keyboard.press('Home');
+	await play(page, 'd2d4', 'd4');
+	await expect(page.locator('cg-board piece:not(.ghost)')).toHaveCount(32);
+});

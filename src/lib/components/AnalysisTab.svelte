@@ -98,19 +98,6 @@
 			<span class="track"><span class="knob"></span></span>
 			Analysis
 		</button>
-		<select
-			class="engine"
-			aria-label="Engine"
-			value={engine?.id ?? ''}
-			disabled={engines.length === 0}
-			onchange={(e) => onengine(e.currentTarget.value)}
-		>
-			{#each engines as e (e.id)}
-				<option value={e.id}>{e.name}</option>
-			{:else}
-				<option value="">No engines</option>
-			{/each}
-		</select>
 		{#if engines.length > 0 && !human && !(on && (outcome || analysis?.status === 'error'))}
 			{#if on && analysis && analysis.depth > 0}
 				<span class="depth" title={engine?.name}>depth {analysis.depth}</span>
@@ -119,6 +106,20 @@
 			{/if}
 		{/if}
 	</div>
+
+	<select
+		class="engine"
+		aria-label="Engine"
+		value={engine?.id ?? ''}
+		disabled={engines.length === 0}
+		onchange={(e) => onengine(e.currentTarget.value)}
+	>
+		{#each engines as e (e.id)}
+			<option value={e.id}>{e.name}</option>
+		{:else}
+			<option value="">No engines</option>
+		{/each}
+	</select>
 
 	{#if engine?.ratings?.length && rating}
 		<label class="pick">
@@ -279,13 +280,16 @@
 		transform: translateX(0.875rem);
 	}
 	.engine {
-		min-width: 0;
-		padding-inline: var(--space-1);
+		justify-self: start;
+		max-width: 100%;
 		font-size: var(--text-s);
 	}
 	.depth {
 		flex: none;
 		margin-left: auto;
+		padding: 0.05rem var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius);
 		font-size: var(--text-xs);
 		color: var(--fg-muted);
 		font-variant-numeric: tabular-nums;

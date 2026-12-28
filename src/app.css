@@ -106,6 +106,17 @@ body::before {
 	pointer-events: none;
 }
 
+/* As an app, the page runs under the phone's clock and battery: a shade keeps them readable. */
+body::after {
+	content: '';
+	position: fixed;
+	z-index: 30;
+	inset: 0 0 auto;
+	height: env(safe-area-inset-top, 0px);
+	background: rgb(14 20 32 / 0.85);
+	pointer-events: none;
+}
+
 h1,
 h2,
 h3 {

@@ -75,3 +75,17 @@ test('on a phone, the bar has five tabs; Databases, Settings and Jobs are under 
 	await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
 	await expect(more).toBeHidden();
 });
+
+test('it can be installed as an app, without the browser’s bars', async ({ page, request }) => {
+	await page.goto('/');
+	const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+	const response = await request.get(new URL(href!, page.url()).href);
+	const manifest = (await response.json()) as { icons: { src: string }[] };
+	expect(manifest).toMatchObject({ display: 'standalone', start_url: '/', scope: '/' });
+	const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+	const icons = [touch!, ...manifest.icons.map((i) => i.src)];
+	for (const src of icons) {
+		const res = await request.get(new URL(src, page.url()).href);
+		expect(res.headers()['content-type']).toBe('image/png');
+	}
+});

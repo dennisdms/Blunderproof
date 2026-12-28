@@ -78,6 +78,11 @@
 }
 
 html {
+	/*
+	 * As an app on an iPhone's home screen, a page too short to scroll gets a viewport that's short by
+	 * the status bar, and the nav sits that much too high. So every page scrolls, if only by that much.
+	 */
+	min-height: calc(100% + env(safe-area-inset-top, 0px));
 	font-size: 100%;
 	-webkit-text-size-adjust: 100%;
 }

@@ -115,7 +115,8 @@
 		align-items: center;
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-		border-radius: 12px;
+		border-radius: var(--radius-m);
+		transition: background var(--ease);
 		color: var(--fg);
 	}
 	li a:hover {
@@ -123,7 +124,7 @@
 		background: var(--bg-panel);
 	}
 	li a[aria-current='page'] {
-		background: var(--bg-raised);
+		background: var(--accent-wash);
 	}
 	.picture {
 		flex: none;
@@ -194,6 +195,9 @@
 		/* No deck is open beside the list here. */
 		li a[aria-current='page'] {
 			background: none;
+		}
+		.list {
+			padding: var(--space-4) var(--space-4) 0;
 		}
 		.title {
 			padding-left: 0;

@@ -35,13 +35,13 @@
 		font-weight: 600;
 	}
 	.outcome.won {
-		color: var(--green);
+		color: var(--fg);
 	}
 	.outcome.drawn {
 		color: var(--fg-muted);
 	}
 	.outcome.lost {
-		color: var(--danger);
+		color: var(--fg-muted);
 	}
 	@media (max-width: 640px) {
 		.score {

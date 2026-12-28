@@ -52,7 +52,7 @@
 </script>
 
 <div
-	class="jobs"
+	class="jobs glass"
 	id="jobs"
 	popover
 	role="dialog"
@@ -168,12 +168,7 @@
 		max-height: min(36rem, 100svh - 2 * var(--inset));
 		overflow-y: auto;
 		padding: var(--space-4);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
-		color: var(--fg);
 		font-size: var(--text-s);
-		box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.3);
 	}
 	.heading {
 		display: flex;
@@ -183,7 +178,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: var(--text-m);
+		font-size: var(--text-body);
 		color: var(--fg);
 	}
 	h3 {
@@ -206,15 +201,15 @@
 		column-gap: var(--space-4);
 		align-items: baseline;
 		padding: var(--space-2) 0;
-		border-top: 1px solid var(--border);
 	}
 	.name {
+		font-size: var(--text-m);
 		overflow-wrap: anywhere;
 		font-weight: 600;
 		color: var(--fg);
 	}
 	.running .name {
-		color: var(--accent);
+		color: var(--accent-text);
 	}
 	.state {
 		color: var(--fg-muted);
@@ -227,10 +222,10 @@
 	@media (max-width: 760px) {
 		.jobs {
 			right: var(--space-3);
-			bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+			bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 			left: var(--space-3);
 			width: auto;
-			max-height: calc(100svh - 7rem);
+			max-height: calc(100svh - 7.5rem);
 		}
 	}
 </style>

@@ -1,42 +1,55 @@
 /*
- * Blunderproof visual style: minimal, dark by default, with a light version when the system asks.
- * Neutral panels with hairline borders, the system font, and one orange accent for what to do next,
- * what's due and key figures. Glass (a blur) only where content passes underneath.
+ * Blunderproof visual style: analytical, calm, precise. Dark slate, solid panels, and one cyan accent
+ * for what's active, focused or to do next. Glass only on layers that float over the page (`.glass`:
+ * nav, move controls, segmented controls, sheets, popovers), never one inside another. Green, amber
+ * and red are for how good a move was, always with its sign, and for nothing else.
  */
 
 :root {
-	--bg-deep: #100f0e;
-	--bg: #141312;
-	--bg-panel: #1c1b19;
-	--bg-raised: #292724;
-	--bg-hover: #383531;
-	--border: #2a2826;
-	--border-strong: #3a3734;
-	--fg: #f0e2bf;
-	--fg-muted: #b3a48e;
-	--fg-faint: #918470;
-	--accent: #fe8019;
-	--accent-wash: rgb(254 128 25 / 0.14);
-	--on-accent: #1a1613;
-	--danger: #ff7a66;
-	--yellow: #fabd2f;
-	--green: #b8bb26;
-	--glass: rgb(32 30 28 / 0.72);
+	--bg-deep: #0a0f18;
+	--bg: #0e1420;
+	--bg-panel: #151d2b;
+	--bg-raised: #1f2a3b;
+	--bg-hover: #2b384c;
+	--border: #222d3f;
+	--border-strong: #37455b;
+	--fg: #e6ebf2;
+	--fg-muted: #9aa7b8;
+	--fg-faint: #8795a9;
+	--accent: #4cc9f0;
+	--accent-wash: rgb(76 201 240 / 0.18);
+	--on-accent: #0e1420;
+	/* Errors and what deletes: rose, not to be taken for a blunder. */
+	--danger: #ff9eb5;
 
-	/* The board: tan and rust, warm against the dark panels. */
-	--square-light: #c9a27a;
-	--square-dark: #8a5a3c;
-	--eval-white: #f0e2bf;
-	--eval-black: #1a1613;
+	/* How good a move was. */
+	--best: #3fb97f;
+	--inaccuracy: #f2b84b;
+	--blunder: #e5575c;
 
-	--sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	/* White over a dark tint, which keeps text on it readable with a light board underneath. */
+	--glass: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1)), rgb(14 20 32 / 0.8);
+	--glass-solid: #1f2a3b;
+	--glass-border: rgb(255 255 255 / 0.14);
+	--glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 8px 32px rgb(0 0 0 / 0.35);
+	--glass-active: rgb(76 201 240 / 0.2);
+
+	--square-light: #dce3ea;
+	--square-dark: #6f8aa6;
+	--square-last: rgb(76 201 240 / 0.5);
+	--eval-white: #e6ebf2;
+	--eval-black: #0a0f18;
+
+	--sans: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
 	--figurine: 'Noto Sans Symbols 2', var(--sans);
 
+	/* Smallest, secondary, moves and controls, body, headings. */
 	--text-xs: 0.75rem;
 	--text-s: 0.8125rem;
 	--text-m: 0.9375rem;
-	--text-l: 1.125rem;
-	--text-xl: 1.5rem;
+	--text-body: 1.0625rem;
+	--text-l: 1.25rem;
+	--text-xl: 1.75rem;
 
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
@@ -46,34 +59,16 @@
 	--space-8: 2rem;
 	--space-12: 3rem;
 
+	/* Small things and the board, controls, panels. */
 	--radius: 8px;
-	--radius-l: 14px;
+	--radius-m: 12px;
+	--radius-l: 20px;
 	--measure: 66ch;
+	/* The least a finger needs. */
+	--tap: 2.75rem;
+	--ease: 0.2s ease-out;
 
 	color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-	:root {
-		--bg-deep: #eceae7;
-		--bg: #f5f4f2;
-		--bg-panel: #fdfdfc;
-		--bg-raised: #ebe9e5;
-		--bg-hover: #dedbd5;
-		--border: #e3e0db;
-		--border-strong: #d0ccc5;
-		--fg: #2b2724;
-		--fg-muted: #655d54;
-		--fg-faint: #786f65;
-		--accent: #b84a05;
-		--accent-wash: rgb(184 74 5 / 0.1);
-		--on-accent: #fff;
-		--danger: #b3261e;
-		--yellow: #b57614;
-		--green: #79740e;
-		--glass: rgb(253 253 252 / 0.75);
-		color-scheme: light;
-	}
 }
 
 *,
@@ -92,10 +87,23 @@ body {
 	background: var(--bg);
 	color: var(--fg);
 	font-family: var(--sans);
-	font-size: var(--text-m);
-	line-height: 1.55;
+	font-size: var(--text-body);
+	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
 	font-variant-numeric: tabular-nums;
+}
+
+/* Soft light behind the page, for the glass to blur. A layer of its own, so scrolling won't redraw it. */
+body::before {
+	content: '';
+	position: fixed;
+	z-index: -1;
+	inset: 0;
+	background:
+		radial-gradient(60rem 40rem at 0% 0%, rgb(48 104 190 / 0.32), transparent 70%),
+		radial-gradient(50rem 40rem at 100% 30%, rgb(24 138 150 / 0.2), transparent 70%),
+		radial-gradient(60rem 36rem at 20% 100%, rgb(30 120 170 / 0.26), transparent 70%);
+	pointer-events: none;
 }
 
 h1,
@@ -134,8 +142,8 @@ a:hover {
 }
 
 :focus-visible {
-	outline: 1px solid var(--accent);
-	outline-offset: 1px;
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }
 
 ::selection {
@@ -157,13 +165,15 @@ textarea,
 select {
 	background: var(--bg-deep);
 	border: 1px solid var(--border-strong);
-	border-radius: var(--radius);
-	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-m);
+	min-height: var(--tap);
+	padding: var(--space-2) var(--space-3);
+	font-size: var(--text-m);
 	line-height: 1.5;
+	transition: border-color var(--ease);
 }
 
 select {
-	padding-right: var(--space-1);
 	cursor: pointer;
 }
 
@@ -176,6 +186,9 @@ select:focus-visible {
 
 input[type='radio'],
 input[type='checkbox'] {
+	width: 1.125rem;
+	height: 1.125rem;
+	vertical-align: -0.2em;
 	accent-color: var(--accent);
 }
 
@@ -189,8 +202,9 @@ input[type='file']::file-selector-button {
 	color: var(--fg);
 	background: var(--bg-raised);
 	border: 1px solid var(--border-strong);
-	border-radius: var(--radius);
-	padding: var(--space-1) var(--space-3);
+	border-radius: var(--radius-m);
+	min-height: var(--tap);
+	padding: var(--space-1) var(--space-4);
 	margin-right: var(--space-3);
 	cursor: pointer;
 }
@@ -212,17 +226,25 @@ textarea[name='pgn'] {
 
 button,
 a.button {
-	display: inline-block;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--tap);
 	text-decoration: none;
 	background: var(--bg-raised);
 	border: 1px solid var(--border-strong);
-	border-radius: var(--radius);
-	padding: var(--space-1) var(--space-3);
+	border-radius: var(--radius-m);
+	padding: var(--space-1) var(--space-4);
 	cursor: pointer;
-	font-size: var(--text-s);
+	font-size: var(--text-m);
 	font-weight: 500;
-	line-height: 1.6;
+	line-height: 1.4;
 	color: var(--fg);
+	transition:
+		background var(--ease),
+		border-color var(--ease),
+		color var(--ease),
+		filter var(--ease);
 }
 
 button:hover:not(:disabled),
@@ -266,8 +288,11 @@ button.danger:hover:not(:disabled) {
 
 /* A button that reads as a link, for small inline actions. */
 button.link {
+	display: inline;
+	min-height: 0;
 	background: none;
 	border: none;
+	border-radius: 4px;
 	padding: 0;
 	font-size: inherit;
 	font-weight: inherit;
@@ -280,7 +305,17 @@ button.link:hover:not(:disabled) {
 	text-underline-offset: 0.2em;
 }
 
+/* Under a finger it takes as much room as any other. */
+@media (pointer: coarse) {
+	button.link {
+		display: inline-flex;
+		min-width: var(--tap);
+		min-height: var(--tap);
+	}
+}
+
 details > summary {
+	padding: var(--space-3) 0;
 	cursor: pointer;
 	color: var(--fg-muted);
 	font-size: var(--text-s);
@@ -298,7 +333,7 @@ details[open] > summary {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: var(--space-4) 1.125rem 1.125rem;
+	padding: var(--space-4);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-l);
 	background: var(--bg-panel);
@@ -320,7 +355,99 @@ details[open] > summary {
 
 .card > header h2 {
 	margin: 0;
+	font-size: var(--text-body);
+	color: var(--fg);
+}
+
+/* What floats over the page. Not inside another one. */
+
+.glass {
+	border: 1px solid var(--glass-border);
+	background: var(--glass);
+	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	backdrop-filter: blur(24px) saturate(180%);
+	box-shadow: var(--glass-shadow);
+	/* Lighter than elsewhere, to be read whatever passes underneath. */
+	--fg-muted: #ccd6e3;
+	--fg-faint: #ccd6e3;
+	--accent-text: #9be4fa;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.glass {
+		background: var(--glass-solid);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.glass {
+		background: var(--glass-solid);
+	}
+}
+
+:where(.glass[popover]) :is(a:not(.button), button.link) {
+	color: var(--accent-text);
+}
+
+.glass input[type='checkbox'].switch:not(:checked) {
+	background: rgb(255 255 255 / 0.28);
+}
+
+/* A glass sheet or menu, which fades in. */
+.glass[popover] {
+	border-radius: var(--radius-l);
+	color: var(--fg);
+	transition:
+		opacity var(--ease),
+		translate var(--ease);
+}
+
+@starting-style {
+	.glass[popover]:popover-open {
+		opacity: 0;
+		translate: 0 0.5rem;
+	}
+}
+
+/* One of a few views, side by side in a pill, with `.glass`. */
+
+.segmented {
+	display: flex;
+	padding: 3px;
+	border-radius: 999px;
+}
+
+.segmented > :is(a, button) {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--tap);
+	padding: 0 var(--space-4);
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: none;
 	font-size: var(--text-m);
+	font-weight: 500;
+	color: var(--fg-muted);
+	transition:
+		background var(--ease),
+		color var(--ease);
+}
+
+.segmented > :is(a, button):hover:not(:disabled) {
+	background: rgb(255 255 255 / 0.06);
+	color: var(--fg);
+	text-decoration: none;
+}
+
+.segmented > :is([aria-selected='true'], [aria-current='page']),
+.segmented > :is([aria-selected='true'], [aria-current='page']):hover:not(:disabled) {
+	border-color: rgb(76 201 240 / 0.4);
+	background: var(--glass-active);
+	font-weight: 600;
 	color: var(--fg);
 }
 
@@ -330,13 +457,13 @@ input[type='checkbox'].switch {
 	appearance: none;
 	flex: none;
 	position: relative;
-	width: 2.5rem;
+	width: 2.75rem;
 	height: 1.5rem;
 	margin: 0;
 	border-radius: 0.75rem;
-	background: var(--bg-hover);
+	background: var(--border-strong);
 	cursor: pointer;
-	transition: background 0.15s;
+	transition: background var(--ease);
 }
 
 input[type='checkbox'].switch::after {
@@ -347,8 +474,8 @@ input[type='checkbox'].switch::after {
 	width: 1.125rem;
 	height: 1.125rem;
 	border-radius: 50%;
-	background: #fff;
-	transition: transform 0.15s;
+	background: var(--fg);
+	transition: transform var(--ease);
 }
 
 input[type='checkbox'].switch:checked {
@@ -356,7 +483,8 @@ input[type='checkbox'].switch:checked {
 }
 
 input[type='checkbox'].switch:checked::after {
-	transform: translateX(1rem);
+	background: var(--on-accent);
+	transform: translateX(1.25rem);
 }
 
 /* Messages */
@@ -387,40 +515,30 @@ input[type='checkbox'].switch:checked::after {
 	}
 }
 
-/* A move's class as a small round icon, like a chess site's: green for good moves, hot for bad. */
+/* A move's class as a small round badge with its sign: slate for what's neither good nor bad. */
 .class-icon {
 	display: inline-grid;
 	place-items: center;
-	width: 1.2em;
-	height: 1.2em;
-	border-radius: 50%;
-	vertical-align: -0.15em;
+	min-width: 1.5em;
+	height: 1.5em;
+	border-radius: 1em;
+	vertical-align: -0.2em;
 	font-family: var(--sans);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 700;
 	line-height: 1;
-	color: var(--eval-black);
+	letter-spacing: -0.04em;
+	background: var(--fg-muted);
+	color: var(--bg);
 }
-.class-icon.book {
-	background: #a89984;
+.class-icon:is(.best, .excellent) {
+	background: var(--best);
 }
-.class-icon.best {
-	background: #b8bb26;
-}
-.class-icon.excellent {
-	background: #98971a;
-}
-.class-icon.good {
-	background: #928374;
-}
-.class-icon.inaccuracy {
-	background: #fe8019;
-}
-.class-icon.mistake {
-	background: #d65d0e;
+.class-icon:is(.inaccuracy, .mistake) {
+	background: var(--inaccuracy);
 }
 .class-icon.blunder {
-	background: #fb4934;
+	background: var(--blunder);
 }
 
 /*

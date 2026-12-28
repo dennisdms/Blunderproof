@@ -212,7 +212,7 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
 		align-content: start;
-		padding: var(--space-3) var(--space-4) var(--space-4);
+		padding: var(--space-1) var(--space-4) var(--space-4);
 		font-size: var(--text-s);
 	}
 	.analysis p {
@@ -220,7 +220,7 @@
 	}
 	/* Room for every line, each a row. */
 	.result {
-		--row: 1.75rem;
+		--row: 2rem;
 		position: relative;
 		min-height: calc(var(--lines) * var(--row));
 	}
@@ -245,7 +245,7 @@
 		border: none;
 		background: none;
 		padding: 0;
-		font-size: var(--text-m);
+		font-size: var(--text-body);
 		font-weight: 600;
 		color: var(--fg);
 	}
@@ -254,35 +254,34 @@
 	}
 	.track {
 		position: relative;
-		width: 2rem;
-		height: 1.125rem;
+		width: 2.75rem;
+		height: 1.5rem;
 		border-radius: 999px;
-		background: var(--bg-hover);
-		transition: background 0.15s;
+		background: var(--border-strong);
+		transition: background var(--ease);
 	}
 	.knob {
 		position: absolute;
 		top: 0.1875rem;
 		left: 0.1875rem;
-		width: 0.75rem;
-		height: 0.75rem;
+		width: 1.125rem;
+		height: 1.125rem;
 		border-radius: 50%;
-		background: var(--fg-muted);
+		background: var(--fg);
 		transition:
-			transform 0.15s,
-			background 0.15s;
+			transform var(--ease),
+			background var(--ease);
 	}
 	.switch[aria-checked='true'] .track {
 		background: var(--accent);
 	}
 	.switch[aria-checked='true'] .knob {
 		background: var(--on-accent);
-		transform: translateX(0.875rem);
+		transform: translateX(1.25rem);
 	}
 	.engine {
 		justify-self: start;
 		max-width: 100%;
-		font-size: var(--text-s);
 	}
 	.depth {
 		flex: none;
@@ -306,7 +305,6 @@
 	}
 	.pick select {
 		min-width: 0;
-		font-size: var(--text-s);
 	}
 	.lines {
 		list-style: none;
@@ -329,7 +327,7 @@
 		flex: none;
 		width: 3.25rem;
 		padding: 0 0.25rem;
-		border-radius: 3px;
+		border-radius: 6px;
 		text-align: center;
 		font-weight: 700;
 		font-size: var(--text-xs);
@@ -350,7 +348,7 @@
 		white-space: nowrap;
 		line-height: var(--row);
 		font-family: var(--sans);
-		font-size: var(--text-s);
+		font-size: var(--text-m);
 		font-weight: 500;
 	}
 	/* Proportional, unlike moves elsewhere, to fit more of each line. */
@@ -362,7 +360,7 @@
 		margin-right: 0.3em;
 	}
 	.ply:hover {
-		color: var(--yellow);
+		color: var(--accent);
 	}
 	.num {
 		color: var(--fg-faint);

@@ -37,7 +37,7 @@
 </button>
 
 <div
-	class="settings"
+	class="settings glass"
 	id="database-settings"
 	popover
 	role="dialog"
@@ -150,11 +150,12 @@
 		anchor-name: --database-settings;
 		display: grid;
 		place-items: center;
-		padding: var(--space-1) 0.375rem;
+		width: var(--tap);
+		padding: 0;
 	}
 	.gear svg {
-		width: 1rem;
-		height: 1.3rem;
+		width: 1.25rem;
+		height: 1.25rem;
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 1.75;
@@ -167,11 +168,6 @@
 		overflow-y: auto;
 		padding: var(--space-4);
 		font-size: var(--text-s);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
-		color: var(--fg);
-		box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.3);
 	}
 	/* Under the gear; in the middle of the window where a browser can't place it there. */
 	@supports (position-area: bottom) {
@@ -192,14 +188,14 @@
 	}
 	h2 {
 		margin: 0 0 var(--space-3);
-		font-size: var(--text-m);
+		font-size: var(--text-body);
 		color: var(--fg);
 	}
 	.switches,
 	.switches form:not(.all) {
 		display: grid;
 		gap: var(--space-3);
-		font-size: var(--text-s);
+		font-size: var(--text-m);
 	}
 	.switches p {
 		margin: 0;
@@ -221,14 +217,12 @@
 	}
 	.all {
 		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
 	}
 	.delete {
 		display: flex;
 		justify-content: flex-end;
 		margin-top: var(--space-3);
 		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
 	}
 	.delete .danger {
 		border-color: var(--danger);

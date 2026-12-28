@@ -307,7 +307,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: var(--text-l);
+		font-size: 1.125rem;
 		overflow-wrap: anywhere;
 	}
 	b {
@@ -373,7 +373,11 @@
 	}
 	.lesson header button {
 		display: grid;
-		padding: var(--space-1);
+		place-items: center;
+		width: var(--tap);
+		height: var(--tap);
+		margin: calc(-1 * var(--space-2));
+		padding: 0;
 		border: none;
 		background: none;
 		color: var(--fg-muted);
@@ -389,7 +393,6 @@
 	}
 	blockquote {
 		margin: 0 0 var(--space-4);
-		font-family: ui-serif, Georgia, serif;
 		font-size: 1.25rem;
 		line-height: 1.4;
 		overflow-wrap: anywhere;
@@ -484,13 +487,11 @@
 		}
 		section[aria-labelledby='practice'] .todo .button {
 			flex: 1;
-			padding-block: var(--space-2);
-			font-size: var(--text-m);
 		}
 		.boards {
 			grid-template-columns: repeat(5, 7rem);
-			margin: 0 -1.125rem;
-			padding: 0 1.125rem;
+			margin: 0 calc(-1 * var(--space-4));
+			padding: 0 var(--space-4);
 			overflow-x: auto;
 			scrollbar-width: none;
 		}

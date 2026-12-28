@@ -141,7 +141,7 @@
 		gap: var(--space-1);
 		padding: var(--space-3) var(--space-4);
 		border: 1px solid var(--border-strong);
-		border-radius: var(--radius);
+		border-radius: var(--radius-m);
 		background: var(--bg-panel);
 		cursor: pointer;
 		font-size: var(--text-s);

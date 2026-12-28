@@ -118,7 +118,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: var(--text-m);
+		font-size: var(--text-body);
 	}
 	.family-about {
 		margin: var(--space-1) 0 var(--space-2);
@@ -127,7 +127,7 @@
 	.presets {
 		list-style: none;
 		padding: 0;
-		margin: 0 0 calc(-1 * var(--space-3));
+		margin: 0 0 calc(-1 * var(--space-2));
 	}
 	.presets li {
 		display: flex;
@@ -136,7 +136,6 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: var(--space-3) 0;
-		border-top: 1px solid var(--border);
 	}
 	.text {
 		flex: 1 1 16rem;
@@ -147,6 +146,7 @@
 		font-size: var(--text-s);
 	}
 	.name {
+		font-size: var(--text-m);
 		font-weight: 600;
 	}
 	.about {
@@ -167,7 +167,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		font-size: var(--text-s);
-		color: var(--green);
+		color: var(--accent);
 	}
 	.done svg {
 		width: 1rem;

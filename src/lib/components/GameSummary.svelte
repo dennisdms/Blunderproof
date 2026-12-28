@@ -81,10 +81,10 @@
 		font-weight: 600;
 	}
 	.result.won {
-		color: var(--green);
+		color: var(--fg);
 	}
 	.result.lost {
-		color: var(--danger);
+		color: var(--fg-muted);
 	}
 	@media (max-width: 640px) {
 		.what {

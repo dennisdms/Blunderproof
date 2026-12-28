@@ -7,7 +7,7 @@
 	const label = $derived(speed ? TIME_CLASS_LABELS[speed] : 'Unknown time control');
 </script>
 
-<svg class={speed} viewBox="0 0 24 24" role="img" aria-label={label}>
+<svg viewBox="0 0 24 24" role="img" aria-label={label}>
 	<title>{label}</title>
 	{#if speed === 'bullet'}
 		<g transform="rotate(45 12 12)">
@@ -40,15 +40,5 @@
 		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-	}
-	.bullet {
-		stroke: var(--accent);
-	}
-	.blitz,
-	.daily {
-		stroke: var(--yellow);
-	}
-	.rapid {
-		stroke: var(--green);
 	}
 </style>

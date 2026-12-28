@@ -317,6 +317,8 @@
 	}
 	h2 {
 		min-width: 0;
+		/* One line: a second would push the board down when "Saved" shows up beside it. */
+		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		margin: 0;
@@ -386,8 +388,6 @@
 		gap: var(--space-4) var(--space-8);
 		align-items: start;
 		margin-top: var(--space-8);
-		padding-top: var(--space-4);
-		border-top: 1px solid var(--border);
 	}
 	.annotate {
 		display: flex;

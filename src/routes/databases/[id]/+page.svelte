@@ -58,7 +58,7 @@
 <div>
 	{#key d.id}
 		<Head id={d.id} bind:status actions={data.stats ? undefined : actions}>
-			<nav class="views" aria-label="Views">
+			<nav class="views segmented glass" aria-label="Views">
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view and filter added -->
 				<a
 					href="{resolve('/databases/[id]', { id: d.id })}{data.time ? `?time=${data.time}` : ''}"
@@ -263,28 +263,8 @@
 		margin: 0;
 	}
 	/* Two ways to look at the database, one at a time. */
-	.views {
-		display: inline-flex;
-		gap: 2px;
-		padding: 2px;
-		border: 1px solid var(--border);
-		border-radius: calc(var(--radius) + 2px);
-		background: var(--bg-deep);
-		font-size: var(--text-s);
-		font-weight: 500;
-	}
 	.views a {
-		padding: var(--space-1) var(--space-4);
-		border-radius: var(--radius);
-		color: var(--fg-muted);
-	}
-	.views a:hover {
-		color: var(--fg);
-		text-decoration: none;
-	}
-	.views a[aria-current='page'] {
-		background: var(--bg-hover);
-		color: var(--fg);
+		min-width: 7rem;
 	}
 	.games > header {
 		justify-content: flex-start;
@@ -299,11 +279,9 @@
 		font-weight: 500;
 		color: var(--fg-muted);
 		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
 	}
 	td {
 		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
 		white-space: nowrap;
 	}
 	th.n,
@@ -313,8 +291,11 @@
 	tbody tr {
 		position: relative;
 	}
-	tbody tr:last-child td {
-		border-bottom: none;
+	td:first-child {
+		border-radius: var(--radius-m) 0 0 var(--radius-m);
+	}
+	td:last-child {
+		border-radius: 0 var(--radius-m) var(--radius-m) 0;
 	}
 	tbody tr:hover {
 		background: var(--bg-raised);
@@ -400,11 +381,9 @@
 			grid-template-columns: 3.75rem minmax(0, 1fr) auto auto;
 			align-items: center;
 			gap: var(--space-2) var(--space-3);
-			padding: var(--space-3) 0;
-			border-bottom: 1px solid var(--border);
-		}
-		tbody tr:last-child {
-			border-bottom: none;
+			margin: 0 calc(-1 * var(--space-2));
+			padding: var(--space-3) var(--space-2);
+			border-radius: var(--radius-m);
 		}
 		tbody td {
 			padding: 0;

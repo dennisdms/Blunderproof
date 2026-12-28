@@ -93,7 +93,7 @@
 		display: grid;
 		grid-template-columns: 4.5rem auto minmax(11rem, 4fr) auto minmax(0, 3fr) auto auto;
 		column-gap: var(--space-4);
-		padding-block: var(--space-2);
+		padding: var(--space-2);
 	}
 	li {
 		position: relative;
@@ -101,10 +101,9 @@
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
 		align-items: center;
-		padding: var(--space-2) var(--space-3);
-	}
-	li + li {
-		border-top: 1px solid var(--border);
+		padding: var(--space-3);
+		border-radius: var(--radius-m);
+		transition: background var(--ease);
 	}
 	li:hover {
 		background: var(--bg-raised);
@@ -169,7 +168,7 @@
 		li {
 			grid-template-columns: 3.75rem minmax(0, 1fr) auto;
 			gap: var(--space-2) var(--space-3);
-			padding: var(--space-3) 0;
+			padding: var(--space-3);
 		}
 		.board {
 			grid-row: 1 / 3;

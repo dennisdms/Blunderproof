@@ -20,7 +20,7 @@
 	 * The board and the panel beside it, for every page with a board to play or step through: a page
 	 * picks the tabs and fills the slots, and leaves the layout to this. Laid out like a chess site's
 	 * game view: the board as tall as the window allows, a bar above and below it, and a panel as tall
-	 * as the board with the page's tabs and actions, and buttons to step through the moves. Given
+	 * as the board with the page's tabs and actions, and a pill of buttons under the board to step through the moves. Given
 	 * engines, an eval bar sits beside the board.
 	 */
 
@@ -59,7 +59,9 @@
 		actions?: Snippet;
 		/** Under the moves, or the open tab, e.g. for notes; its top edge drags to resize it. */
 		widget?: Snippet;
-		/** The bar at the bottom of the panel, under the steps. */
+		/** Whether there's nothing in the widget: it's then one line, until it's written in. */
+		widgetEmpty?: boolean;
+		/** The bar at the bottom of the panel. */
 		footer?: Snippet;
 		/** Each player's bar, over and under the board. It takes the place of `caption`. */
 		player?: Snippet<[Color]>;
@@ -102,6 +104,7 @@
 		startNoted,
 		actions,
 		widget,
+		widgetEmpty = false,
 		footer,
 		player,
 		engines,
@@ -116,13 +119,15 @@
 
 	const GAP = 24;
 	/** The eval bar and the space between it and the board. */
-	const EVAL = 28;
+	const EVAL = 48;
 	/** The bars above and below the board, and the room left below the page. */
 	const BAR = 48;
 	const PLAYER = 44;
+	/** The steps under the board, with the space around them. */
+	const STEPS = 68;
 	/** The bar above can grow past `BAR` to fit what a page puts there; the board makes room. */
 	let aboveHeight = $state(BAR);
-	const BELOW = 14;
+	const BELOW = 16;
 	/** The bar below the board, if the page puts anything there. */
 	const below = $derived(player ? PLAYER : caption || corner ? BAR : 0);
 	const PANEL_MIN = 300;
@@ -157,9 +162,9 @@
 	const evalWidth = $derived((engines?.length || stored) && !stacked ? EVAL : 0);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
-		// On a phone the board spans the screen, edge to edge.
-		if (stacked) return room;
-		const tall = vh - top - Math.max(BAR, aboveHeight) - below - BELOW;
+		// On a phone the board spans the screen but for a narrow margin, all of it in view.
+		if (stacked) return crisp(Math.min(room - 16, Math.max(256, vh - top - aboveHeight - 8)));
+		const tall = vh - top - Math.max(BAR, aboveHeight) - below - STEPS - BELOW;
 		const wide = room - evalWidth - GAP - PANEL_MIN;
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
@@ -176,6 +181,7 @@
 
 	// The widget under the open tab: as tall as it's dragged to, leaving room for the tab.
 	const WIDGET_MIN = 64;
+	const WIDGET_LINE = 48;
 	const BODY_MIN = 120;
 	let widgetEl: HTMLElement | undefined = $state();
 	let widgetHeight = $state(120);
@@ -183,6 +189,13 @@
 	let bodyShown = $state(0);
 	let widgetShown = $state(0);
 	const widgetMost = $derived(Math.max(WIDGET_MIN, bodyShown + widgetShown - BODY_MIN));
+	/** Whether it's being written in, or resized. */
+	let writing = $state(false);
+	const collapsed = $derived(widgetEmpty && !writing);
+	function leave() {
+		// Not at once: what was clicked to leave it would move from under the pointer.
+		setTimeout(() => (writing = Boolean(document.activeElement?.closest('.grip, .widget'))), 250);
+	}
 	let grabbed: { y: number; height: number } | undefined;
 	function resizeWidget(height: number) {
 		widgetHeight = Math.round(Math.max(WIDGET_MIN, Math.min(widgetMost, height)));
@@ -371,7 +384,7 @@
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
 
 {#snippet steps()}
-	<div class="steps">
+	<div class="steps glass">
 		<button onclick={first} disabled={path.length === 0} aria-label="First move" title="Home">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7" /></svg>
 		</button>
@@ -422,9 +435,6 @@
 			mark={boardMark}
 		/>
 	</div>
-	<!-- On a phone, the steps and the page's actions go right under the board, so the main flow
-	     never needs a scroll; the moves and notes follow. -->
-	{#if stacked}{@render steps()}{/if}
 	{#if player}
 		<div class="below">{@render player(color)}</div>
 	{:else if caption || corner}
@@ -433,6 +443,9 @@
 			{#if corner}<div class="corner">{@render corner()}</div>{/if}
 		</div>
 	{/if}
+	{@render steps()}
+	<!-- On a phone, the page's actions go right under the board too, so the main flow never needs a
+	     scroll; the moves and notes follow. -->
 	{#if stacked && (widget || actions)}
 		<div class="actions" class:bare={widget}>
 			{@render widget?.()}
@@ -444,7 +457,7 @@
 		<div class="panel">
 			<!-- With one there's nothing to switch between. -->
 			{#if tabs.length > 1}
-				<div class="tabs" role="tablist">
+				<div class="tabs segmented glass" role="tablist">
 					{#each tabs as t (t.id)}
 						<button
 							role="tab"
@@ -519,6 +532,9 @@
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 				<div
 					class="grip"
+					class:idle={collapsed}
+					onfocusin={() => (writing = true)}
+					onfocusout={leave}
 					role="separator"
 					tabindex="0"
 					aria-orientation="horizontal"
@@ -536,14 +552,15 @@
 				<div
 					class="widget"
 					id="widget"
+					onfocusin={() => (writing = true)}
+					onfocusout={leave}
 					bind:this={widgetEl}
 					bind:offsetHeight={widgetShown}
-					style:height="{widgetHeight}px"
+					style:height="{collapsed ? WIDGET_LINE : widgetHeight}px"
 				>
 					{@render widget()}
 				</div>
 			{/if}
-			{#if !stacked}{@render steps()}{/if}
 			{#if footer}<div class="footer">{@render footer()}</div>{/if}
 		</div>
 	</div>
@@ -556,18 +573,20 @@
 		--panel: minmax(18rem, 26rem);
 		display: grid;
 		grid-template-columns: var(--board-size) 24px var(--panel);
-		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px);
+		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px) auto;
 		grid-template-areas:
 			'above . heading'
 			'board . panel'
-			'below . .';
+			'below . .'
+			'steps . .';
 	}
 	.with-eval {
-		grid-template-columns: 24px 4px var(--board-size) 24px var(--panel);
+		grid-template-columns: 40px 8px var(--board-size) 24px var(--panel);
 		grid-template-areas:
 			'. . above . heading'
 			'eval . board . panel'
-			'. . below . .';
+			'. . below . .'
+			'. . steps . .';
 	}
 	.eval {
 		grid-area: eval;
@@ -646,29 +665,10 @@
 		background: var(--bg-panel);
 		overflow: hidden;
 	}
-	/* The tabs share the bar's full width; the open one is underlined. */
+	/* The tabs share the panel's width. */
 	.tabs {
-		display: flex;
-		border-bottom: 1px solid var(--border);
-	}
-	.tabs button {
-		flex: 1;
-		margin-bottom: -1px;
-		border: none;
-		border-radius: 0;
-		background: none;
-		padding: var(--space-2) var(--space-4);
-		font-size: var(--text-xs);
-		font-weight: 500;
-		color: var(--fg-faint);
-	}
-	.tabs button:hover:not(:disabled) {
-		background: none;
-		color: var(--fg);
-	}
-	.tabs button[aria-selected='true'] {
-		color: var(--fg);
-		box-shadow: inset 0 -2px 0 var(--accent);
+		flex: none;
+		margin: var(--space-2) var(--space-2) var(--space-1);
 	}
 	.body {
 		flex: 1;
@@ -688,7 +688,6 @@
 	/* Set like the Analysis tab above it. */
 	.under {
 		padding: var(--space-4);
-		border-top: 1px solid var(--border);
 	}
 	.notes {
 		display: grid;
@@ -704,26 +703,36 @@
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-3) var(--space-4);
-		border-top: 1px solid var(--border);
-		font-size: var(--text-s);
+		font-size: var(--text-m);
 	}
+	/* A field in the panel, lit while you're writing in it. */
 	.widget {
 		flex: 0 1 auto;
-		min-height: 4rem;
-		font-size: var(--text-s);
+		min-height: 3rem;
+		margin: 0 var(--space-2) var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-m);
+		background: var(--bg-deep);
+		font-size: var(--text-m);
+		overflow: hidden;
+		transition: border-color var(--ease);
 	}
-	/* The line over the widget, with a short bar to drag; lit while you're writing under it. */
+	.widget:focus-within {
+		border-color: var(--accent);
+	}
+	/* The space over the widget, with a short bar to drag. */
 	.grip {
 		flex: none;
 		display: grid;
 		place-items: center;
-		height: var(--space-3);
-		border-top: 1px solid var(--border);
+		height: var(--space-4);
 		cursor: ns-resize;
 		touch-action: none;
 	}
-	.grip:has(+ .widget:focus-within) {
-		border-top-color: var(--accent);
+	/* Nothing to resize while the widget is one line. */
+	.grip.idle {
+		height: var(--space-2);
+		visibility: hidden;
 	}
 	.grip::after {
 		content: '';
@@ -741,42 +750,46 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-3);
-		border-top: 1px solid var(--border);
-		font-size: var(--text-s);
+		padding: var(--space-2) var(--space-3) var(--space-3);
+		font-size: var(--text-m);
 	}
 	.footer :global(p) {
 		margin: 0;
 	}
-	.actions:empty {
+	/* The page has nothing to ask right now. */
+	.actions:not(:has(> :global(*))) {
 		display: none;
 	}
 	.actions :global(p) {
 		margin: 0;
 	}
+	/* The move controls, floating under the board. */
 	.steps {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 1px;
-		border-top: 1px solid var(--border);
-		background: var(--border);
+		grid-area: steps;
+		justify-self: center;
+		display: flex;
+		gap: var(--space-1);
+		margin: var(--space-2) 0;
+		padding: 3px;
+		border-radius: 999px;
 	}
 	.steps button {
-		display: grid;
-		place-items: center;
-		height: 2.5rem;
+		width: 4rem;
 		padding: 0;
 		border: none;
-		border-radius: 0;
-		background: var(--bg-panel);
-		color: var(--fg-muted);
-	}
-	.steps button:hover:not(:disabled) {
-		background: var(--bg-raised);
+		border-radius: 999px;
+		background: none;
 		color: var(--fg);
 	}
+	.steps button:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.12);
+	}
+	.steps button:active:not(:disabled) {
+		background: var(--glass-active);
+	}
 	.steps button:disabled {
-		color: var(--bg-hover);
+		color: var(--fg-muted);
+		opacity: 0.45;
 	}
 	.steps svg {
 		width: 1.125rem;
@@ -796,10 +809,10 @@
 			min-height: 2rem;
 		}
 	}
-	/* A phone: the board edge to edge, everything else full width and tight under it. */
+	/* A phone: the board nearly edge to edge, everything else full width and tight under it. */
 	@media (max-width: 760px) {
 		.study {
-			--board-size: 100%;
+			--board-size: calc(100% - 16px);
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: repeat(7, auto);
 			grid-template-areas: 'top' 'above' 'board' 'steps' 'below' 'actions' 'panel';
@@ -808,72 +821,49 @@
 			justify-self: center;
 			width: var(--board-size);
 		}
-		.board :global(cg-board) {
-			border-radius: 0;
-		}
 		/* The players stay right over and under the board. */
 		.with-players {
 			grid-template-areas: 'top' 'above' 'board' 'below' 'steps' 'actions' 'panel';
 		}
 		.above .bar {
-			min-height: 40px;
+			min-height: 44px;
 		}
 		.heading {
 			grid-area: top;
 			height: 2.5rem;
-			padding: 0 var(--space-3);
+			padding: 0 var(--space-4);
 		}
 		.study > .actions {
 			grid-area: actions;
-			border-top: none;
-			border-bottom: 1px solid var(--border);
-			padding: var(--space-2) var(--space-3);
+			margin: 0 var(--space-2) var(--space-2);
+			padding: var(--space-3);
+			border-radius: var(--radius-l);
+			background: var(--bg-panel);
 		}
 		.study > .bare {
 			gap: 0;
 			padding: 0;
+			border: 1px solid var(--border-strong);
+			transition: border-color var(--ease);
 		}
 		.study > .bare:focus-within {
-			border-bottom-color: var(--accent);
-		}
-		.study > .steps {
-			grid-area: steps;
-			border-top: none;
-			border-bottom: 1px solid var(--border);
-		}
-		.steps button {
-			height: 2.25rem;
+			border-color: var(--accent);
 		}
 		.bar {
-			min-height: 40px;
+			min-height: 44px;
 			flex-wrap: wrap;
 			gap: var(--space-1) var(--space-3);
-			padding: var(--space-1) var(--space-3);
-		}
-		.below {
-			border-bottom: 1px solid var(--border);
+			padding: var(--space-1) var(--space-4);
 		}
 		.side {
 			contain: none;
+			padding: 0 var(--space-2);
 		}
 		.panel {
 			min-height: 0;
-			border: none;
-			border-radius: 0;
-		}
-		.tabs button {
-			padding: var(--space-2) var(--space-3);
-		}
-		.under {
-			margin-top: var(--space-4);
-			padding-top: var(--space-4);
-			border-top: 1px solid var(--border);
-		}
-		.notes {
-			padding: var(--space-3);
 		}
 		.body {
-			max-height: 18rem;
+			max-height: 24rem;
 		}
 	}
 </style>

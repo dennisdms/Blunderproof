@@ -1,14 +1,17 @@
 <script lang="ts">
+	import { SYMBOLS } from '#lib/game-report.js';
+	import type { MoveClass } from '#lib/review.js';
+
 	/*
 	 * Who was winning over the game: White's winning chances as a light area rising from the
-	 * bottom, Black's the dark rest, the middle line even. Flagged moves are dots on it. Clicking
+	 * bottom, Black's the dark rest, the middle line even. Flagged moves are badges on it. Clicking
 	 * or dragging goes to that move; hovering says what the engine thought there.
 	 */
 
 	interface Mark {
 		/** The position after the move, as a ply count. */
 		ply: number;
-		id: string;
+		id: MoveClass;
 		label: string;
 	}
 
@@ -97,18 +100,21 @@
 	{#each marks as m (m.ply)}
 		{#if wins[m.ply] !== undefined}
 			<span
-				class="dot {m.id}"
+				class="dot class-icon {m.id}"
 				style:left={pct(m.ply)}
 				style:top="{100 - wins[m.ply]!}%"
 				title="{moveName(m.ply)}: {m.label}"
-			></span>
+			>
+				{SYMBOLS[m.id]}
+			</span>
 		{/if}
 	{/each}
 	{#if hover !== undefined}
 		<div class="tip" style:left={pct(hover)} class:right={hover > last / 2}>
 			<span>{moveName(hover)}</span>
 			<span class="value">{labels[hover] ?? '…'}</span>
-			{#each marks.filter((m) => m.ply === hover) as m (m.ply)}<span class="cls {m.id}">
+			{#each marks.filter((m) => m.ply === hover) as m (m.ply)}<span>
+					<span class="class-icon {m.id}">{SYMBOLS[m.id]}</span>
 					{m.label}
 				</span>{/each}
 		</div>
@@ -118,8 +124,7 @@
 <style>
 	.graph {
 		position: relative;
-		height: 4.5rem;
-		border: 1px solid var(--border-strong);
+		height: 5.5rem;
 		border-radius: var(--radius);
 		overflow: visible;
 	}
@@ -156,22 +161,10 @@
 	}
 	.dot {
 		position: absolute;
-		width: 8px;
-		height: 8px;
-		margin: -4px 0 0 -4px;
-		border-radius: 50%;
-		/* A ring in the panel's color keeps dots apart from the area under them. */
+		translate: -50% -50%;
+		/* A ring in the panel's color keeps badges apart from the area under them. */
 		box-shadow: 0 0 0 2px var(--bg-panel);
 		pointer-events: none;
-	}
-	.dot.inaccuracy {
-		background: var(--yellow);
-	}
-	.dot.mistake {
-		background: var(--accent);
-	}
-	.dot.blunder {
-		background: var(--danger);
 	}
 	.tip {
 		position: absolute;
@@ -193,14 +186,5 @@
 	}
 	.value {
 		color: var(--fg-muted);
-	}
-	.cls.inaccuracy {
-		color: var(--yellow);
-	}
-	.cls.mistake {
-		color: var(--accent);
-	}
-	.cls.blunder {
-		color: var(--danger);
 	}
 </style>

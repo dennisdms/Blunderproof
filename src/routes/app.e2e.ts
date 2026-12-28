@@ -48,3 +48,30 @@ test('the sidebar collapses to icons and stays that way', async ({ page }) => {
 	await page.getByRole('button', { name: 'Expand sidebar' }).click();
 	await expect(nav.getByText('Settings')).toBeVisible();
 });
+
+test('on a phone, the bar has five tabs; Databases, Settings and Jobs are under More', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	const bar = page.getByRole('navigation', { name: 'Main' });
+	await expect(bar.getByRole('link').or(bar.getByRole('button'))).toHaveText([
+		/Home/,
+		/Inbox/,
+		/Reviews/,
+		/Decks/,
+		/More/
+	]);
+	const button = bar.getByRole('button', { name: /^More/ });
+	const more = page.getByRole('navigation', { name: 'More' });
+	await expect(more).toBeHidden();
+	await button.click();
+	await more.getByRole('link', { name: 'Databases' }).click();
+	await expect(page).toHaveURL('/databases');
+	await expect(more).toBeHidden();
+	await expect(button).toHaveAttribute('aria-current', 'page');
+	await button.click();
+	await more.getByRole('button', { name: /^Jobs/ }).click();
+	await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
+	await expect(more).toBeHidden();
+});

@@ -43,7 +43,7 @@
 		display: block;
 		width: 100%;
 		aspect-ratio: 1;
-		border-radius: 6px;
+		border-radius: var(--radius);
 		overflow: hidden;
 		background: conic-gradient(
 				var(--square-dark) 90deg,
@@ -61,6 +61,6 @@
 		background-size: cover;
 	}
 	i {
-		background: rgb(250 189 47 / 0.42);
+		background: var(--square-last);
 	}
 </style>

@@ -52,16 +52,16 @@
 
 	let cg: Api | undefined;
 
-	// Annotation colors from the Gruvbox palette; `book` is the orange hint arrow.
+	// Clear of the colors for how good a move was; `book` is the hint arrow.
 	const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, lineWidth: 10 });
 	const brushes = {
-		green: brush('green', '#98971a'),
-		red: brush('red', '#cc241d'),
-		blue: brush('blue', '#458588'),
-		yellow: brush('yellow', '#d79921'),
-		book: { ...brush('book', '#d65d0e'), opacity: 0.9 },
-		preview: { ...brush('preview', '#fabd2f'), opacity: 0.9 },
-		previewFaint: { ...brush('previewFaint', '#fabd2f'), opacity: 0.4 }
+		green: brush('green', '#1f9e8f'),
+		red: brush('red', '#d6336c'),
+		blue: brush('blue', '#3b6fe0'),
+		yellow: brush('yellow', '#e8d44d'),
+		book: { ...brush('book', '#0b93c4'), opacity: 0.9 },
+		preview: { ...brush('preview', '#0b93c4'), opacity: 0.9 },
+		previewFaint: { ...brush('previewFaint', '#0b93c4'), opacity: 0.4 }
 	} as Partial<DrawBrushes> as DrawBrushes;
 
 	const colors: string[] = ['green', 'red', 'yellow', 'blue'] satisfies ShapeColor[];
@@ -289,20 +289,19 @@
 		/* Over the pieces, but under one being dragged. */
 		z-index: 4;
 		translate: -50% -50%;
-		width: 1.6em;
-		height: 1.6em;
+		min-width: 1.6em;
 		font-size: 3.6cqi;
 		box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
 		pointer-events: none;
 	}
 	.board {
-		--coord-on-light: #6f4529;
-		--coord-on-dark: #ebd5b3;
+		--coord-on-light: #48627c;
+		--coord-on-dark: #111a27;
 		width: 100%;
 		aspect-ratio: 1;
 	}
 
-	/* A flat board in Gruvbox's light tones, drawn by chessground's own grid. */
+	/* A flat board in slate tones, drawn by chessground's own grid. */
 	.board :global(cg-board) {
 		background-color: var(--square-light);
 		background-image: conic-gradient(
@@ -319,22 +318,22 @@
 		opacity: 1;
 	}
 	.board :global(cg-board square.last-move) {
-		background-color: rgb(250 189 47 / 0.4);
+		background-color: var(--square-last);
 	}
 	.board :global(cg-board square.selected) {
-		background-color: rgb(214 93 14 / 0.45);
+		background-color: rgb(76 201 240 / 0.7);
 	}
 	.board :global(cg-board square.move-dest) {
-		background: radial-gradient(rgb(40 40 40 / 0.35) 20%, transparent 22%);
+		background: radial-gradient(rgb(14 20 32 / 0.35) 20%, transparent 22%);
 	}
 	.board :global(cg-board square.oc.move-dest) {
-		background: radial-gradient(transparent 0 78%, rgb(40 40 40 / 0.3) 80%);
+		background: radial-gradient(transparent 0 78%, rgb(14 20 32 / 0.3) 80%);
 	}
 	.board :global(cg-board square.move-dest:hover) {
-		background: rgb(214 93 14 / 0.3);
+		background: rgb(76 201 240 / 0.4);
 	}
 	.board :global(cg-board square.check) {
-		background: radial-gradient(ellipse at center, rgb(204 36 29 / 0.9) 0%, transparent 75%);
+		background: radial-gradient(ellipse at center, rgb(214 51 108 / 0.9) 0%, transparent 75%);
 	}
 	/* Coordinates as chess.com draws them: inside the edge squares, ranks top left and files bottom
 	   right, sized and inset in proportion to the board, in the other square's tone. */

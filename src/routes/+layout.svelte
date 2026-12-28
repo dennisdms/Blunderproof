@@ -3,6 +3,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Jobs from '#lib/components/Jobs.svelte';
 	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import '../app.css';
@@ -23,6 +24,11 @@
 	// svelte-ignore state_referenced_locally
 	let jobs = $state(data.jobs);
 
+	/** A phone's sheet with what its bar of tabs has no room for. */
+	let more: HTMLElement;
+	let moreOpen = $state(false);
+	afterNavigate(() => more.hidePopover());
+
 	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);
 	/** Where an open review belongs: with the finished ones, or still in the Inbox. */
 	const finished = $derived(
@@ -36,7 +42,7 @@
 </svelte:head>
 
 <div class="shell" class:immersive class:collapsed>
-	<header>
+	<header class="glass">
 		<div class="brand">
 			<a class="logo" href={resolve('/')} title="Blunderproof">
 				<img src={favicon} alt="" width="24" height="24" />
@@ -164,8 +170,59 @@
 					{#if jobs > 0}<span class="count due">{jobs}</span>{/if}
 				</button>
 			</div>
+			<button
+				class="more"
+				popovertarget="more"
+				aria-label={jobs > 0 ? `More, ${jobs} jobs running or waiting` : 'More'}
+				aria-current={at(/^\/(databases|settings)/)}
+				aria-expanded={moreOpen}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3" />
+				</svg>
+				<span class="text">More</span>
+				{#if jobs > 0}<span class="count due">{jobs}</span>{/if}
+			</button>
 		</nav>
 	</header>
+
+	<!-- Beside the bar rather than in it: glass doesn't go in glass. -->
+	<div
+		class="sheet glass"
+		id="more"
+		popover
+		bind:this={more}
+		ontoggle={(e) => (moreOpen = e.newState === 'open')}
+	>
+		<nav aria-label="More">
+			<a href={resolve('/databases')} aria-current={at(/^\/databases/)}>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
+					<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
+					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
+				</svg>
+				Databases
+			</a>
+			<a href={resolve('/settings')} aria-current={at(/^\/settings/)}>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />
+				</svg>
+				Settings
+			</a>
+			<button
+				onclick={() => {
+					more.hidePopover();
+					document.getElementById('jobs')?.showPopover();
+				}}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M3 12h4l3-7 4 14 3-7h4" />
+				</svg>
+				Jobs
+				{#if jobs > 0}<span class="count due">{jobs}</span>{/if}
+			</button>
+		</nav>
+	</div>
 
 	<main>
 		{@render children()}
@@ -176,12 +233,12 @@
 
 <style>
 	.shell {
-		--sidebar: 14rem;
-		--inset: 0.875rem;
+		--sidebar: 15rem;
+		--inset: 1rem;
 		display: grid;
 		grid-template-columns: var(--sidebar) minmax(0, 1fr);
 		min-height: 100svh;
-		padding-left: var(--inset);
+		padding-left: calc(var(--inset) + env(safe-area-inset-left, 0px));
 	}
 	.collapsed {
 		--sidebar: 3.75rem;
@@ -195,9 +252,7 @@
 		margin: var(--inset) 0;
 		display: flex;
 		flex-direction: column;
-		border: 1px solid var(--border);
 		border-radius: var(--radius-l);
-		background: var(--bg-panel);
 		overflow: hidden;
 	}
 	.brand {
@@ -205,7 +260,6 @@
 		align-items: center;
 		gap: var(--space-1);
 		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-		border-bottom: 1px solid var(--border);
 	}
 	.logo {
 		flex: 1;
@@ -214,7 +268,7 @@
 		gap: 0.625rem;
 		min-width: 0;
 		color: var(--fg);
-		font-size: 1.0625rem;
+		font-size: var(--text-body);
 		font-weight: 700;
 		letter-spacing: -0.02em;
 	}
@@ -229,20 +283,20 @@
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 2rem;
-		height: 2rem;
+		width: var(--tap);
+		height: var(--tap);
 		padding: 0;
 		border: none;
-		border-radius: var(--radius);
+		border-radius: var(--radius-m);
 		background: none;
 		color: var(--fg-muted);
 	}
 	.toggle:hover:not(:disabled),
 	.add:hover {
-		background: var(--bg-raised);
+		background: rgb(255 255 255 / 0.1);
 		color: var(--fg);
 	}
-	nav {
+	header nav {
 		flex: 1;
 		min-height: 0;
 		display: flex;
@@ -254,15 +308,17 @@
 		gap: 2px;
 		padding: var(--space-2);
 	}
-	.group + .group {
-		border-top: 1px solid var(--border);
+	/* On a phone only, in the bar of tabs. */
+	.more,
+	.sheet {
+		display: none;
 	}
 	.databases {
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
 		scrollbar-width: thin;
-		scrollbar-color: var(--bg-hover) transparent;
+		scrollbar-color: rgb(255 255 255 / 0.2) transparent;
 	}
 	.group :is(a, button):not(.add) {
 		position: relative;
@@ -270,11 +326,12 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6875rem;
-		min-height: 2.125rem;
-		padding: 0 0.625rem;
-		border-radius: var(--radius);
+		min-height: var(--tap);
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-m);
 		color: var(--fg);
-		font-size: 0.875rem;
+		font-size: var(--text-m);
+		transition: background var(--ease);
 	}
 	.group button {
 		width: 100%;
@@ -285,10 +342,10 @@
 	}
 	.group :is(a, button):hover {
 		text-decoration: none;
-		background: var(--bg-raised);
+		background: rgb(255 255 255 / 0.08);
 	}
 	.group :is(a, button):not(.add)[aria-current='page'] {
-		background: var(--bg-raised);
+		background: var(--glass-active);
 		font-weight: 600;
 	}
 	.heading {
@@ -376,15 +433,15 @@
 		}
 		.group :is(a, button):not(.add) {
 			justify-content: center;
-			width: 2.625rem;
-			min-height: 2.5rem;
+			width: var(--tap);
+			min-height: var(--tap);
 			padding: 0;
 		}
 		.heading a:not(.add) svg {
 			display: block;
 		}
 		.heading a.within {
-			background: var(--bg-raised);
+			background: var(--glass-active);
 		}
 		.heading a.within svg {
 			color: var(--accent) !important;
@@ -398,11 +455,11 @@
 			top: 1px;
 			right: 0;
 			min-width: 1.0625rem;
-			padding: 0 0.25rem;
+			padding: 0 0.3rem;
 			border-radius: 0.55rem;
 			background: var(--accent);
 			color: var(--on-accent);
-			font-size: 0.6875rem;
+			font-size: var(--text-xs);
 			font-weight: 700;
 			line-height: 1.0625rem;
 			text-align: center;
@@ -429,9 +486,10 @@
 			display: none;
 		}
 	}
-	/* A phone: a glass bar of tabs at the bottom, the page passing underneath. */
+	/* A phone: a glass pill of tabs at the bottom, the page passing underneath. */
 	@media (max-width: 760px) {
 		.shell {
+			--bar: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 			grid-template-columns: minmax(0, 1fr);
 			padding-left: 0;
 		}
@@ -439,89 +497,137 @@
 			position: fixed;
 			z-index: 20;
 			top: auto;
-			right: var(--space-3);
+			right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
 			bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-			left: var(--space-3);
+			left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
 			height: auto;
 			margin: 0;
-			border-color: var(--border-strong);
-			border-radius: 1.25rem;
-			background: var(--glass);
-			-webkit-backdrop-filter: blur(20px) saturate(150%);
-			backdrop-filter: blur(20px) saturate(150%);
+			border-radius: 999px;
 		}
 		.brand,
-		.entry,
-		.add {
+		.databases,
+		.end {
 			display: none !important;
 		}
-		nav {
+		header nav {
 			flex-direction: row;
 			padding: var(--space-1);
 		}
-		.group,
-		.heading {
+		.group {
 			display: contents;
 		}
-		.group :is(a, button):not(.add) {
-			/* A long label gets more room than a short one, so all seven fit. */
-			flex: 1 1 auto;
-			width: auto;
+		.group a:not(.add),
+		.more {
+			position: relative;
+			flex: 1 1 0;
+			display: flex;
 			flex-direction: column;
+			align-items: center;
 			justify-content: center;
-			gap: 2px;
+			gap: 0;
 			min-height: 3.25rem;
 			padding: 0;
-			border-radius: 1rem;
-			color: var(--fg-muted);
-			font-size: 0.6875rem;
-			line-height: 1.5;
+			border: none;
+			border-radius: 999px;
+			background: none;
+			color: var(--fg);
+			font-size: var(--text-xs);
+			line-height: 1.4;
 			font-weight: 500;
 		}
-		.group :is(a, button):not(.add)[aria-current='page'],
-		.group a.within {
-			background: rgb(128 120 110 / 0.22);
+		.more[aria-current='page'],
+		.more[aria-expanded='true'] {
+			background: var(--glass-active);
+			font-weight: 600;
+		}
+		.more:hover:not(:disabled, [aria-current='page'], [aria-expanded='true']) {
+			background: rgb(255 255 255 / 0.08);
+		}
+		.more[aria-current='page'] svg {
+			color: var(--accent);
+		}
+		.group a:not(.add):not([aria-current='page']) svg {
 			color: var(--fg);
-		}
-		.group a.within svg {
-			color: var(--accent) !important;
-		}
-		.heading a:not(.add) svg {
-			display: block;
 		}
 		.text {
 			flex: none;
 		}
 		svg {
-			width: 1.3125rem;
-			height: 1.3125rem;
+			width: 1.375rem;
+			height: 1.375rem;
 		}
-		.count.due {
+		header .count.due {
 			position: absolute;
-			top: 0.25rem;
+			top: 0.125rem;
 			left: calc(50% + 0.5rem);
-			min-width: 1.0625rem;
-			padding: 0 0.25rem;
-			border-radius: 0.55rem;
+			min-width: 1.125rem;
+			padding: 0 0.3rem;
+			border-radius: 999px;
 			background: var(--accent);
 			color: var(--on-accent);
-			font-size: 0.6875rem;
+			font-size: var(--text-xs);
 			font-weight: 700;
-			line-height: 1.0625rem;
+			line-height: 1.125rem;
 			text-align: center;
 		}
-		main {
-			padding: var(--space-4) var(--space-4) 6.5rem;
+		.sheet {
+			inset: auto calc(var(--space-3) + env(safe-area-inset-right, 0px))
+				calc(var(--bar) + var(--space-2)) auto;
+			width: 14rem;
+			margin: 0;
+			padding: var(--space-2);
 		}
-		/* A board goes edge to edge, on every page that has one. */
+		.sheet:popover-open {
+			display: block;
+		}
+		.sheet nav {
+			display: grid;
+			gap: var(--space-1);
+		}
+		.sheet :is(a, button) {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+			gap: var(--space-3);
+			width: 100%;
+			min-height: 3rem;
+			padding: 0 var(--space-3);
+			border: none;
+			border-radius: var(--radius-m);
+			background: none;
+			color: var(--fg);
+			font-size: var(--text-body);
+			font-weight: 500;
+			text-decoration: none;
+		}
+		.sheet :is(a, button):hover:not(:disabled) {
+			background: rgb(255 255 255 / 0.08);
+		}
+		.sheet a[aria-current='page'] {
+			background: var(--glass-active);
+			font-weight: 600;
+		}
+		.sheet .count {
+			margin-left: auto;
+			font-size: var(--text-m);
+			color: var(--accent-text);
+		}
+		main {
+			padding: calc(var(--space-4) + env(safe-area-inset-top, 0px))
+				calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--bar) + var(--space-6))
+				calc(var(--space-4) + env(safe-area-inset-left, 0px));
+		}
+		/* A board takes nearly the whole width, on every page that has one. */
 		main:has(:global(.study)) {
-			padding: 0 0 6.5rem;
+			padding-right: env(safe-area-inset-right, 0px);
+			padding-left: env(safe-area-inset-left, 0px);
+			padding-top: env(safe-area-inset-top, 0px);
 		}
 		.immersive header {
 			display: none;
 		}
 		.immersive main {
-			padding: 0 0 var(--space-6);
+			padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
 		}
 	}
 </style>

@@ -168,13 +168,13 @@
 		overflow: hidden;
 	}
 	.bar .won {
-		background: var(--green);
+		background: var(--accent);
 	}
 	.bar .drawn {
 		background: var(--fg-faint);
 	}
 	.bar .lost {
-		background: var(--danger);
+		background: var(--bg-hover);
 	}
 	.tally {
 		display: flex;
@@ -185,12 +185,6 @@
 	.tally b {
 		font-weight: 600;
 		color: var(--fg);
-	}
-	.tally b.won {
-		color: var(--green);
-	}
-	.tally b.lost {
-		color: var(--danger);
 	}
 	dl {
 		display: grid;

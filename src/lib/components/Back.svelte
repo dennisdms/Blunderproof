@@ -18,8 +18,8 @@
 			place-items: center;
 			flex: none;
 			align-self: center;
-			width: 2rem;
-			height: 2rem;
+			width: var(--tap);
+			height: var(--tap);
 			margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2));
 			color: var(--fg-muted);
 		}

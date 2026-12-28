@@ -13,7 +13,7 @@ import { formatScore } from './uci';
 /** The sign after a move of each class. */
 export const SYMBOLS: Record<MoveClass, string> = {
 	book: '≡',
-	best: '★',
+	best: '!!',
 	excellent: '✓',
 	good: '·',
 	inaccuracy: '?!',

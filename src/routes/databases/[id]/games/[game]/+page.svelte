@@ -272,7 +272,7 @@
 	}
 	/* Rows across the whole panel, as in the lists of games and reviews. */
 	.reviews {
-		margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
 		padding: 0;
 		list-style: none;
 	}
@@ -284,8 +284,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-3) var(--space-2);
+		border-radius: var(--radius-m);
 	}
 	.reviews li:hover {
 		background: var(--bg-raised);
@@ -306,14 +306,5 @@
 	.reviews :global(form) {
 		position: relative;
 		z-index: 1;
-	}
-	/* The panel's padding is less there. */
-	@media (max-width: 760px) {
-		.reviews {
-			margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
-		}
-		.reviews li {
-			padding-inline: var(--space-3);
-		}
 	}
 </style>

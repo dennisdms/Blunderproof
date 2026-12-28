@@ -255,42 +255,52 @@
 		color: var(--accent);
 	}
 	.moves {
-		font-size: var(--text-s);
+		--row: 2.25rem;
+		font-size: var(--text-m);
 		line-height: 1.9;
+	}
+	@media (pointer: coarse), (max-width: 760px) {
+		.moves {
+			--row: var(--tap);
+		}
 	}
 	.row {
 		display: grid;
-		grid-template-columns: 3.25em 7em 7em;
+		grid-template-columns: 2.75em 7em 7em;
 		align-items: center;
-		padding: 0 var(--space-3);
+		min-height: var(--row);
+		margin: 0 var(--space-1);
+		border-radius: var(--radius);
+		padding: 0 var(--space-1);
 		font-weight: 600;
 	}
 	.row.timed {
-		grid-template-columns: 3.25em 7em 7em minmax(0, 1fr);
+		grid-template-columns: 2.5em minmax(5.25em, 7em) minmax(5.25em, 7em) minmax(3.5rem, 1fr);
 	}
 	/* Each side's time for the move, a bar and the seconds, stacked at the end of the row. */
 	.times {
 		display: grid;
 		gap: 1px;
-		font-size: 0.625rem;
+		padding-right: var(--space-1);
+		font-size: var(--text-xs);
 		font-weight: 400;
-		line-height: 1.1;
+		line-height: 1.15;
 		color: var(--fg-faint);
 	}
 	.time {
 		display: grid;
-		grid-template-columns: minmax(0, 4.5em) 3.75em;
+		grid-template-columns: minmax(0, 4em) 3.25em;
 		justify-content: end;
 		align-items: center;
 		gap: 0.4em;
 	}
 	.bar {
 		justify-self: end;
-		height: 0.4rem;
+		height: 3px;
 		min-width: 1px;
-		border-radius: 1px;
+		border-radius: 2px;
 		background: var(--eval-white);
-		opacity: 0.55;
+		opacity: 0.4;
 	}
 	.time.black .bar {
 		background: var(--fg-faint);
@@ -299,7 +309,7 @@
 		text-align: right;
 	}
 	.row.even {
-		background: color-mix(in srgb, var(--bg-deep) 45%, transparent);
+		background: color-mix(in srgb, var(--bg-deep) 40%, transparent);
 	}
 	.row .num {
 		margin: 0;
@@ -307,7 +317,10 @@
 		padding-right: 0.75em;
 	}
 	.row .move {
-		padding: 0 0.45em;
+		display: inline-flex;
+		align-items: center;
+		min-height: calc(var(--row) - 4px);
+		padding: 0 0.5em;
 	}
 	.gap {
 		color: var(--fg-faint);
@@ -320,7 +333,7 @@
 		color: var(--fg-muted);
 	}
 	.variation {
-		line-height: 1.8;
+		line-height: 2;
 		padding-left: var(--space-3);
 		border-left: 1px solid var(--border-strong);
 	}
@@ -342,11 +355,13 @@
 		margin-right: 0.1em;
 	}
 	.move {
+		display: inline-block;
+		min-height: 0;
 		font: inherit;
 		border: none;
 		background: none;
-		padding: 0 0.2em;
-		border-radius: 3px;
+		padding: 0 0.3em;
+		border-radius: var(--radius);
 		color: inherit;
 	}
 	.move:hover:not(:disabled) {
@@ -356,7 +371,6 @@
 	.move.current:hover {
 		background: var(--accent-wash);
 		color: var(--accent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 	}
 	/* A small dot marks moves with only arrows or highlights on the board. */
 	.move.drawn::after {
@@ -385,7 +399,8 @@
 	.start {
 		display: flex;
 		align-items: center;
-		margin: 0 0 var(--space-1) 4.4em;
+		min-height: var(--row);
+		margin: 0 0 0 3.05em;
 		color: var(--fg-muted);
 	}
 	.move.undrilled:not(.current) {

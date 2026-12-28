@@ -49,7 +49,7 @@
 	}
 	.white {
 		background: var(--eval-white);
-		transition: height 0.4s ease;
+		transition: height 0.25s ease-out;
 	}
 	.label {
 		position: absolute;
@@ -57,7 +57,7 @@
 		right: -2px;
 		top: 0.3rem;
 		text-align: center;
-		font-size: 0.5625rem;
+		font-size: var(--text-xs);
 		font-weight: 600;
 		letter-spacing: -0.03em;
 		color: var(--eval-white);

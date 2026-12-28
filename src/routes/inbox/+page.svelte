@@ -88,11 +88,10 @@
 	.items {
 		list-style: none;
 		margin: 0;
-		padding: 0;
+		padding: var(--space-2);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-l);
 		background: var(--bg-panel);
-		overflow: hidden;
 	}
 	.items li {
 		position: relative;
@@ -100,10 +99,9 @@
 		grid-template-columns: 4rem minmax(0, 1fr) auto minmax(10rem, auto);
 		align-items: center;
 		gap: var(--space-4);
-		padding: var(--space-3) var(--space-4);
-	}
-	.items li + li {
-		border-top: 1px solid var(--border);
+		padding: var(--space-3);
+		border-radius: var(--radius-m);
+		transition: background var(--ease);
 	}
 	.items li:hover {
 		background: var(--bg-raised);

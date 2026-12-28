@@ -305,6 +305,7 @@
 	{spent}
 	startNoted={Boolean(notes[0]?.trim())}
 	widget={noteBox}
+	widgetEmpty={!notes[ply]?.trim()}
 	footer={hasFooter ? footer : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
@@ -316,7 +317,7 @@
 <style>
 	h3 {
 		margin: var(--space-3) 0 0;
-		font-size: var(--text-m);
+		font-size: var(--text-body);
 	}
 	.past {
 		margin: 0;
@@ -331,21 +332,24 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		padding: var(--space-1) var(--space-4) var(--space-3);
+		min-height: 0;
+		padding: 0.6875rem var(--space-3);
 		border: none;
 		border-radius: 0;
 		outline: none;
 		background: none;
 		resize: none;
 	}
-	/* On a phone nothing resizes it, so it grows with what's written. */
+	/* On a phone nothing resizes it: a line to start with, it grows with what's written. */
 	@media (max-width: 760px) {
 		.note {
 			field-sizing: content;
 			height: auto;
-			min-height: 5.5rem;
+			min-height: 3rem;
 			max-height: 12rem;
-			padding-top: var(--space-3);
+			padding: 0.75rem var(--space-4);
+			font-size: var(--text-body);
+			line-height: 1.4;
 		}
 	}
 	.note::placeholder {

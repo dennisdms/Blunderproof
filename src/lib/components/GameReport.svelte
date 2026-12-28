@@ -91,7 +91,7 @@
 	}
 	th,
 	td {
-		padding: 2px var(--space-2);
+		padding: var(--space-1) var(--space-2);
 		text-align: right;
 		font-weight: 400;
 	}

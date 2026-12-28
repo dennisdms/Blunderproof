@@ -72,8 +72,8 @@
 	.tools :global(.icon) {
 		display: grid;
 		place-items: center;
-		width: 2rem;
-		height: 2rem;
+		width: var(--tap);
+		height: var(--tap);
 		padding: 0;
 		border: none;
 		background: none;
@@ -84,8 +84,8 @@
 		color: var(--fg);
 	}
 	.tools :global(.icon svg) {
-		width: 1rem;
-		height: 1rem;
+		width: 1.125rem;
+		height: 1.125rem;
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 1.8;
@@ -94,8 +94,7 @@
 	}
 	@media (max-width: 760px) {
 		.player {
-			height: 2.5rem;
-			padding: 0 var(--space-3);
+			padding: 0 var(--space-4);
 		}
 	}
 </style>

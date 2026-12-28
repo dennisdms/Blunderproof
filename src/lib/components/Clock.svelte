@@ -23,8 +23,8 @@
 		border-radius: var(--radius);
 		line-height: 1.875rem;
 		background: var(--bg-raised);
-		font-size: var(--text-l);
-		font-weight: 700;
+		font-size: 1.125rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 		color: var(--fg-muted);

@@ -196,8 +196,8 @@ test('on a phone, the engine rests while the list hides the board', async ({ pag
 });
 
 const shapes = (page: Page, color: string) => page.locator(`svg.cg-shapes [stroke="${color}"]`);
-const GREEN = '#98971a';
-const RED = '#cc241d';
+const GREEN = '#1f9e8f';
+const RED = '#d6336c';
 
 test('draw arrows and highlight squares on a move; they persist', async ({ page }) => {
 	await createDeck(page, 'Shapes');

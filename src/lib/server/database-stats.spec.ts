@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
-import {
-	accuracyOver,
-	finalPositions,
-	ratingsOver,
-	resultsOf,
-	winsByOpening
-} from './database-stats';
+import { accuracyOver, finalPositions, openingsOf, ratingsOver, resultsOf } from './database-stats';
 import { openDb } from './db/open';
 import { analysis, database } from './db/schema';
 import { listGames, setSide, speedsOf, storeGames } from './games';
@@ -43,25 +37,30 @@ function setup() {
 }
 
 describe('database stats', () => {
-	it('gives the share of games won by opening family from the player’s side, unfinished games aside', () => {
+	it('gives the openings of each color from the player’s side, unfinished games aside', () => {
 		const { db, added } = setup();
-		// Turning the board changes nothing about who won.
+		// Turning the board changes nothing about who played what.
 		setSide(db, added[0], 'black');
-		expect(winsByOpening(db, 'd', 'fan')).toEqual([
-			{ name: 'Sicilian Defense', games: 2, won: 50 },
-			{ name: 'Queen’s Gambit'.replace('’', "'"), games: 1, won: 0 }
+		const { white, black } = openingsOf(db, 'd', 'fan');
+		expect(white).toMatchObject({ games: 2, won: 1, drawn: 0, lost: 1 });
+		expect(white.children.map((m) => [m.san, m.games, m.won])).toEqual([
+			['d4', 1, 0],
+			['e4', 1, 1]
 		]);
+		expect(black).toMatchObject({ games: 1, won: 0, drawn: 1, lost: 0 });
 	});
 
 	it('keeps openings to the games of a range', () => {
 		const { db } = setup();
-		const over = (range: 'week' | 'latest', day: string) =>
-			winsByOpening(db, 'd', 'fan', range, undefined, new Date(day)).map((o) => [o.name, o.games]);
-		expect(over('week', '2024-02-18T12:00Z')).toEqual([["Queen's Gambit", 1]]);
-		expect(over('week', '2024-03-18T12:00Z')).toEqual([]);
+		const over = (range: 'week' | 'latest', day: string) => {
+			const { white, black } = openingsOf(db, 'd', 'fan', range, undefined, new Date(day));
+			return [white.games, black.games];
+		};
+		expect(over('week', '2024-02-18T12:00Z')).toEqual([1, 0]);
+		expect(over('week', '2024-03-18T12:00Z')).toEqual([0, 0]);
 		const many = Array.from({ length: 30 }, (_, i) => pgn('Fan', `X${i}`, '1-0', 20, '1. e4 e5'));
 		storeGames(db, 'd', parseGames(many.join('\n\n')).games, 'chesscom');
-		expect(over('latest', '2024-03-18T12:00Z').map(([, games]) => games)).toEqual([30]);
+		expect(over('latest', '2024-03-18T12:00Z')).toEqual([30, 0]);
 	});
 
 	it('gives the player’s accuracy oldest first, a game with two analyses once', () => {
@@ -151,7 +150,7 @@ describe('database stats', () => {
 		expect(resultsOf(db, 'd', 'fan', controls)).toMatchObject({
 			all: { won: 1, drawn: 0, lost: 0 }
 		});
-		expect(winsByOpening(db, 'd', 'fan', 'all', controls)).toMatchObject([{ games: 1 }]);
+		expect(openingsOf(db, 'd', 'fan', 'all', controls).white).toMatchObject({ games: 1 });
 		expect(listGames(db, 'd', 'fan', { controls })).toMatchObject({
 			total: 1,
 			games: [{ black: 'R1050' }]

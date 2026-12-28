@@ -127,7 +127,25 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toHaveCount(0);
 	const views = page.getByRole('navigation', { name: 'Views' });
 	await views.getByRole('link', { name: 'Stats' }).click();
-	await expect(page.getByRole('region', { name: 'Win rate by opening' })).toBeVisible();
+	const openings = page.getByRole('region', { name: 'Openings' });
+	const soFar = openings.getByRole('list', { name: 'Moves so far' });
+	const next = openings.getByRole('list', { name: 'Next moves' }).getByRole('button').first();
+	const board = page.getByTestId('opening-board');
+	// A move pointed at lights up on the sunburst and shows its board; clicked, the line goes on from it.
+	await expect(board).toHaveCount(0);
+	await next.hover();
+	await expect(openings.locator('path.lit')).toHaveCount(1);
+	await expect(board).toBeVisible();
+	await next.click();
+	await expect(soFar.getByRole('button')).toHaveCount(2);
+	await openings.getByRole('button', { name: 'Expand openings' }).click();
+	const large = page.getByRole('dialog', { name: 'Openings' });
+	await large.getByRole('button', { name: 'Start' }).click();
+	await large.getByRole('list', { name: 'Next moves' }).getByRole('button').first().hover();
+	await expect(board).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(large).toHaveCount(0);
+	await expect(soFar).toHaveCount(0);
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText(
 		/\d+% average over 2 games/
 	);

@@ -54,3 +54,6 @@ export function openingOf(sans: string[]): { opening: Opening | null; bookPlies:
 	}
 	return { opening, bookPlies };
 }
+
+/** The name of a position, if it has one. */
+export const openingAt = (pos: Chess): Opening | undefined => positions().get(positionKey(pos));

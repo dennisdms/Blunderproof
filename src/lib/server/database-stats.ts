@@ -1,21 +1,22 @@
+import type { Color } from 'chessops/types';
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { STATS_RANGES, type StatsRange } from '../accuracy';
 import { lastPosition } from '../games';
+import { OPENING_PLIES, openingTree, type OpeningTree } from '../opening-tree';
 import { resultFor, timeClass, type GameResult, type TimeClass } from '../targets';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game } from './db/schema';
 import { gamesOf, playerSide } from './games';
-import { openingOf } from './openings';
+import { openingAt } from './openings';
 
 /*
  * What a database's page says about its games together: rating and accuracy over time, results,
- * and wins by opening.
+ * and the moves they open with.
  */
 
 /** How many of the latest games stats cover, when no time is asked for. */
 const RECENT = 30;
 const DAY_MS = 86_400_000;
-const OPENINGS = 5;
 
 const playedAt = sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`;
 
@@ -52,8 +53,8 @@ export function withBoards<T extends { gameId: string }>(db: Db, games: T[]) {
 	return games.map((g) => ({ ...g, ...boards.get(g.gameId)! }));
 }
 
-/** Each game's opening by its family, e.g. "Sicilian Defense" for any line of it. */
-const openings = remembered((moves) => openingOf(moves).opening?.name.split(':')[0]);
+/** How each game opened, as far as the tree of openings goes. */
+const firstMoves = remembered((moves) => moves.slice(0, OPENING_PLIES));
 
 /** Keeps to games played in a range's time; the latest games are for the query to count. */
 function within(range: StatsRange, now: Date) {
@@ -101,15 +102,15 @@ export function accuracyOver(
 	return (range === 'latest' ? all.slice(0, RECENT) : all).reverse();
 }
 
-/** The openings the player's finished games of a range had most, with the share of them they won. */
-export function winsByOpening(
+/** What the player's finished games of a range opened with, as a tree of moves for each color. */
+export function openingsOf(
 	db: Db,
 	databaseId: string,
 	player: string,
 	range: StatsRange = 'all',
 	controls?: string[],
 	now = new Date()
-) {
+): Record<Color, OpeningTree> {
 	const games = db
 		.select({
 			id: game.id,
@@ -122,26 +123,23 @@ export function winsByOpening(
 		.where(and(gamesOf(databaseId, controls), within(range, now)))
 		.orderBy(desc(playedAt))
 		.all();
-	const names = openings(
+	const moves = firstMoves(
 		db,
 		games.map((g) => g.id)
 	);
-	let counted = 0;
-	const byName = new Map<string, { name: string; games: number; wins: number }>();
-	for (const g of games) {
-		const name = names.get(g.id);
-		const result = resultFor(g.result, playerSide(g, player));
-		if (!name || !result) continue;
-		if (range === 'latest' && counted++ === RECENT) break;
-		const o = byName.get(name) ?? { name, games: 0, wins: 0 };
-		o.games++;
-		if (result === 'won') o.wins++;
-		byName.set(name, o);
-	}
-	return [...byName.values()]
-		.sort((a, b) => b.games - a.games || a.name.localeCompare(b.name))
-		.slice(0, OPENINGS)
-		.map(({ name, games, wins }) => ({ name, games, won: (100 * wins) / games }));
+	const finished = games.flatMap((g) => {
+		const side = playerSide(g, player);
+		const result = resultFor(g.result, side);
+		const sans = moves.get(g.id);
+		return result && sans?.length ? [{ side, result, sans }] : [];
+	});
+	const covered = range === 'latest' ? finished.slice(0, RECENT) : finished;
+	const tree = (side: Color) =>
+		openingTree(
+			covered.filter((g) => g.side === side),
+			(pos) => openingAt(pos)?.name
+		);
+	return { white: tree('white'), black: tree('black') };
 }
 
 /** One speed's rating: a point for each day played, with the rating the day ended on. */

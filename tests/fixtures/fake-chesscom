@@ -9,14 +9,14 @@ const port = Number(process.argv[2] ?? 4175);
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 let id = 0;
-function game(white, black, timeClass, tc, date, moves, rules = 'chess') {
+function game(white, black, timeClass, tc, date, moves, rules = 'chess', result = '*') {
 	id++;
 	const pgn = [
 		`[Event "Live Chess"]`,
 		`[Site "Chess.com"]`,
 		`[White "${white}"]`,
 		`[Black "${black}"]`,
-		`[Result "*"]`,
+		`[Result "${result}"]`,
 		`[WhiteElo "1500"]`,
 		`[BlackElo "1600"]`,
 		`[TimeControl "${tc}"]`,
@@ -24,7 +24,7 @@ function game(white, black, timeClass, tc, date, moves, rules = 'chess') {
 		`[UTCTime "12:00:00"]`,
 		`[Link "https://www.chess.com/game/live/fake-${id}"]`,
 		'',
-		`${moves} *`
+		`${moves} ${result}`
 	].join('\n');
 	return {
 		url: `https://www.chess.com/game/live/${id}`,
@@ -60,7 +60,9 @@ function fan(name) {
 						'blitz',
 						'180',
 						'2024.01.12',
-						'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#'
+						'1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:58]} 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#',
+						'chess',
+						'1-0'
 					)
 				],
 				'2024/02': [

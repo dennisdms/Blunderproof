@@ -4,9 +4,9 @@ import { analyseAll, gamesToAnalyse, setAutomaticAnalysis } from '#lib/server/au
 import {
 	accuracyOver,
 	finalPositions,
+	openingsOf,
 	ratingsOver,
-	resultsOf,
-	winsByOpening
+	resultsOf
 } from '#lib/server/database-stats.js';
 import { deleteDatabase, getDatabase, hasGame, setAutoSync } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
@@ -58,7 +58,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				? {
 						range,
 						accuracy: accuracyOver(db(), database.id, database.username, range, time?.controls),
-						openings: winsByOpening(db(), database.id, database.username, range, time?.controls)
+						openings: openingsOf(db(), database.id, database.username, range, time?.controls)
 					}
 				: undefined,
 		speeds: speeds.map((s) => s.speed),

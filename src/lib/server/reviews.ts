@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from 'drizzl
 import type { Color } from 'chessops/types';
 import { matches, type GameFilter } from '../game-filter';
 import { replay } from '../games';
+import { countNotes, inOrder, type Notes } from '../notes';
 import type { PositionEval } from '../review';
 import { findTargets, resultFor, timeClass, type MomentLines, type Target } from '../targets';
 import type { Db } from './db/open';
@@ -46,7 +47,7 @@ export const reviewOfGame = (db: Db, gameId: string): ReviewRow | undefined =>
 		.orderBy(desc(review.addedAt), desc(sql`rowid`))
 		.get();
 
-/** A game's reviews, latest first, with how many notes each has. */
+/** A game's reviews, latest first, with how many notes each has, and how many with the engine. */
 export function reviewsOfGame(db: Db, gameId: string) {
 	return db
 		.select({
@@ -60,7 +61,7 @@ export function reviewsOfGame(db: Db, gameId: string) {
 		.where(eq(review.gameId, gameId))
 		.orderBy(desc(review.addedAt), desc(sql`${review}.rowid`))
 		.all()
-		.map((r) => ({ ...r, notes: Object.keys(r.notes).length }));
+		.map((r) => ({ ...r, ...countNotes(r.notes) }));
 }
 
 /**
@@ -273,13 +274,7 @@ export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
 		.where(eq(review.status, 'reviewed'))
 		.orderBy(desc(review.reviewedAt))
 		.all()
-		.map((r) => {
-			// By ply, the note on the whole game first.
-			const notes = Object.entries(r.notes)
-				.sort(([a], [b]) => Number(a) - Number(b))
-				.map(([, note]) => note);
-			return { game: withGame(r), notes };
-		})
+		.map((r) => ({ game: withGame(r), notes: inOrder(r.notes), counts: countNotes(r.notes) }))
 		.filter(({ game: g, notes }) => {
 			if (g.targets === 0 && notes.length === 0) return false;
 			if (!matches(filter, g)) return false;
@@ -287,9 +282,9 @@ export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
 			const opponent = g.side === 'white' ? g.black : g.white;
 			return [opponent, ...notes].some((s) => s.toLowerCase().includes(text));
 		})
-		.map(({ game: g, notes }) => ({
+		.map(({ game: g, notes, counts }) => ({
 			...g,
-			notes: notes.length,
+			...counts,
 			firstNote: notes[0]?.trim().slice(0, EXCERPT)
 		}));
 }
@@ -312,7 +307,7 @@ export function getReview(db: Db, id: string) {
 	return { ...r, targets, evals: a?.status === 'done' ? a.evals : undefined };
 }
 
-export const setNotes = (db: Db, id: string, notes: Record<string, string>) =>
+export const setNotes = (db: Db, id: string, notes: Notes) =>
 	db.update(review).set({ notes }).where(eq(review.id, id)).run();
 
 export interface TargetResult {

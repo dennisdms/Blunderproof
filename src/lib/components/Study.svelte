@@ -6,6 +6,7 @@
 	import { markOf, type Mark } from '#lib/game-report.js';
 	import { verdict, type PositionEval } from '#lib/review.js';
 	import type { Shape } from '#lib/shapes.js';
+	import type { NoteKind } from '#lib/notes.js';
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
 	import { between } from '#lib/lines.js';
 	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
@@ -53,8 +54,8 @@
 		caption?: Snippet;
 		/** The right end of the bar below the board. */
 		corner?: Snippet;
-		/** Whether there's a note on the whole game, for the move list to show. */
-		startNoted?: boolean;
+		/** The kinds of note a move has, or the whole game (`[]`), for the move list to show. */
+		noted?: (path: Path) => NoteKind[];
 		/** What the page asks or offers, under the tabs. */
 		actions?: Snippet;
 		/** Under the moves, or the open tab, e.g. for notes; its top edge drags to resize it. */
@@ -101,7 +102,7 @@
 		heading,
 		caption,
 		corner,
-		startNoted,
+		noted,
 		actions,
 		widget,
 		widgetEmpty = false,
@@ -488,7 +489,7 @@
 							onselect={go}
 							{visible}
 							comments={false}
-							{startNoted}
+							{noted}
 							{empty}
 							{mark}
 							{spent}

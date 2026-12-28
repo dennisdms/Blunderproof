@@ -9,6 +9,7 @@
 	import Study from '#lib/components/Study.svelte';
 	import { GameAnalyses } from '#lib/game-analysis.svelte.js';
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
+	import { describeNotes } from '#lib/notes.js';
 	import { gameReport } from '#lib/game-report.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
@@ -90,7 +91,7 @@
 			return reviewAnalysis?.status === 'done' ? 'Preparing review…' : 'Analysing for review…';
 		}
 		if (r.status === 'inbox') return 'Not finished';
-		return r.notes === 0 ? 'No notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
+		return describeNotes(r);
 	}
 </script>
 

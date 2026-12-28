@@ -9,8 +9,9 @@
 	import { gameReport } from '#lib/game-report.js';
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { NoteKeeper } from '#lib/note-keeper.js';
+	import { describeNotes, notedAt, noteKey, type NoteKind, type Notes } from '#lib/notes.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
-	import type { MoveNode, Path } from '#lib/tree.js';
+	import type { Path } from '#lib/tree.js';
 	import type { PageData, SubmitFunction } from './$types';
 
 	/**
@@ -70,8 +71,8 @@
 		}
 	}
 
-	// Notes by ply, saved a moment after you stop typing, or at once when you leave or finish.
-	let notes = $state<Record<string, string>>({ ...review.notes });
+	// Notes by ply and kind, saved a moment after you stop typing, or at once when you leave or finish.
+	let notes = $state<Notes>({ ...review.notes });
 	const draftKey = `notes:${review.id}`;
 	const keeper = new NoteKeeper({
 		saved: review.notes,
@@ -90,8 +91,18 @@
 		},
 		onfailing: (f) => (failing = f)
 	});
-	function setNote(at: number, text: string) {
-		notes[at] = text;
+	/** What you write is your own until analysis is on, then a second note, beside the first. */
+	const writes = $derived<NoteKind>(on ? 'engine' : 'own');
+	const key = $derived(noteKey(ply, writes));
+	/**
+	 * The move's other note, to read: your own while you write with the engine, and the engine one
+	 * once the review is finished. Before that it'd give away what turning analysis off hides.
+	 */
+	const other = $derived(
+		on || status === 'reviewed' ? notes[noteKey(ply, on ? 'own' : 'engine')]?.trim() : undefined
+	);
+	function setNote(text: string) {
+		notes[key] = text;
 		keeper.changed();
 	}
 	onMount(() => {
@@ -103,15 +114,7 @@
 	// The page you left for may have loaded before the last note was saved: load it again with it.
 	onDestroy(() => void keeper.close().then((saved) => (saved ? invalidateAll() : undefined)));
 
-	/** The game, its notes as comments, which put an icon on their moves in the move list. */
-	const tree = $derived.by(() => {
-		const tree = gameTree(g.moves);
-		let node: MoveNode | undefined = tree.children[0];
-		for (let p = 1; node; p++, node = node.children[0]) {
-			if (notes[p]?.trim()) node.comment = notes[p];
-		}
-		return tree;
-	});
+	const tree = gameTree(g.moves);
 
 	/**
 	 * Enter goes on to the next move, to write about each in turn; Shift+Enter starts a new line.
@@ -184,7 +187,7 @@
 	function summary(r: PageData['reviews'][number]) {
 		if (r.status === 'waiting') return 'being prepared';
 		if (r.status === 'inbox') return 'not finished';
-		return r.notes === 0 ? 'no notes' : `${r.notes} note${r.notes === 1 ? '' : 's'}`;
+		return r.notes === 0 ? 'no notes' : describeNotes(r);
 	}
 </script>
 
@@ -225,14 +228,30 @@
 
 <!-- One box for the note on where the board is: at the start, on the whole game. -->
 {#snippet noteBox()}
-	<textarea
-		class="note"
-		placeholder="Notes"
-		readonly={deleting}
-		aria-label={ply === 0 ? 'Note on the game' : `Note on ${moveName(ply)}`}
-		value={notes[ply] ?? ''}
-		oninput={(e) => setNote(ply, e.currentTarget.value)}
-		onkeydown={onEnter}></textarea>
+	<div class="noting">
+		{#if other}
+			<!-- It scrolls when it's long, so the keyboard has to reach it. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				class="other"
+				role="group"
+				aria-label={on ? 'Your own note' : 'With the engine'}
+				tabindex="0"
+			>
+				<span class="kind" aria-hidden="true">
+					{on ? 'Your own note' : 'With the engine'}
+				</span>{other}
+			</div>
+		{/if}
+		<textarea
+			class="note"
+			placeholder={on ? 'What did the engine show?' : 'What were you thinking?'}
+			readonly={deleting}
+			aria-label="{on ? 'Engine note' : 'Note'} on {ply === 0 ? 'the game' : moveName(ply)}"
+			value={notes[key] ?? ''}
+			oninput={(e) => setNote(e.currentTarget.value)}
+			onkeydown={onEnter}></textarea>
+	</div>
 {/snippet}
 
 {#snippet gameTab()}
@@ -303,9 +322,9 @@
 	bind:tab
 	{player}
 	{spent}
-	startNoted={Boolean(notes[0]?.trim())}
+	noted={(p: Path) => notedAt(notes, p.length)}
 	widget={noteBox}
-	widgetEmpty={!notes[ply]?.trim()}
+	widgetEmpty={!notes[key]?.trim() && !other}
 	footer={hasFooter ? footer : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
@@ -327,11 +346,34 @@
 		gap: var(--space-1);
 		font-size: var(--text-s);
 	}
+	.noting {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+	}
+	/* The move's other note, over the one being written. */
+	.other {
+		flex: 0 1 auto;
+		max-height: 60%;
+		overflow-y: auto;
+		padding: var(--space-2) var(--space-3);
+		border-bottom: 1px solid var(--border);
+		font-size: var(--text-s);
+		line-height: 1.4;
+		color: var(--fg-muted);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.kind {
+		margin-right: var(--space-2);
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
 	/* The note is its whole widget, which is what resizes, and shows when it's being written in. */
 	.note {
 		display: block;
+		flex: 1;
 		width: 100%;
-		height: 100%;
 		min-height: 0;
 		padding: 0.6875rem var(--space-3);
 		border: none;
@@ -342,9 +384,16 @@
 	}
 	/* On a phone nothing resizes it: a line to start with, it grows with what's written. */
 	@media (max-width: 760px) {
+		.noting {
+			height: auto;
+		}
+		.other {
+			max-height: 6rem;
+			padding-inline: var(--space-4);
+		}
 		.note {
 			field-sizing: content;
-			height: auto;
+			flex: none;
 			min-height: 3rem;
 			max-height: 12rem;
 			padding: 0.75rem var(--space-4);

@@ -130,11 +130,25 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toBeVisible();
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await expect(page.locator('.moves .mark')).toHaveCount(5);
-	await expect(note).toHaveValue('Expected this.');
+
+	// What you write now is a second note, under your own.
+	const engineNote = page.getByRole('textbox', { name: /^Engine note on/ });
+	const own = page.getByRole('group', { name: 'Your own note' });
+	const filled = page.locator('.moves .note-icon.engine');
+	await expect(note).toHaveCount(0);
+	await expect(own).toContainText('Expected this.');
+	await expect(engineNote).toHaveValue('');
+	await expect(filled).toHaveCount(0);
+	await engineNote.fill('The best move.');
+	await expect(filled).toHaveCount(1);
+	await expect(noted).toHaveCount(2);
 	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await page.getByRole('switch', { name: 'Analysis' }).click();
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
+	// Off again, the box is your own note's, and the engine one stays out of sight.
+	await expect(note).toHaveValue('Expected this.');
+	await expect(page.getByText('The best move.')).toHaveCount(0);
 
 	// A note typed right before saving is kept.
 	await page.getByRole('button', { name: 'Last move' }).click();
@@ -151,6 +165,12 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.reload();
 	await expect(note).toHaveValue('Played too fast.');
 	await expect(noted).toHaveCount(3);
+	// Finished, both notes show.
+	await page.locator('.moves .move[data-san="e4"]').click();
+	await expect(note).toHaveValue('Expected this.');
+	await expect(page.getByRole('group', { name: 'With the engine' })).toContainText(
+		'The best move.'
+	);
 	await page.getByRole('button', { name: 'Last move' }).click();
 	await expect(note).toHaveValue('Should have seen it.');
 
@@ -160,7 +180,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page.getByRole('heading', { name: 'Game against omega' })).toBeVisible();
 	await page.getByRole('tab', { name: 'Review' }).click();
 	await expect(page.getByRole('list', { name: 'Your reviews' }).getByRole('listitem')).toHaveText([
-		/4 notes/
+		/4 own · 1 with engine/
 	]);
 
 	await page.goto('/inbox');
@@ -170,7 +190,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.goto('/inbox?view=reviewed');
 	await expect(page).toHaveURL(/\/reviews$/);
 	await expect(item(page, 'omega')).toContainText(/\w+ \d+, \d{4}/);
-	await expect(item(page, 'omega')).toContainText('4 notes');
+	await expect(item(page, 'omega')).toContainText('4 own · 1 with engine');
 	await expect(item(page, 'omega')).toContainText('Played too fast.');
 
 	// It's found by its notes, and stays found after a reload.
@@ -196,7 +216,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByRole('button', { name: 'New Review' }).click();
 	await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Past reviews' })).toBeVisible();
-	await expect(page.getByText('4 notes')).toBeVisible();
+	await expect(page.getByText('4 own · 1 with engine')).toBeVisible();
 
 	// A first note on a move, with none on the game, shows too.
 	await note.press('Enter');
@@ -221,12 +241,12 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	const game = page.url();
 	const listed = page.getByRole('list', { name: 'Your reviews' }).getByRole('listitem');
 	await page.getByRole('tab', { name: 'Review' }).click();
-	await expect(listed).toHaveText([/4 notes/]);
+	await expect(listed).toHaveText([/4 own · 1 with engine/]);
 	await page.getByRole('button', { name: 'New Review' }).click();
 	await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
 	await page.goto(game);
 	await page.getByRole('tab', { name: 'Review' }).click();
-	await expect(listed).toHaveText([/Not finished/, /4 notes/]);
+	await expect(listed).toHaveText([/Not finished/, /4 own · 1 with engine/]);
 	await expect(page.getByRole('button', { name: 'New Review' })).toHaveCount(0); // one's under way
 	await listed
 		.first()
@@ -236,7 +256,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 		.first()
 		.getByRole('button', { name: /and its notes$/ })
 		.click();
-	await expect(listed).toHaveText([/4 notes/]);
+	await expect(listed).toHaveText([/4 own · 1 with engine/]);
 	await listed.getByRole('link').click();
 	await expect(note).toHaveValue('Played too fast.');
 

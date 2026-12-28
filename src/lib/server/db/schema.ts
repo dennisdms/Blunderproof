@@ -220,7 +220,7 @@ export const review = sqliteTable(
 		status: text('status', { enum: ['waiting', 'inbox', 'reviewed'] }).notNull(),
 		/** Asked for by hand: it stays in the inbox until you review it or pass. */
 		manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
-		/** What you were thinking, by ply. */
+		/** Your notes by ply, those written with the engine's analysis on under `<ply>e`: see `notes.ts`. */
 		notes: text('notes', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
 		/** When it entered the inbox. */
 		addedAt: integer('added_at', { mode: 'timestamp_ms' })

@@ -203,6 +203,17 @@ describe('reviews', () => {
 		expect(found({ text: 'knight', result: 'won' })).toEqual([]);
 	});
 
+	it('counts notes written with the engine apart, and finds those too', () => {
+		const { db, id, gameId } = setup();
+		setNotes(db, id, { '4e': 'Loses to Nxh4.', '4': 'Looked active.', '5e': 'Of course.' });
+		finish(db, id);
+		const counts = { id, notes: 3, engineNotes: 2 };
+		expect(listReviewed(db, { text: 'nxh4' })).toEqual([
+			expect.objectContaining({ ...counts, firstNote: 'Looked active.' })
+		]);
+		expect(reviewsOfGame(db, gameId)).toEqual([expect.objectContaining(counts)]);
+	});
+
 	it('leaves out finished reviews with nothing critical, until they have notes', () => {
 		const { db, id } = setup({ analysed: false });
 		ready(db, id, []);

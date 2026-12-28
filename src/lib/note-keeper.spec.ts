@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NoteKeeper, type Notes } from './note-keeper';
+import { NoteKeeper } from './note-keeper';
+import type { Notes } from './notes';
 
 /** A keeper whose saves are answered by hand, oldest first. */
 function setup(saved: Notes = {}, stored: string | null = null) {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatClock } from '#lib/games.js';
 	import type { Color } from 'chessops/types';
+	import type { NoteKind } from '#lib/notes.js';
 	import { CLASSES } from '#lib/review.js';
 	import type { MoveNode, Path, Tree } from '#lib/tree.js';
 	import San from './San.svelte';
@@ -14,8 +15,11 @@
 		visible?: (path: Path) => boolean;
 		/** Shows comments inline after their moves. */
 		comments?: boolean;
-		/** Whether there's a note on the whole game: a way back to the start then leads the list. */
-		startNoted?: boolean;
+		/**
+		 * The kinds of note a move has, shown as icons when comments aren't inline; without, a move's
+		 * comment is its note. One on the whole game (`[]`) puts a way back to the start first.
+		 */
+		noted?: (path: Path) => NoteKind[];
 		/** Shown while there are no moves. */
 		empty?: string;
 		/** A mark after a move, like its class in a game review. */
@@ -31,7 +35,7 @@
 		onselect,
 		visible = () => true,
 		comments = true,
-		startNoted = false,
+		noted,
 		empty = 'No moves yet. Play the first move on the board.',
 		mark,
 		spent
@@ -93,6 +97,16 @@
 	const formatSpent = (s: number) =>
 		s < 60 ? `${Math.round(s * 10) / 10}s` : formatClock(Math.round(s));
 
+	const notesOn = (node: MoveNode, path: Path): NoteKind[] =>
+		comments ? [] : noted ? noted(path) : node.comment ? ['own'] : [];
+	const noteTitle = (kinds: NoteKind[]) =>
+		kinds.length === 2
+			? 'Has your note and one with the engine'
+			: kinds[0] === 'engine'
+				? 'Has a note with the engine'
+				: 'Has a note';
+	const startNotes = $derived(noted?.([]) ?? []);
+
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 </script>
@@ -103,29 +117,33 @@
 	because they aren't drilled.
 -->
 
-{#snippet noteIcon()}
-	<svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true">
-		<path d="M5 4h14v11l-5 5H5zM19 15h-5v5M9 9h6M9 13h3" />
-	</svg>
+<!-- Your own note is an outline; one written with the engine is filled. -->
+{#snippet noteIcons(kinds: NoteKind[])}
+	{#each kinds as kind (kind)}
+		<svg class="note-icon {kind}" viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M5 4h14v11l-5 5H5z" />
+			<path class="lines" d="M19 15h-5v5M9 9h6M9 13h3" />
+		</svg>
+	{/each}
 {/snippet}
 
 {#snippet button(node: MoveNode, path: Path, ply: number, main: boolean)}
-	{@const noted = !comments && Boolean(node.comment)}
-	{@const drawn = !comments && !noted && Boolean(node.shapes?.length)}
+	{@const kinds = notesOn(node, path)}
+	{@const drawn = !comments && kinds.length === 0 && Boolean(node.shapes?.length)}
 	<button
 		type="button"
 		class="move"
 		class:current={path.join(',') === currentKey}
 		class:undrilled={!main && turnAt(ply) === color}
-		class:noted
+		class:noted={kinds.length > 0}
 		class:drawn
 		data-san={node.san}
 		aria-label={node.san}
 		aria-current={path.join(',') === currentKey ? 'step' : undefined}
 		title={!main && turnAt(ply) === color
 			? 'Alternative: kept, but not drilled'
-			: noted
-				? 'Has a note'
+			: kinds.length
+				? noteTitle(kinds)
 				: drawn
 					? 'Has arrows or highlights'
 					: undefined}
@@ -143,7 +161,7 @@
 				{m.symbol}
 			</span>
 		{/if}
-		{#if noted}{@render noteIcon()}{/if}
+		{@render noteIcons(kinds)}
 	</button>
 {/snippet}
 
@@ -182,16 +200,16 @@
 {/snippet}
 
 <div class="moves">
-	{#if startNoted}
+	{#if startNotes.length}
 		<button
 			type="button"
 			class="move start"
 			class:current={current.length === 0}
 			aria-label="Start"
-			title="Has a note"
+			title={noteTitle(startNotes)}
 			onclick={() => onselect([])}
 		>
-			Start {@render noteIcon()}
+			Start {@render noteIcons(startNotes)}
 		</button>
 	{/if}
 	{#if shownChildren(tree, []).length === 0}
@@ -385,6 +403,7 @@
 	}
 	/* Marks moves with a note when notes aren't shown inline. */
 	.note-icon {
+		flex: none;
 		width: 0.8125rem;
 		height: 0.8125rem;
 		margin-left: 0.3em;
@@ -394,6 +413,17 @@
 		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	.note-icon.engine {
+		fill: var(--accent);
+		stroke: var(--accent);
+	}
+	/* With both, the second overlaps the first: there's little room beside a long move. */
+	.note-icon.own + .engine {
+		margin-left: -0.3rem;
+	}
+	.note-icon.engine .lines {
+		stroke: var(--bg-panel);
 	}
 	/* Before the first move, when there's a note on the whole game. */
 	.start {

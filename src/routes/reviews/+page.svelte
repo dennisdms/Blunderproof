@@ -8,6 +8,7 @@
 	import Score from '#lib/components/Score.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatTimeControl } from '#lib/games.js';
+	import { describeNotes } from '#lib/notes.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -21,7 +22,6 @@
 			: '—';
 	type Review = (typeof data.reviews)[number];
 	const opponent = (g: Review) => (g.side === 'white' ? g.black : g.white);
-	const wrote = (n: number) => (n === 0 ? 'No notes' : `${n} note${n === 1 ? '' : 's'}`);
 </script>
 
 <svelte:head><title>Reviews · Blunderproof</title></svelte:head>
@@ -55,7 +55,7 @@
 					<Score result={g.result} side={g.side} />
 					<span class="notes">
 						{#if g.firstNote}<span class="note">“{g.firstNote}”</span>{/if}
-						<span class="muted">{wrote(g.notes)}</span>
+						<span class="muted">{describeNotes(g)}</span>
 					</span>
 					<a
 						class="when"

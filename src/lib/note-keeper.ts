@@ -3,8 +3,8 @@
  * again, and what isn't saved is kept in the browser until it is, for the next visit.
  */
 
-/** Notes by ply. */
-export type Notes = Record<string, string>;
+import type { Notes } from './notes';
+
 /** Notes not saved yet, each with what was saved when it was written. */
 type Draft = Record<string, { was: string; text: string }>;
 

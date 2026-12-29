@@ -64,10 +64,8 @@
 		widgetEmpty?: boolean;
 		/** The bar at the bottom of the panel, over the steps, e.g. for a question. */
 		footer?: Snippet;
-		/** The page's way out, e.g. Cancel: at the bottom of the panel, left of the steps. */
-		leave?: Snippet;
-		/** What goes on from the page, e.g. Save: right of the steps. */
-		proceed?: Snippet;
+		/** The page's own buttons, at the right end of the tabs' row. */
+		toolbar?: Snippet;
 		/** Each player's bar, over and under the board. It takes the place of `caption`. */
 		player?: Snippet<[Color]>;
 		/** The engines you added, for the Analysis tab and the eval bar. */
@@ -111,8 +109,7 @@
 		widget,
 		widgetEmpty = false,
 		footer,
-		leave: leaveButton,
-		proceed,
+		toolbar,
 		player,
 		engines,
 		engineId = $bindable(),
@@ -466,19 +463,24 @@
 	<div class="side">
 		<div class="panel">
 			<!-- With one there's nothing to switch between. -->
-			{#if tabs.length > 1}
-				<div class="tabs segmented" role="tablist">
-					{#each tabs as t (t.id)}
-						<button
-							role="tab"
-							id="tab-{t.id}"
-							aria-selected={tab === t.id}
-							aria-controls="panel-{t.id}"
-							onclick={() => (tab = t.id)}
-						>
-							{t.label}
-						</button>
-					{/each}
+			{#if tabs.length > 1 || toolbar}
+				<div class="top">
+					{#if tabs.length > 1}
+						<div class="tabs segmented" role="tablist">
+							{#each tabs as t (t.id)}
+								<button
+									role="tab"
+									id="tab-{t.id}"
+									aria-selected={tab === t.id}
+									aria-controls="panel-{t.id}"
+									onclick={() => (tab = t.id)}
+								>
+									{t.label}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if toolbar}<div class="toolbar">{@render toolbar()}</div>{/if}
 				</div>
 			{/if}
 			<div
@@ -571,22 +573,8 @@
 					{@render widget()}
 				</div>
 			{/if}
-			{#if footer || (stepsUnder && (leaveButton || proceed))}
-				<div class="footer">
-					{@render footer?.()}
-					{#if stepsUnder}
-						{@render leaveButton?.()}
-						{#if proceed}<div class="proceed">{@render proceed()}</div>{/if}
-					{/if}
-				</div>
-			{/if}
-			{#if !stepsUnder}
-				<div class="controls">
-					{@render leaveButton?.()}
-					{@render steps()}
-					{@render proceed?.()}
-				</div>
-			{/if}
+			{#if footer}<div class="footer">{@render footer()}</div>{/if}
+			{#if !stepsUnder}{@render steps()}{/if}
 		</div>
 	</div>
 </div>
@@ -678,7 +666,7 @@
 		min-height: 0;
 		/* It fills the rows beside the board, but a long move list mustn't grow them: the bar above
 		   would stretch to fit it, and the board shrink to make room. */
-		container-type: size;
+		contain: size;
 	}
 	.panel {
 		flex: 1;
@@ -691,10 +679,29 @@
 		overflow: hidden;
 	}
 	/* Small and quiet, set into the panel: what's in the tab matters more than which it is. */
+	.top {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: var(--space-2) var(--space-2) var(--space-1);
+	}
+	.toolbar {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin-left: auto;
+	}
+	/* As tall as the tabs beside them. */
+	.toolbar :global(:is(button, .button):not([popover] *)) {
+		min-height: 2rem;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-m);
+		font-size: var(--text-s);
+	}
 	.tabs {
 		flex: none;
-		align-self: start;
-		margin: var(--space-2) var(--space-2) var(--space-1);
 		padding: 2px;
 		border-radius: var(--radius-m);
 		background: var(--bg-deep);
@@ -713,10 +720,14 @@
 		background: var(--bg-hover);
 		font-weight: 500;
 	}
-	/* Under a finger they're as big as any other button, and share the panel's width. */
+	/* Under a finger they're as big as any other button, and fill the row. */
 	@media (pointer: coarse), (max-width: 760px) {
 		.tabs {
-			align-self: stretch;
+			flex: 1;
+		}
+		.toolbar :global(:is(button, .button):not([popover] *)) {
+			min-height: 3rem;
+			font-size: var(--text-m);
 		}
 		.tabs > button {
 			flex: 1;
@@ -811,10 +822,6 @@
 		padding: var(--space-2) var(--space-3) var(--space-3);
 		font-size: var(--text-m);
 	}
-	/* At the right end. */
-	.proceed {
-		margin-left: auto;
-	}
 	.footer :global(p) {
 		margin: 0;
 	}
@@ -835,43 +842,13 @@
 		padding: 3px;
 		border-radius: 999px;
 	}
-	/* In the panel, all the width the page's buttons beside them leave. */
-	.controls {
+	/* In the panel, as wide as it is. */
+	.side .steps {
 		flex: none;
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
 		margin: 0 var(--space-2) var(--space-2);
-		font-size: var(--text-m);
 	}
-	.controls > :global(:not(.steps)) {
-		flex: none;
-	}
-	/* As tall and round as the steps between them. */
-	.controls :global(:is(button, .button):not(.steps *)) {
-		min-height: 3.25rem;
-		padding-inline: 1.125rem;
-		border-radius: 999px;
-	}
-	.controls .steps {
+	.side .steps button {
 		flex: 1;
-		min-width: 0;
-		margin: 0;
-	}
-	.controls .steps button {
-		flex: 1;
-		min-width: 0;
-	}
-	/* Too narrow for all in a row: the steps go over the page's buttons. */
-	@container (max-width: 24rem) {
-		.controls:has(> :global(:not(.steps))) {
-			flex-wrap: wrap;
-			justify-content: space-between;
-		}
-		.controls:has(> :global(:not(.steps))) .steps {
-			order: -1;
-			flex-basis: 100%;
-		}
 	}
 	.steps button {
 		width: 4rem;
@@ -956,7 +933,7 @@
 			padding: var(--space-1) var(--space-4);
 		}
 		.side {
-			container-type: normal;
+			contain: none;
 			padding: 0 var(--space-2);
 		}
 		.panel {

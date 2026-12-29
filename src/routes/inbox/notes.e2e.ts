@@ -45,10 +45,10 @@ test('notes survive leaving at once, and saves that fail', async ({ page }) => {
 	await page.route(NOTES, fail);
 	const failing = page.waitForRequest(NOTES);
 	await note.fill('Kept through it all.');
-	await failing; // Save is pressed while a save is under way.
-	await page.getByRole('button', { name: 'Save' }).click();
+	await failing; // Finish is pressed while a save is under way.
+	await page.getByRole('button', { name: 'Finish' }).click();
 	await expect(page.getByRole('alert')).toContainText('wasn’t saved');
-	await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Finish' })).toBeEnabled();
 	expect(finished).toBe(false);
 
 	// Even leaving then doesn't lose it: it's there on coming back, and saved once that works.
@@ -74,20 +74,22 @@ test('deleting a review’s notes: asked by keyboard, and nothing brings them ba
 	await note.fill('Never mind.');
 
 	// The question takes the focus, and gives it back.
-	const cancel = page.getByRole('button', { name: 'Cancel' });
+	const options = page.getByRole('button', { name: 'Review options' });
+	const discard = page.getByRole('button', { name: 'Discard review…' });
 	const keep = page.getByRole('button', { name: 'Keep reviewing' });
-	await cancel.click();
+	await options.click();
+	await discard.click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	await expect(keep).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(cancel).toBeFocused();
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	await expect(options).toBeFocused();
 
 	// On a phone on its side, all of it still fits.
 	await page.setViewportSize({ width: 844, height: 390 });
-	await cancel.click();
-	const panel = (await page.locator('.panel').boundingBox())!;
-	const last = (await keep.boundingBox())!;
-	expect(last.y + last.height).toBeLessThanOrEqual(panel.y + panel.height);
+	await options.click();
+	await discard.click();
+	await expect(page.getByRole('alertdialog')).toBeInViewport({ ratio: 1 });
 
 	// Nothing can be written while they're being deleted.
 	await page.route(/\?\/cancel/, async (route) => {

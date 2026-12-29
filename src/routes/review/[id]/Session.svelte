@@ -41,11 +41,12 @@
 	const report = review.evals && gameReport(replay(g.moves).ucis, review.evals, bookPlies);
 	const analysis = $derived(on ? report : undefined);
 
-	/** Whether you're asked about cancelling, which throws the notes away. */
-	let cancelling = $state(false);
+	/** Whether you're asked about discarding the review, which throws the notes away. */
+	let discarding = $state(false);
 	/** Whether they're being thrown away, when nothing can be written. */
 	let deleting = $state(false);
-	let footerEl = $state<HTMLElement>();
+	let menu = $state<HTMLElement>();
+	let keep = $state<HTMLElement>();
 
 	let finishing = $state(false);
 	/** Whether the last save of the notes failed; it's tried again. */
@@ -74,6 +75,7 @@
 
 	// Notes by ply and kind, saved a moment after you stop typing, or at once when you leave or finish.
 	let notes = $state<Notes>({ ...review.notes });
+	const written = $derived(Object.values(notes).some((n) => n.trim()));
 	const draftKey = `notes:${review.id}`;
 	const keeper = new NoteKeeper({
 		saved: review.notes,
@@ -140,11 +142,11 @@
 		finishing = false;
 	}
 
-	/** Asks about cancelling, or stops asking, keeping the keyboard where the buttons are. */
-	async function ask(open: boolean) {
-		cancelling = open;
+	/** Asks about discarding, in the menu, with the keyboard on the way back. */
+	async function ask() {
+		discarding = true;
 		await tick();
-		footerEl?.querySelector<HTMLElement>('[data-focus]')?.focus();
+		keep?.focus();
 	}
 
 	/** Cancels the review and deletes its notes, with none saved after that. */
@@ -160,7 +162,8 @@
 			}
 			keeper.resume();
 			deleting = false;
-			failed = 'The review wasn’t cancelled. Check the connection and try again.';
+			menu?.hidePopover();
+			failed = 'The review wasn’t discarded. Check the connection and try again.';
 		};
 	};
 
@@ -170,9 +173,8 @@
 	const times = moveTimes(g.clocks, g.timeControl);
 	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
 
-	/** A finished review has no game to open once its database is deleted, and maybe none next. */
-	const canLeave = $derived(!cancelling && Boolean(status === 'inbox' || review.databaseId));
-	const canProceed = $derived(!cancelling && Boolean(status !== 'reviewed' || data.next));
+	/** A finished review has nothing to offer once its database is deleted and no game is next. */
+	const hasToolbar = $derived(Boolean(status !== 'reviewed' || review.databaseId || data.next));
 
 	const tabs = $derived<StudyTab[]>([
 		{
@@ -276,48 +278,82 @@
 {/snippet}
 
 {#snippet footer()}
-	{#if problem}<p class="error wide" role="alert">{problem}</p>{/if}
-	{#if cancelling}
-		<div class="ask" role="alertdialog" aria-labelledby="ask" bind:this={footerEl}>
-			<p class="wide" id="ask">
-				Cancel this review? Its notes are deleted{again
-					? ', and your earlier review stays.'
-					: ' and the game stays in your Inbox.'}
-			</p>
-			<form method="POST" action="?/cancel" use:enhance={cancel}>
-				<button class="danger" disabled={deleting}>Delete notes</button>
-			</form>
-			<button onclick={() => ask(false)} disabled={deleting} data-focus>Keep reviewing</button>
-		</div>
-	{/if}
+	<p class="error" role="alert">{problem}</p>
 {/snippet}
 
-{#snippet leave()}
-	{#if status === 'inbox'}
-		{#if Object.values(notes).some((n) => n.trim())}
-			<span bind:this={footerEl}>
-				<button onclick={() => ask(true)} data-focus>Cancel</button>
-			</span>
-		{:else}
-			<form method="POST" action="?/cancel" use:enhance={cancel}>
-				<button disabled={deleting}>Cancel</button>
-			</form>
-		{/if}
-	{:else if review.databaseId}
-		<a
-			class="button"
-			href={resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })}
+{#snippet openGame(databaseId: string)}
+	<a class="button" href={resolve('/databases/[id]/games/[game]', { id: databaseId, game: g.id })}>
+		Open game
+	</a>
+{/snippet}
+
+<!-- Your notes save themselves, so all that's left is to finish; what throws them away is in the menu. -->
+{#snippet toolbar()}
+	{#if status === 'inbox' || (review.databaseId && data.next)}
+		<button
+			class="more"
+			popovertarget="review-menu"
+			aria-label="Review options"
+			title="Review options"
 		>
-			Open game
-		</a>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<circle cx="5" cy="12" r="1.75" /><circle cx="12" cy="12" r="1.75" />
+				<circle cx="19" cy="12" r="1.75" />
+			</svg>
+		</button>
+		<div
+			class="menu glass"
+			class:asking={discarding}
+			id="review-menu"
+			popover
+			bind:this={menu}
+			ontoggle={(e) => {
+				if (e.newState === 'closed') discarding = false;
+			}}
+		>
+			{#if discarding}
+				<div role="alertdialog" aria-labelledby="ask">
+					<p id="ask">
+						Discard this review? Its notes are deleted{again
+							? ', and your earlier review stays.'
+							: ' and the game stays in your Inbox.'}
+					</p>
+					<div class="answers">
+						<button onclick={() => menu?.hidePopover()} disabled={deleting} bind:this={keep}>
+							Keep reviewing
+						</button>
+						<form method="POST" action="?/cancel" use:enhance={cancel}>
+							<button class="danger" disabled={deleting}>Delete notes</button>
+						</form>
+					</div>
+				</div>
+			{:else}
+				{#if review.databaseId}{@render openGame(review.databaseId)}{/if}
+				<!-- With nothing written there's nothing to ask about. -->
+				{#if status !== 'inbox'}
+					<!-- It's finished: nothing to discard. -->
+				{:else if written}
+					<button class="danger" onclick={ask}>Discard review…</button>
+				{:else}
+					<form method="POST" action="?/cancel" use:enhance={cancel}>
+						<button class="danger" disabled={deleting}>Discard review</button>
+					</form>
+				{/if}
+			{/if}
+		</div>
+	{:else if review.databaseId}
+		{@render openGame(review.databaseId)}
 	{/if}
-{/snippet}
-
-{#snippet proceed()}
 	{#if status !== 'reviewed'}
-		<button class="primary" onclick={finish} disabled={finishing}>Save</button>
+		<button class="primary" onclick={finish} disabled={finishing}>Finish</button>
 	{:else if data.next}
-		<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
+		<a
+			class="button primary"
+			href={resolve('/review/[id]', { id: data.next })}
+			aria-label="Next game"
+		>
+			Next
+		</a>
 	{/if}
 {/snippet}
 
@@ -334,9 +370,8 @@
 	noted={(p: Path) => notedAt(notes, p.length)}
 	widget={noteBox}
 	widgetEmpty={!notes[key]?.trim() && !other}
-	footer={cancelling || problem ? footer : undefined}
-	leave={canLeave ? leave : undefined}
-	proceed={canProceed ? proceed : undefined}
+	footer={problem ? footer : undefined}
+	toolbar={hasToolbar ? toolbar : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}
@@ -481,12 +516,55 @@
 		gap: var(--space-2);
 		font-size: var(--text-s);
 	}
-	.wide {
-		flex-basis: 100%;
+	.more {
+		anchor-name: --review-menu;
+		border-color: transparent;
+		background: none;
 	}
-	.ask {
+	.more svg {
+		width: 1.125rem;
+		height: 1.125rem;
+		fill: currentColor;
+	}
+	.menu {
+		width: max-content;
+		padding: var(--space-1);
+		font-size: var(--text-m);
+	}
+	.menu:popover-open:not(.asking) {
+		display: grid;
+	}
+	.menu:not(.asking) :is(button, .button) {
+		justify-content: flex-start;
+		width: 100%;
+		border-color: transparent;
+		border-radius: calc(var(--radius-l) - var(--space-1));
+		background: none;
+	}
+	.menu:not(.asking) :is(button, .button):hover {
+		background: rgb(255 255 255 / 0.1);
+	}
+	.menu.asking {
+		width: min(21rem, 100vw - 2 * var(--space-4));
+		padding: var(--space-4);
+	}
+	.menu p {
+		margin: 0 0 var(--space-3);
+	}
+	.answers {
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: var(--space-2);
+	}
+	/* Under its button; in the middle of the window where a browser can't place it there. */
+	@supports (position-area: bottom) {
+		.menu {
+			position-anchor: --review-menu;
+			position-area: bottom span-left;
+			position-try-fallbacks: flip-inline, flip-block;
+			inset: auto;
+			margin: var(--space-1) 0;
+		}
 	}
 </style>

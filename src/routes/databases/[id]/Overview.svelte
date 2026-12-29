@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import { formatMonth } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { TIME_CLASS_LABELS } from '#lib/targets.js';
@@ -35,14 +36,7 @@
 	<header>
 		<div>
 			<h1 id="player">
-				{#if d.source === 'chesscom'}
-					<svg viewBox="0 0 24 24" role="img" aria-label="From {d.sourceName}">
-						<title>From {d.sourceName}</title>
-						<path
-							d="M12 2a4.6 4.6 0 0 0-2.9 8.2L7 11.6V13h2.8c-.2 2.7-1.3 4.4-3.5 5.9-.8.6-1.3 1.4-1.3 2.300V22h14v-.8c0-.9-.5-1.7-1.3-2.3-2.2-1.5-3.3-3.2-3.5-5.900H17v-1.400l-2.1-1.400A4.6 4.6 0 0 0 12 2Z"
-						/>
-					</svg>
-				{/if}
+				<SourceIcon source={d.source} size="1.25rem" label="From {d.sourceName}" />
 				<span>{d.name}</span>
 			</h1>
 			<p class="muted" role="status">
@@ -135,13 +129,6 @@
 	h1 span {
 		min-width: 0;
 		overflow-wrap: anywhere;
-	}
-	h1 svg {
-		flex: none;
-		width: 1.25rem;
-		height: 1.25rem;
-		/* Chess.com's green. */
-		fill: #81b64c;
 	}
 	header p {
 		margin: 0;

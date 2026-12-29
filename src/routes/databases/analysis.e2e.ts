@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { analysisOn, createDatabase, databaseSettings } from '../databases.helpers';
+import { analysisOn, createDatabase, databaseSettings, newDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
 test('analyse a game on the server and review it', async ({ page }) => {
@@ -81,15 +81,12 @@ test('games a sync brings in are analysed automatically; the first import isn’
 	test.setTimeout(60_000);
 	await install(page, 'Fake Stockfish');
 	const fan = `E2E-Fan-autoan-${test.info().repeatEachIndex}`;
-	await page.goto('/databases/new');
-	await page.getByLabel('Analyse newly synced games').check();
-	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
-	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
+	await createDatabase(page, fan, { until: '2024-01', analyse: 'Fake Stockfish' });
 
 	const analysis = (opponent: string) =>
 		page.getByRole('row', { name: new RegExp(opponent) }).locator('.accuracy');
 	await expect(analysis('alpha')).toHaveText('—');
-	await expect(page.getByLabel('Analyse newly synced games')).toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).toBeChecked();
 
 	await page.getByRole('button', { name: 'Sync' }).click();
 	// The server analyses one game at a time, so other tests' analyses may go first.
@@ -99,12 +96,47 @@ test('games a sync brings in are analysed automatically; the first import isn’
 
 	// Off, a sync's new games aren't analysed.
 	await databaseSettings(page);
-	await page.getByLabel('Analyse newly synced games').uncheck();
+	await page.getByLabel('Analyse new games').uncheck();
 	await page.reload();
-	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 	await expect(page.getByRole('row', { name: /zeta/ })).toBeVisible();
 	await expect(analysis('zeta')).toHaveText('—');
+});
+
+test('your own new games are analysed for the Inbox unless you say otherwise', async ({ page }) => {
+	await install(page, 'Fake Stockfish');
+	await newDatabase(page);
+	const mine = page.getByRole('checkbox', { name: 'My Account' });
+	const analyse = page.getByLabel('Analyse new games');
+	const inbox = page.getByLabel('Add to Inbox');
+	await mine.uncheck();
+	await expect(analyse).not.toBeChecked();
+	await expect(inbox).not.toBeChecked();
+	await mine.check();
+	await expect(analyse).toBeChecked();
+	await expect(inbox).toBeChecked();
+
+	// The Inbox needs the analysis.
+	await analyse.uncheck();
+	await expect(inbox).not.toBeChecked();
+	await inbox.check();
+	await expect(analyse).toBeChecked();
+
+	// So it does in the settings.
+	await createDatabase(page, `E2E-Fan-linked-${test.info().repeatEachIndex}`);
+	await databaseSettings(page);
+	const saved = () => page.waitForResponse((r) => r.url().includes('?/automation') && r.ok());
+	await Promise.all([saved(), inbox.check()]);
+	await page.reload();
+	await databaseSettings(page);
+	await expect(inbox).toBeChecked();
+	await expect(analyse).toBeChecked();
+	await Promise.all([saved(), analyse.uncheck()]);
+	await page.reload();
+	await databaseSettings(page);
+	await expect(inbox).not.toBeChecked();
+	await expect(analyse).not.toBeChecked();
 });
 
 test('analyse all of a database’s games at once', async ({ page }) => {
@@ -154,5 +186,5 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await expect(chart).not.toHaveAttribute('href', latest!);
 	// Analysing new games stays as it was.
 	await views.getByRole('link', { name: 'Overview' }).click();
-	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
+	await expect(page.getByLabel('Analyse new games')).not.toBeChecked();
 });

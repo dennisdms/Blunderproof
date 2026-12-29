@@ -19,13 +19,8 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	// Other tests' databases bring games into the Inbox too, and decks wait there along with them.
 	const item = (page: Page, opponent: string) =>
 		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: opponent });
-	// Reviewing new games analyses them, even with analysing new games off.
-	await page.goto('/databases/new');
-	await page.getByLabel('Add newly synced games to Inbox').check();
-	await page.getByLabel('Engine for new games').selectOption({ label: 'Fake Stockfish' });
-	await createDatabase(page, fan, { until: '2024-01', keepForm: true });
-	await expect(page.getByLabel('Add newly synced games to Inbox')).toBeChecked();
-	await expect(page.getByLabel('Analyse newly synced games')).not.toBeChecked();
+	await createDatabase(page, fan, { until: '2024-01', inbox: 'Fake Stockfish' });
+	await expect(page.getByLabel('Add to Inbox')).toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 
 	// Once analysed, the games the sync brought in go to the Inbox: those with nothing critical in

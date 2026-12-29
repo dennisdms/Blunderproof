@@ -73,7 +73,7 @@ export const databaseTools: AddTools = (server, db) => {
 					.optional()
 					.describe('Whether the player is the user; if left out, true for the first database'),
 				timeClasses: z.array(speed).min(1).default(['bullet', 'blitz', 'rapid', 'daily']),
-				since: month.describe('First month to import, YYYY-MM'),
+				since: month.optional().describe('First month to import, YYYY-MM; all games if left out'),
 				until: month.optional().describe('Last month to import, YYYY-MM; this month if left out'),
 				...automation,
 				engine

@@ -13,7 +13,12 @@ export const load: LayoutServerLoad = ({ url, cookies }) => {
 	return {
 		collapsed: cookies.get(SIDEBAR_COOKIE) === 'collapsed',
 		inbox: inboxCount(db()),
-		databases: listDatabases(db()).map(({ id, name, games }) => ({ id, name, games })),
+		databases: listDatabases(db()).map(({ id, name, source, games }) => ({
+			id,
+			name,
+			source,
+			games
+		})),
 		jobs: jobCount(),
 		coordinates: getSetting(db(), 'boardCoordinates')
 	};

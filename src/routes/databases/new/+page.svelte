@@ -1,30 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const now = new Date();
-	/** The month `offset` months from this one, as `YYYY-MM`. */
-	const month = (offset: number) =>
-		new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1))
-			.toISOString()
-			.slice(0, 7);
-	const thisMonth = month(0);
-
-	let sourceId = $state('chesscom');
-	const source = $derived(data.sources.find((s) => s.id === sourceId) ?? data.sources[0]);
+	/** The source picked; the rest of the form shows once there is one. */
+	let sourceId = $state<string>();
+	const source = $derived(data.sources.find((s) => s.id === sourceId));
 	// Kept as typed, and as sent when the server sends the form back with an error.
 	let username = $derived(form?.username ?? '');
-	let name = $derived(form?.name ?? '');
-	let since = $derived(form?.since ?? month(-2));
-	let until = $derived(form?.until ?? thisMonth);
 	// svelte-ignore state_referenced_locally
 	let mine = $state(data.mine);
 	let busy = $state(false);
-	let analyse = $state(false);
-	let review = $state(false);
+	// Your own new games are worth analysing and reviewing; someone else's just come in.
+	let analyse = $derived(mine);
+	/** Needs the analysis: turning it on turns that on, and that off turns it off. */
+	let review = $derived(mine);
 </script>
 
 <div>
@@ -42,78 +35,94 @@
 		}}
 	>
 		<fieldset class="sources">
-			<legend>Games from</legend>
+			<legend class="sr-only">Where the games come from</legend>
 			{#each data.sources as s (s.id)}
 				<label class="source" class:chosen={sourceId === s.id}>
-					<input type="radio" name="source" value={s.id} bind:group={sourceId} />
-					<span class="source-name">{s.name}</span>
-					<span class="muted">A player’s games, by username</span>
+					<input type="radio" name="source" value={s.id} bind:group={sourceId} required />
+					<SourceIcon source={s.id} size="3rem" />
+					{s.name}
 				</label>
 			{/each}
 		</fieldset>
 
-		<div class="panel">
-			<div class="names">
-				<label class="field">
-					<span>{source.name} username</span>
-					<input name="username" bind:value={username} required autocomplete="off" />
-				</label>
-				<label class="field">
-					<span>Name <span class="muted">(optional)</span></span>
-					<input name="name" bind:value={name} placeholder="The username" />
-				</label>
-			</div>
-			<fieldset class="classes">
-				<legend>Time controls</legend>
-				{#each source.timeClasses as c (c)}
-					<label><input type="checkbox" name="timeClasses" value={c} checked /> {c}</label>
-				{/each}
-			</fieldset>
-			<div class="months">
-				<label>
-					From <input type="month" name="since" bind:value={since} max={until} required />
-				</label>
-				<label>
-					to <input
-						type="month"
-						name="until"
-						bind:value={until}
-						min={since}
-						max={thisMonth}
-						required
-					/>
-				</label>
-			</div>
-			<label class="check">
-				<input type="checkbox" name="mine" bind:checked={mine} />
-				These are my games <span class="muted">Home shows how they’re going</span>
-			</label>
-			<label class="check">
-				<input type="checkbox" name="autoSync" checked />
-				Sync every hour <span class="muted">fetches your new games</span>
-			</label>
-			{#if data.searchers.length > 0}
-				<div class="analyse">
-					<label class="check">
-						<input type="checkbox" name="autoAnalyze" bind:checked={analyse} />
-						Analyse newly synced games <span class="muted">for accuracy and mistakes</span>
+		{#if source}
+			<div class="card">
+				<div class="account">
+					<label class="field">
+						<span>{source.name} username</span>
+						<input
+							name="username"
+							bind:value={username}
+							required
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+						/>
 					</label>
-					{#if analyse || review}
-						<select name="engine" aria-label="Engine for new games">
-							{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
-						</select>
+					<label class="mine">
+						<input class="switch" type="checkbox" name="mine" bind:checked={mine} />
+						My Account
+					</label>
+				</div>
+
+				<div class="options">
+					<label class="option">
+						<input class="switch" type="checkbox" name="autoSync" checked />
+						<span>
+							Sync every hour
+							<span class="muted">Keeps this database up to date</span>
+						</span>
+					</label>
+					{#if data.searchers.length > 0}
+						<div class="analysis">
+							<label class="option">
+								<input
+									class="switch"
+									type="checkbox"
+									name="autoAnalyze"
+									bind:checked={analyse}
+									onchange={() => (review &&= analyse)}
+								/>
+								<span>
+									Analyse new games
+									<span class="muted">Finds your accuracy and mistakes</span>
+								</span>
+							</label>
+							{#if analyse}
+								<label class="engine">
+									Engine
+									<select name="engine" aria-label="Engine for new games">
+										{#each data.searchers as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
+									</select>
+								</label>
+							{/if}
+						</div>
+						<label class="option">
+							<input
+								class="switch"
+								type="checkbox"
+								name="autoReview"
+								bind:checked={review}
+								onchange={() => (analyse ||= review)}
+							/>
+							<span>
+								Add to Inbox
+								<span class="muted">Puts each new game on your to-do list to review</span>
+							</span>
+						</label>
+					{:else}
+						<p class="muted">
+							<a href={resolve('/settings')}>Install an engine</a> to analyse new games.
+						</p>
 					{/if}
 				</div>
-				<label class="check">
-					<input type="checkbox" name="autoReview" bind:checked={review} />
-					Add newly synced games to Inbox <span class="muted">to review, once analysed</span>
-				</label>
-			{/if}
-			<div>
-				<button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Create and import'}</button>
+
+				{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+				<div>
+					<button class="primary" disabled={busy}>{busy ? 'Checking…' : 'Add database'}</button>
+				</div>
 			</div>
-		</div>
-		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+		{/if}
 	</form>
 </div>
 
@@ -127,30 +136,33 @@
 		display: grid;
 		gap: var(--space-4);
 	}
-	fieldset {
-		border: none;
+	.sources {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
-	}
-	legend {
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-		margin-bottom: var(--space-2);
-	}
-	.sources {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-		gap: var(--space-3);
+		border: none;
 	}
 	.source {
+		position: relative;
 		display: grid;
-		gap: var(--space-1);
-		padding: var(--space-3) var(--space-4);
+		justify-items: center;
+		gap: var(--space-2);
+		width: 9rem;
+		padding: var(--space-4);
 		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-m);
+		border-radius: var(--radius-l);
 		background: var(--bg-panel);
+		font-size: var(--text-m);
+		font-weight: 600;
 		cursor: pointer;
-		font-size: var(--text-s);
+		transition:
+			background var(--ease),
+			border-color var(--ease);
+	}
+	.source:hover {
+		background: var(--bg-raised);
 	}
 	.source.chosen {
 		border-color: var(--accent);
@@ -161,62 +173,67 @@
 		opacity: 0;
 	}
 	.source:has(input:focus-visible) {
-		outline: 1px solid var(--accent);
-		outline-offset: 1px;
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
-	.source-name {
-		font-weight: 600;
-		font-size: var(--text-m);
+	.card {
+		gap: var(--space-6);
 	}
-	.panel {
-		display: grid;
-		gap: var(--space-4);
-		padding: var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
+	.card p {
+		margin: 0;
 	}
-	.names {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-		gap: var(--space-4);
+	.account {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: var(--space-3) var(--space-6);
 	}
 	.field {
 		display: grid;
+		flex: 0 1 24rem;
 		gap: var(--space-1);
 		font-size: var(--text-s);
 		color: var(--fg-muted);
 	}
 	.field input {
+		width: 100%;
 		color: var(--fg);
 		font-size: var(--text-m);
 	}
-	.classes {
+	.mine {
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
+		align-items: center;
+		gap: var(--space-3);
+		min-height: var(--tap);
+		font-size: var(--text-m);
+		cursor: pointer;
+	}
+	.options {
+		display: grid;
+		gap: var(--space-4);
+		font-size: var(--text-m);
+	}
+	.option {
+		display: flex;
+		align-items: start;
+		gap: var(--space-3);
+		width: fit-content;
+		cursor: pointer;
+	}
+	.option .muted {
+		display: block;
 		font-size: var(--text-s);
 	}
-	.classes legend {
-		width: 100%;
+	.analysis {
+		display: grid;
+		gap: var(--space-2);
 	}
-	.classes label {
-		text-transform: capitalize;
-	}
-	.check,
-	.analyse select {
-		font-size: var(--text-s);
-	}
-	.analyse {
+	/* In line with the options' text, past their switches. */
+	.engine {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2) var(--space-3);
-	}
-	.months {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3) var(--space-4);
+		align-items: center;
+		gap: var(--space-3);
+		margin-left: calc(2.75rem + var(--space-3));
 		font-size: var(--text-s);
 	}
 </style>

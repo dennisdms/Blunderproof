@@ -2,6 +2,7 @@
 	import '@fontsource/noto-sans-symbols-2/symbols-400.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import Jobs from '#lib/components/Jobs.svelte';
+	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -141,11 +142,7 @@
 						title={d.name}
 						aria-current={page.params.id === d.id ? 'page' : undefined}
 					>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
-							<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
-							<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
-						</svg>
+						<SourceIcon source={d.source} size="1.0625rem" />
 						<span class="text">{d.name}</span>
 						<span class="count" aria-label="{d.games} games">{d.games.toLocaleString('en')}</span>
 					</a>

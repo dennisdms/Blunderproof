@@ -2,7 +2,8 @@
 // A stand-in for Chess.com's public API, for tests. Each `e2e-fan…` player has games in three
 // months of 2024; March gains a game after it's first fetched, as if it was played since.
 // An `e2e-fan-inbox…` player also loses a game in February by hanging the queen, to review.
-// `slowpoke` is rate limited.
+// `slowpoke` is rate limited. POST /until/<player>/<YYYY-MM> hides the months after it from the
+// next look at the player's archives, as if they weren't played yet.
 import { createServer } from 'node:http';
 
 const port = Number(process.argv[2] ?? 4175);
@@ -37,6 +38,8 @@ function game(white, black, timeClass, tc, date, moves, rules = 'chess', result 
 
 /** A fan's games by month, made on first request; `name` is how they spell it. */
 const fans = new Map();
+/** The last month a player's next archives list has. */
+const untils = new Map();
 function fan(name) {
 	const key = name.toLowerCase();
 	if (!fans.has(key)) {
@@ -88,6 +91,11 @@ createServer((req, res) => {
 		res.writeHead(status, { 'content-type': 'application/json' });
 		res.end(JSON.stringify(body));
 	};
+	const u = req.method === 'POST' && req.url.match(/^\/until\/([^/]+)\/(\d{4})-(\d{2})$/);
+	if (u) {
+		untils.set(decodeURIComponent(u[1]).toLowerCase(), `${u[2]}/${u[3]}`);
+		return send(200, {});
+	}
 	const m = req.url.match(/^\/pub\/player\/([^/]+)(\/games\/(archives|(\d{4}\/\d{2})))?$/);
 	const user = m && decodeURIComponent(m[1]);
 	if (!m || !(user.startsWith('e2e-fan') || user === 'slowpoke')) {
@@ -98,10 +106,12 @@ createServer((req, res) => {
 	// The fan's name as the test spells it comes from the games, made the first time it's asked.
 	const f = fan(user.replace('e2e-fan', 'E2E-Fan'));
 	if (m[3] === 'archives') {
+		const until = untils.get(user) ?? '9999/12';
+		untils.delete(user);
 		return send(200, {
-			archives: Object.keys(f.months).map(
-				(k) => `http://localhost:${port}/pub/player/${m[1]}/games/${k}`
-			)
+			archives: Object.keys(f.months)
+				.filter((k) => k <= until)
+				.map((k) => `http://localhost:${port}/pub/player/${m[1]}/games/${k}`)
 		});
 	}
 	const games = [...(f.months[m[4]] ?? [])];

@@ -20,6 +20,14 @@
 		() =>
 		({ update }) =>
 			update({ reset: false });
+
+	/** Saves the analysing and Inbox switches. The Inbox needs the analysis: on takes that along, and that off takes it along. */
+	function automate(input: HTMLInputElement, other: 'autoAnalyze' | 'autoReview') {
+		const form = input.form!;
+		const linked = form.elements.namedItem(other) as HTMLInputElement;
+		if (input.checked === (other === 'autoAnalyze')) linked.checked = input.checked;
+		form.requestSubmit();
+	}
 </script>
 
 <button
@@ -50,7 +58,7 @@
 	<div class="switches">
 		<form method="POST" action="?/mine" use:enhance={keep}>
 			<label>
-				<span>These are my games <span class="muted">Home shows how they’re going</span></span>
+				<span>My Account</span>
 				<input
 					class="switch"
 					type="checkbox"
@@ -69,7 +77,7 @@
 						{#if d.autoSync && data.nextSync}Next at {data.nextSync.toLocaleTimeString(undefined, {
 								hour: 'numeric',
 								minute: '2-digit'
-							})}{:else}Fetches your new games{/if}
+							})}{:else}Keeps this database up to date{/if}
 					</span>
 				</span>
 				<input
@@ -86,26 +94,27 @@
 			<form id="automation" method="POST" action="?/automation" use:enhance={keep}>
 				<label>
 					<span>
-						Analyse newly synced games <span class="muted">For accuracy and mistakes</span>
+						Analyse new games <span class="muted">Finds your accuracy and mistakes</span>
 					</span>
 					<input
 						class="switch"
 						type="checkbox"
 						name="autoAnalyze"
 						checked={d.autoAnalyze}
-						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+						onchange={(e) => automate(e.currentTarget, 'autoReview')}
 					/>
 				</label>
 				<label>
 					<span>
-						Add newly synced games to Inbox <span class="muted"> To review, once analysed </span>
+						Add to Inbox
+						<span class="muted">Puts each new game on your to-do list to review</span>
 					</span>
 					<input
 						class="switch"
 						type="checkbox"
 						name="autoReview"
 						checked={d.autoReview}
-						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+						onchange={(e) => automate(e.currentTarget, 'autoAnalyze')}
 					/>
 				</label>
 				<div class="engine">

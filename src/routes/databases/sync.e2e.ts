@@ -1,19 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { createDatabase, databaseSettings } from '../databases.helpers';
+import { createDatabase, databaseSettings, newDatabase } from '../databases.helpers';
 
 test('create a Chess.com database, sync newer games, and delete it', async ({ page }) => {
 	const fan = `E2E-Fan-${test.info().repeatEachIndex}`;
-	await createDatabase(page, fan, { skip: ['bullet'] });
+	await createDatabase(page, fan);
 
-	// Blitz and rapid come in; Chess960 and bullet don't. White is always on top.
+	// Every time control comes in; Chess960 doesn't. White is always on top.
 	await expect(page.getByRole('status')).toHaveText('Synced just now');
 	await expect(page.getByRole('img', { name: 'From Chess.com' })).toBeVisible();
-	await expect(page.locator('tbody tr')).toHaveCount(3);
+	await expect(page.locator('tbody tr')).toHaveCount(4);
 	await expect(page).not.toHaveURL(/sync=/);
 	const row = (opponent: string) => page.getByRole('row', { name: new RegExp(opponent) });
 	await expect(row('alpha').locator('.name')).toHaveText([fan, 'alpha']);
 	await expect(row('beta').locator('.name')).toHaveText(['beta', fan]);
-	await expect(page.getByRole('row', { name: /gamma|delta/ })).toHaveCount(0);
+	await expect(page.getByRole('row', { name: /gamma/ })).toHaveCount(0);
 
 	// A time control narrows the whole page, and stays from one view to the other.
 	const time = page.getByLabel('Time control', { exact: true });
@@ -32,7 +32,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	await views.getByRole('link', { name: 'Overview' }).click();
 	await expect(page.locator('tbody tr')).toHaveCount(1);
 	await time.selectOption('Any time control');
-	await expect(page.locator('tbody tr')).toHaveCount(3);
+	await expect(page.locator('tbody tr')).toHaveCount(4);
 
 	// Sync fetches February again and everything since.
 	await page.getByRole('button', { name: 'Sync' }).click();
@@ -51,7 +51,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 
 	await page.goto('/databases');
 	const card = page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) });
-	await expect(card).toContainText('5 games');
+	await expect(card).toContainText('6 games');
 	await card.click();
 	await databaseSettings(page);
 	await page.getByRole('button', { name: 'Delete database' }).click();
@@ -85,14 +85,14 @@ test('what one database is asked or says doesn’t carry over to the next', asyn
 test('unknown players are reported before anything is created; rate limits when syncing', async ({
 	page
 }) => {
-	await page.goto('/databases/new');
+	await newDatabase(page);
 	await page.getByLabel('Chess.com username').fill('nobody-here');
-	await page.getByRole('button', { name: 'Create and import' }).click();
+	await page.getByRole('button', { name: 'Add database' }).click();
 	await expect(page.getByRole('alert')).toHaveText('Chess.com has no player called “nobody-here”.');
 	await expect(page.getByLabel('Chess.com username')).toHaveValue('nobody-here');
 
 	await page.getByLabel('Chess.com username').fill('slowpoke');
-	await page.getByRole('button', { name: 'Create and import' }).click();
+	await page.getByRole('button', { name: 'Add database' }).click();
 	await expect(page.getByRole('heading', { name: 'slowpoke', level: 1 })).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveText(
 		'Last sync failed just now: Chess.com is limiting requests right now. Try again in a minute.'
@@ -139,7 +139,7 @@ test('Home is about the databases marked as yours', async ({ page }) => {
 	const fan = `E2E-Fan-Mine-${test.info().repeatEachIndex}`;
 	await createDatabase(page, fan);
 	await databaseSettings(page);
-	const mine = page.getByRole('checkbox', { name: /These are my games/ });
+	const mine = page.getByRole('checkbox', { name: 'My Account' });
 	// The first database made is taken to be yours, and tests share theirs.
 	const saved = () => page.waitForResponse((r) => r.url().includes('?/mine') && r.ok());
 	if (!(await mine.isChecked())) await Promise.all([saved(), mine.check()]);

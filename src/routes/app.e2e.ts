@@ -1,4 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Presses the sidebar's button until it takes: a click before the page has hydrated does nothing. */
+async function pressSidebar(page: Page, name: 'Collapse sidebar' | 'Expand sidebar') {
+	const button = page.getByRole('button', { name });
+	await expect(button).toBeVisible();
+	await expect(async () => {
+		if (await button.isVisible()) await button.click({ timeout: 1000 });
+		await expect(button).toBeHidden({ timeout: 500 });
+	}).toPass({ timeout: 15_000 });
+}
 
 test('home opens with what to do next', async ({ page }) => {
 	await page.goto('/');
@@ -39,13 +49,13 @@ test('the sidebar collapses to icons and stays that way', async ({ page }) => {
 	await page.goto('/inbox');
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	await expect(nav.getByText('Settings')).toBeVisible();
-	await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+	await pressSidebar(page, 'Collapse sidebar');
 	await expect(nav.getByText('Settings')).toBeHidden();
 	await page.reload();
 	await expect(nav.getByText('Settings')).toBeHidden();
 	await nav.getByRole('link', { name: 'Settings' }).click();
 	await expect(page).toHaveURL('/settings');
-	await page.getByRole('button', { name: 'Expand sidebar' }).click();
+	await pressSidebar(page, 'Expand sidebar');
 	await expect(nav.getByText('Settings')).toBeVisible();
 });
 

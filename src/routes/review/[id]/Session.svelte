@@ -24,7 +24,7 @@
 	let { data }: { data: PageData } = $props();
 
 	// svelte-ignore state_referenced_locally
-	const { game: g, review, nothing, bookPlies } = data;
+	const { game: g, review, bookPlies } = data;
 	const side = review.side;
 	const mainLine = g.moves.map(() => 0);
 	/** A ply's move with its number. */
@@ -189,7 +189,7 @@
 		{
 			id: 'moves',
 			label: 'Moves',
-			content: (status === 'reviewed' && !nothing) || data.reviews.length ? reviews : undefined
+			content: data.reviews.length ? reviews : undefined
 		},
 		{ id: 'analysis', label: 'Analysis', content: gameTab }
 	]);
@@ -221,22 +221,15 @@
 {/snippet}
 
 {#snippet reviews()}
-	{#if status === 'reviewed' && !nothing}
-		<form method="POST" action="?/again" use:enhance>
-			<button>New Review</button>
-		</form>
-	{/if}
-	{#if data.reviews.length}
-		<h3>Past reviews</h3>
-		<ul class="past">
-			{#each data.reviews as r (r.id)}
-				<li>
-					<a href={resolve('/review/[id]', { id: r.id })}>{day(r.reviewedAt ?? r.addedAt)}</a>
-					<span class="muted">· {summary(r)}</span>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<h3>Past reviews</h3>
+	<ul class="past">
+		{#each data.reviews as r (r.id)}
+			<li>
+				<a href={resolve('/review/[id]', { id: r.id })}>{day(r.reviewedAt ?? r.addedAt)}</a>
+				<span class="muted">· {summary(r)}</span>
+			</li>
+		{/each}
+	</ul>
 {/snippet}
 
 <!--

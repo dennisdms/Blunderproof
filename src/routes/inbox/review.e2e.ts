@@ -222,7 +222,9 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	// It can be opened again.
 	await item(page, 'omega').getByRole('link').click();
 
-	// It can be reviewed again from the start; the first review is kept beside it.
+	// It can be reviewed again from its game; the first review is kept beside it.
+	await openGame(page);
+	await page.getByRole('tab', { name: 'Review' }).click();
 	await page.getByRole('button', { name: 'New Review' }).click();
 	await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Past reviews' })).toBeVisible();

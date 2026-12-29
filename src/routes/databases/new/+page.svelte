@@ -6,8 +6,8 @@
 
 	let { data, form }: PageProps = $props();
 
-	/** The source picked; the rest of the form shows once there is one. */
-	let sourceId = $state<string>();
+	/** The source picked: there is always one, Chess.com to start with. */
+	let sourceId = $state('chesscom');
 	const source = $derived(data.sources.find((s) => s.id === sourceId));
 	// Kept as typed, and as sent when the server sends the form back with an error.
 	let username = $derived(form?.username ?? '');
@@ -21,7 +21,6 @@
 </script>
 
 <div>
-	<p class="crumb"><a href={resolve('/databases')}>Databases</a> /</p>
 	<h1>New database</h1>
 
 	<form
@@ -127,11 +126,6 @@
 </div>
 
 <style>
-	.crumb {
-		margin: 0 0 var(--space-1);
-		font-size: var(--text-s);
-		color: var(--fg-faint);
-	}
 	form {
 		display: grid;
 		gap: var(--space-4);

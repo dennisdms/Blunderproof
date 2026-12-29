@@ -5,3 +5,9 @@ Blunderproof is a self-hosted chess trainer: repertoire decks drilled with space
 - Work is tracked in GitHub issues; use `/issue` (repo rules in `.claude/issue.md`).
 - Keep documentation light: README and this file only, a few lines each. No spec or design docs — plans and decisions live in issues.
 - Stack: SvelteKit (adapter-node), chessground + chessops, Stockfish WASM, ts-fsrs, SQLite + Drizzle, pnpm.
+
+## Workflow
+
+1. **Mock up first.** Before changing functionality that shows in the UI, build the front end in the real app: real Svelte components and styles, with behavior left out or mocked data. No artifacts or standalone HTML. Send screenshots and wait for the user's OK before wiring it up.
+2. **Show screenshots.** While working on a feature, send screenshots from the running app whenever something visible changes, and of the finished result.
+3. **Ask to commit and push.** When the work is done and checked, always end by asking whether to commit and push. Do neither before a yes.

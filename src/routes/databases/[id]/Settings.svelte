@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import type { PageData, SubmitFunction } from './$types';
 
-	/** A gear that opens a database's settings: what it does by itself, analysing all its games, deleting it. */
+	/** A gear that opens a database's settings: whether its games are yours, what it does by itself, analysing all its games, deleting it. */
 	let { data }: { data: PageData } = $props();
 
 	const d = $derived(data.database);
@@ -48,6 +48,19 @@
 >
 	<h2 id="database-settings-title">Database settings</h2>
 	<div class="switches">
+		<form method="POST" action="?/mine" use:enhance={keep}>
+			<label>
+				<span>These are my games <span class="muted">Home shows how they’re going</span></span>
+				<input
+					class="switch"
+					type="checkbox"
+					name="mine"
+					checked={d.mine}
+					onchange={(e) => e.currentTarget.form?.requestSubmit()}
+				/>
+			</label>
+			<noscript><button>Save</button></noscript>
+		</form>
 		<form method="POST" action="?/autoSync" use:enhance={keep}>
 			<label>
 				<span>

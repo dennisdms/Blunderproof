@@ -134,3 +134,22 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 	await createDatabase(page, other, { auto: true });
 	await expect(page.getByLabel('Sync every hour')).toBeChecked();
 });
+
+test('Home is about the databases marked as yours', async ({ page }) => {
+	const fan = `E2E-Fan-Mine-${test.info().repeatEachIndex}`;
+	await createDatabase(page, fan);
+	await databaseSettings(page);
+	const mine = page.getByRole('checkbox', { name: /These are my games/ });
+	// The first database made is taken to be yours, and tests share theirs.
+	const saved = () => page.waitForResponse((r) => r.url().includes('?/mine') && r.ok());
+	if (!(await mine.isChecked())) await Promise.all([saved(), mine.check()]);
+	await page.reload();
+	await databaseSettings(page);
+	await expect(mine).toBeChecked();
+	await page.goto('/');
+	// The games are from 2024.
+	await expect(page.getByRole('region', { name: 'Your week' })).toContainText(
+		'No games in the last 7 days'
+	);
+	await expect(page.getByRole('region', { name: 'Which games are yours?' })).toHaveCount(0);
+});

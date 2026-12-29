@@ -1,8 +1,7 @@
+import { setMine } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
-import { passDeck } from '#lib/server/decks.js';
 import { formText } from '#lib/server/form.js';
 import { home } from '#lib/server/home.js';
-import { pass } from '#lib/server/reviews.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => {
@@ -11,10 +10,8 @@ export const load: PageServerLoad = () => {
 };
 
 export const actions: Actions = {
-	pass: async ({ request }) => {
-		pass(db(), formText(await request.formData(), 'id'));
-	},
-	passDeck: async ({ request }) => {
-		passDeck(db(), formText(await request.formData(), 'id'));
+	/** Marks a database's games as yours. */
+	mine: async ({ request }) => {
+		setMine(db(), formText(await request.formData(), 'id'), true);
 	}
 };

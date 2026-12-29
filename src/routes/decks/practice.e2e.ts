@@ -68,9 +68,9 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 
 	// Home counts the day.
 	await page.goto('/');
-	const streak = page.getByRole('region', { name: 'Streak' });
-	await expect(streak).toContainText('1 day in a row');
-	await expect(streak).toContainText(/\d+ moves this week/);
+	await expect(page.getByRole('region', { name: 'Today' })).toContainText(
+		'Practiced 1 day in a row'
+	);
 });
 
 test('pass on practicing a deck: it leaves the Inbox, but can still be practiced', async ({

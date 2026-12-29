@@ -83,6 +83,8 @@ export const database = sqliteTable('database', {
 	source: text('source', { enum: ['chesscom'] }).notNull(),
 	/** The player on the source whose games these are. */
 	username: text('username').notNull(),
+	/** The player is you: Home is about these games. */
+	mine: integer('mine', { mode: 'boolean' }).notNull().default(false),
 	/** The time classes imported, e.g. `blitz`. */
 	timeClasses: text('time_classes', { mode: 'json' }).$type<string[]>().notNull(),
 	/** The first month imported, as `YYYY-MM`. */

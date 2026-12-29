@@ -10,7 +10,13 @@ import {
 	ratingsOver,
 	resultsOf
 } from '#lib/server/database-stats.js';
-import { deleteDatabase, getDatabase, hasGame, setAutoSync } from '#lib/server/databases.js';
+import {
+	deleteDatabase,
+	getDatabase,
+	hasGame,
+	setAutoSync,
+	setMine
+} from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
@@ -125,6 +131,9 @@ export const actions: Actions = {
 		});
 		if (id) redirect(303, `/review/${id}`);
 		if (reviewError) return fail(400, { reviewError });
+	},
+	mine: async ({ params, request }) => {
+		setMine(db(), params.id, (await request.formData()).get('mine') === 'on');
 	},
 	autoSync: async ({ params, request }) => {
 		const on = (await request.formData()).get('autoSync') === 'on';

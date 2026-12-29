@@ -34,6 +34,8 @@ export interface NewDatabase {
 	name: string;
 	source: SourceId;
 	username: string;
+	/** The player is you. */
+	mine?: boolean;
 	timeClasses: string[];
 	/** The first month to import, `YYYY-MM`. */
 	since: string;
@@ -54,6 +56,10 @@ export async function createDatabase(db: Db, d: NewDatabase): Promise<Database> 
 
 export const renameDatabase = (db: Db, id: string, name: string) =>
 	db.update(database).set({ name }).where(eq(database.id, id)).run();
+
+/** Says whether a database's games are yours, for Home to show. */
+export const setMine = (db: Db, id: string, mine: boolean) =>
+	db.update(database).set({ mine }).where(eq(database.id, id)).run();
 
 export const setAutoSync = (db: Db, id: string, autoSync: boolean) =>
 	db.update(database).set({ autoSync }).where(eq(database.id, id)).run();

@@ -20,6 +20,8 @@
 	let name = $derived(form?.name ?? '');
 	let since = $derived(form?.since ?? month(-2));
 	let until = $derived(form?.until ?? thisMonth);
+	// svelte-ignore state_referenced_locally
+	let mine = $state(data.mine);
 	let busy = $state(false);
 	let analyse = $state(false);
 	let review = $state(false);
@@ -82,6 +84,10 @@
 					/>
 				</label>
 			</div>
+			<label class="check">
+				<input type="checkbox" name="mine" bind:checked={mine} />
+				These are my games <span class="muted">Home shows how they’re going</span>
+			</label>
 			<label class="check">
 				<input type="checkbox" name="autoSync" checked />
 				Sync every hour <span class="muted">fetches your new games</span>

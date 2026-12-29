@@ -5,7 +5,7 @@ test('home opens with what to do next', async ({ page }) => {
 	await expect(
 		page.getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ })
 	).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Practice next' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Today' })).toBeVisible();
 	const home = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' });
 	await expect(home).toHaveAttribute('aria-current', 'page');
 	await page.goto('/inbox');

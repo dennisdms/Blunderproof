@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { createDatabase, MONTH, monthOf } from '#lib/server/databases.js';
+import { createDatabase, listDatabases, MONTH, monthOf } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
@@ -14,6 +14,8 @@ export const load: PageServerLoad = async () => ({
 		name: source(id).name,
 		timeClasses: source(id).timeClasses
 	})),
+	/** The first database is most likely your own. */
+	mine: !listDatabases(db()).some((d) => d.mine),
 	searchers: (await engineRefs()).filter((e) => e.kind === 'search')
 });
 
@@ -54,6 +56,7 @@ export const actions: Actions = {
 				name: values.name || username,
 				source: sourceId,
 				username,
+				mine: data.get('mine') === 'on',
 				timeClasses,
 				since,
 				autoSync: data.get('autoSync') === 'on',

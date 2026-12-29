@@ -3,11 +3,10 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
-	import San from '#lib/components/San.svelte';
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatInterval } from '#lib/srs.js';
+	import { TIME_CLASS_LABELS } from '#lib/targets.js';
 	import type { PageProps } from './$types';
-	import Streak from './Streak.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -24,476 +23,416 @@
 				? 'Good afternoon'
 				: 'Good evening'
 	);
-	const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-	const waiting = $derived(
-		[
-			data.practice.moves > 0 && `${plural(data.practice.moves, 'move')} to practice`,
-			data.review.games > 0 && `${plural(data.review.games, 'game')} to review`
-		]
-			.filter(Boolean)
-			.join(' and ')
-	);
 
 	const deck = $derived(data.practice.next);
-	const total = $derived(deck ? deck.due + deck.unseen + deck.learned : 0);
 	const game = $derived(data.review.next);
-	const opponent = $derived(game?.side === 'white' ? game.black : game?.white);
-	const elo = $derived(game?.side === 'white' ? game.blackElo : game?.whiteElo);
+	const week = $derived(data.week);
+	const played = $derived(week ? week.results.won + week.results.drawn + week.results.lost : 0);
+	/** With several accounts, a speed's rating needs its player's name. */
+	const accounts = $derived(new Set(week?.ratings.map((r) => r.player.toLowerCase())).size);
 
-	// A different lesson each day; the button goes on to the next.
-	let skipped = $state(0);
-	const today = $derived(Math.floor(Date.parse(data.streak.calendar.at(-1)!.day) / 86_400_000));
-	const lesson = $derived(data.lessons.at((today + skipped) % (data.lessons.length || 1)));
+	const OUTCOMES = ['won', 'drawn', 'lost'] as const;
+	const RESULTS = { won: 'Won', drawn: 'Drew', lost: 'Lost' } as const;
+	const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+	const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}`;
 
-	const RESULTS = { won: 'Won', lost: 'Lost', drawn: 'Drawn' } as const;
-	const number = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'}`;
-	const date = (at: Date) => at.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+	/** e.g. "Lost as Black, 15+10". */
+	const about = (g: {
+		result?: keyof typeof RESULTS;
+		side: 'white' | 'black';
+		timeControl: string | null;
+	}) =>
+		[
+			`${g.result ? RESULTS[g.result] : 'Played'} as ${g.side === 'white' ? 'White' : 'Black'}`,
+			g.timeControl && formatTimeControl(g.timeControl)
+		]
+			.filter(Boolean)
+			.join(', ');
 
-	// Two to a row; an odd one out has the last row to itself.
-	const allGames = $derived(
-		data.databases.length === 1
-			? resolve('/databases/[id]', { id: data.databases[0].id })
-			: resolve('/databases')
-	);
+	type Loss = NonNullable<typeof week>['losses'][number];
+	/** Why it's worth a look, where the game is analysed; otherwise what game it was. */
+	function why(l: Loss) {
+		if (!l.reason) return about(l);
+		const { kind, ply } = l.reason;
+		if (ply === undefined) return 'You were still winning at the end';
+		const move = Math.ceil(ply / 2);
+		return kind === 'winning'
+			? `You were winning until move ${move}`
+			: `You blundered on move ${move}`;
+	}
 </script>
 
 <svelte:head><title>Home · Blunderproof</title></svelte:head>
 
 <div class="home">
 	<h1>{greeting}</h1>
-	<p class="muted waiting">{waiting || 'Nothing waiting for you'}</p>
 
-	<div class="cards next">
-		<section class="card" aria-labelledby="practice">
-			<header>
-				<h2 id="practice">Practice next</h2>
-				{#if data.practice.more > 0}
-					<a href={resolve('/inbox')}>{plural(data.practice.more, 'more deck')}</a>
-				{/if}
-			</header>
-			{#if deck}
-				<div class="todo">
-					<a
-						class="board"
-						href={resolve('/decks/(library)/[[id]]', { id: deck.id })}
-						aria-label="Open {deck.name}"
-					>
-						<MiniBoard fen={deck.picture} orientation={deck.color} />
-					</a>
-					<div class="about">
-						<h3>{deck.name}</h3>
-						<span class="muted">{deck.color === 'white' ? 'White' : 'Black'} repertoire</span>
-						<span>
-							{#if deck.due > 0}<b>{deck.due} due</b>{/if}{deck.due > 0 && deck.newToday > 0
-								? ', '
-								: ''}{#if deck.newToday > 0}{deck.newToday} new{/if}
-						</span>
-						<div class="learned">
-							<div class="track" aria-hidden="true">
-								<div style:width="{(100 * (total - deck.unseen)) / total}%"></div>
-							</div>
-							<span class="muted">{total - deck.unseen} of {total} moves learned</span>
+	<section class="card today" aria-labelledby="today">
+		<header>
+			<h2 id="today">Today</h2>
+			{#if data.streak > 0}
+				<span class="muted">Practiced {plural(data.streak, 'day')} in a row</span>
+			{/if}
+		</header>
+		{#if deck || game}
+			<div class="todos">
+				{#if deck}
+					<div class="todo">
+						<span class="thumb"><MiniBoard fen={deck.picture} orientation={deck.color} /></span>
+						<div class="about">
+							<h3>Practice {deck.name}</h3>
+							<span class="muted">
+								{[
+									deck.due > 0 && `${plural(deck.due, 'move')} due`,
+									deck.newToday > 0 && `${deck.newToday} new`
+								]
+									.filter(Boolean)
+									.join(', ')}
+							</span>
+							{#if data.practice.more > 0}
+								<a class="more" href={resolve('/inbox')}>
+									{plural(data.practice.more, 'more deck')}
+								</a>
+							{/if}
 						</div>
-						<form class="actions" method="POST" action="?/passDeck" use:enhance>
-							<input type="hidden" name="id" value={deck.id} />
-							<a class="button primary" href={resolve('/decks/[id]/practice', { id: deck.id })}>
-								Practice
-							</a>
-							<button aria-label="Pass on {deck.name} for today">Pass</button>
-						</form>
+						<a class="button primary" href={resolve('/decks/[id]/practice', { id: deck.id })}>
+							Practice
+						</a>
 					</div>
-				</div>
-			{:else if data.practice.decks > 0}
-				<p>
-					You’re done for today.{#if data.practice.nextDue}
-						The next move is due in {formatInterval(
-							data.practice.nextDue.getTime() - Date.now()
-						)}.{/if}
-				</p>
-				<div class="actions">
-					<a class="button" href={resolve('/decks/(library)/[[id]]', {})}>Open decks</a>
-				</div>
-			{:else}
-				<p>Build a deck of the moves you want to know, then practice them a little every day.</p>
-				<div class="actions">
-					<a class="button primary" href={resolve('/decks/(library)/new')}>New deck</a>
-				</div>
-			{/if}
-		</section>
-
-		<section class="card" aria-labelledby="review">
-			<header>
-				<h2 id="review">Review next</h2>
-				{#if data.review.games > 1}
-					<a href={resolve('/inbox')}>{plural(data.review.games - 1, 'more game')}</a>
 				{/if}
+				{#if game}
+					<div class="todo">
+						<span class="thumb">
+							<MiniBoard fen={game.fen} lastMove={game.lastMove} orientation={game.side} />
+						</span>
+						<div class="about">
+							<h3>Review {game.side === 'white' ? game.black : game.white}</h3>
+							<span class="muted">{about(game)}</span>
+							{#if data.review.more > 0}
+								<a class="more" href={resolve('/inbox')}>{plural(data.review.more, 'more game')}</a>
+							{/if}
+						</div>
+						<a class="button" class:primary={!deck} href={resolve('/review/[id]', { id: game.id })}>
+							Review
+						</a>
+					</div>
+				{/if}
+			</div>
+		{:else if data.practice.decks > 0}
+			<p>
+				You’re done.{#if data.practice.nextDue}
+					The next move is due in {formatInterval(
+						data.practice.nextDue.getTime() - Date.now()
+					)}.{/if}
+			</p>
+		{:else}
+			<div class="start">
+				<p>Build a deck of the moves you want to know, then practice them a little every day.</p>
+				<a class="button primary" href={resolve('/decks/(library)/new')}>New deck</a>
+			</div>
+		{/if}
+	</section>
+
+	{#if week}
+		<section class="card" aria-labelledby="week">
+			<header>
+				<h2 id="week">Your week</h2>
+				<span class="muted">Last 7 days</span>
 			</header>
-			{#if game}
-				<div class="todo">
-					<a
-						class="board"
-						href={resolve('/review/[id]', { id: game.id })}
-						aria-label="Open the review"
-					>
-						<MiniBoard fen={game.fen} lastMove={game.lastMove} orientation={game.side} />
-					</a>
-					<div class="about">
-						<h3>{opponent}</h3>
-						<span class="muted">
-							{[elo, game.timeClass, game.timeControl && formatTimeControl(game.timeControl)]
-								.filter(Boolean)
-								.join(', ')}
-						</span>
-						<span>
-							<span class="swatch {game.side}" aria-hidden="true"></span>You {game.result ===
-							'drawn'
-								? 'drew'
-								: (game.result ?? 'played')} as {game.side === 'white' ? 'White' : 'Black'}
-						</span>
-						<form class="actions" method="POST" action="?/pass" use:enhance>
-							<input type="hidden" name="id" value={game.id} />
-							<a class="button primary" href={resolve('/review/[id]', { id: game.id })}>Review</a>
-							<button>Pass</button>
-						</form>
+			{#if played > 0}
+				<div class="week">
+					<div>
+						<p class="figure"><strong>{played}</strong> game{played === 1 ? '' : 's'}</p>
+						<div class="bar" aria-hidden="true">
+							{#each OUTCOMES as o (o)}
+								{#if week.results[o]}
+									<span class={o} style:flex-grow={week.results[o]}></span>
+								{/if}
+							{/each}
+						</div>
+						<p class="tally">
+							{#each OUTCOMES as o (o)}<span><b>{week.results[o]}</b> {o}</span>{/each}
+						</p>
+						<dl>
+							{#each week.ratings as r (`${r.player} ${r.speed}`)}
+								<div>
+									<dt>
+										{TIME_CLASS_LABELS[r.speed]} rating{#if accounts > 1}, {r.player}{/if}
+									</dt>
+									<dd>{r.now} <span class="muted">{signed(r.change)}</span></dd>
+								</div>
+							{/each}
+						</dl>
+					</div>
+					<div class="worth">
+						<h3>Losses worth reviewing</h3>
+						{#if week.losses.length > 0}
+							<ul class="losses">
+								{#each week.losses as l (l.id)}
+									<li>
+										<a
+											href="{resolve('/databases/[id]/games/[game]', {
+												id: l.databaseId,
+												game: l.id
+											})}{l.reason?.ply ? `?ply=${l.reason.ply}` : ''}"
+										>
+											<span class="thumb">
+												<MiniBoard fen={l.fen} lastMove={l.lastMove} orientation={l.side} />
+											</span>
+											<span class="about">
+												<b>{l.opponent}</b>
+												<span class="muted">{why(l)}</span>
+											</span>
+											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="muted none">
+								{week.results.lost > 0
+									? 'They’re all reviewed or in your Inbox.'
+									: 'You didn’t lose a game.'}
+							</p>
+						{/if}
 					</div>
 				</div>
-			{:else if data.databases.length > 0}
-				<p>No games are waiting. Open any game you’d like to learn from and press Review.</p>
-				<div class="actions"><a class="button" href={allGames}>Open games</a></div>
 			{:else}
-				<p>Add your games from Chess.com to find where they went wrong, and why.</p>
-				<div class="actions">
-					<a class="button" href={resolve('/databases/new')}>Add your games</a>
-				</div>
+				<p class="muted">No games in the last 7 days.</p>
 			{/if}
 		</section>
-
-		{#if lesson}
-			<section class="card lesson" aria-labelledby="lesson">
-				<header>
-					<h2 id="lesson">A lesson you wrote</h2>
-					{#if data.lessons.length > 1}
-						<button aria-label="Another lesson" title="Another lesson" onclick={() => skipped++}>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M19 8a8 8 0 0 0-14.5 1.5M5 16a8 8 0 0 0 14.5-1.5" />
-								<path d="M19.5 3.5V8H15M4.5 20.5V16H9" />
-							</svg>
-						</button>
-					{/if}
-				</header>
-				<blockquote>{lesson.lesson}</blockquote>
-				<a class="source" href={resolve('/review/[id]', { id: lesson.reviewId })}>
-					<span class="thumb">
-						<MiniBoard fen={lesson.fen} lastMove={lesson.lastMove} orientation={lesson.side} />
-					</span>
-					<span>
-						<b>{number(lesson.ply)} <San san={lesson.san} /> against {lesson.opponent}</b>
-						{#if lesson.reviewedAt}
-							<span class="muted">Reviewed {date(lesson.reviewedAt)}</span>
-						{/if}
-					</span>
-				</a>
-			</section>
-		{/if}
-	</div>
-
-	<div class="cards rest">
-		{#if data.practice.decks > 0}
-			<section class="card" aria-labelledby="streak">
-				<header>
-					<h2 id="streak">Streak</h2>
-					<span class="muted">{plural(data.streak.week, 'move')} this week</span>
-				</header>
-				<Streak streak={data.streak} />
-			</section>
-		{/if}
-
-		{#if data.causes.length > 0}
-			<section class="card" aria-labelledby="causes">
-				<header>
-					<h2 id="causes">Why moves went wrong</h2>
-					<span class="muted">Last 30 days</span>
-				</header>
-				<ul class="causes">
-					{#each data.causes.slice(0, 4) as c, i (c.label)}
-						<li class:most={i === 0}>
-							<span>{c.label}</span><b>{c.n}</b>
-							<div aria-hidden="true" style:width="{(100 * c.n) / data.causes[0].n}%"></div>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if data.missed.length > 0}
-			<section class="card" aria-labelledby="missed">
-				<header>
-					<h2 id="missed">Moves you keep missing</h2>
-					<span class="muted">Last 90 days</span>
-				</header>
-				<ul class="boards">
-					{#each data.missed as m (m.key)}
-						<li>
-							<a
-								href="{resolve('/decks/[id]/lines', { id: m.deck.id })}?from={m.path.join(',')}"
-								title="{m.deck.name}: practice from here"
-							>
-								<MiniBoard fen={m.fen} lastMove={m.lastMove} orientation={m.deck.color} />
-								<!-- With only one deck, its name says nothing. -->
-								<b>
-									{#if data.practice.decks > 1}{m.deck.name}{:else if m.after}{number(
-											m.path.length
-										)}
-										<San san={m.after} />{:else}First move{/if}
-								</b>
-								<span class="muted">Missed {m.misses} times</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if data.latest.length > 0}
-			<section class="card" aria-labelledby="latest">
-				<header>
-					<h2 id="latest">Latest games</h2>
-					<a href={allGames}>See all</a>
-				</header>
-				<ul class="boards">
-					{#each data.latest as g (g.id)}
-						<li>
-							<a href={resolve('/databases/[id]/games/[game]', { id: g.databaseId, game: g.id })}>
-								<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
-								<b>{g.opponent}</b>
-								<span class="muted">
-									<span class="swatch {g.side}" aria-hidden="true"></span>{g.result
-										? RESULTS[g.result]
-										: 'Unfinished'}{#if g.accuracy !== undefined}, {Math.round(g.accuracy)}%{/if}
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-	</div>
+	{:else if data.databases.length > 0}
+		<section class="card" aria-labelledby="yours">
+			<header><h2 id="yours">Which games are yours?</h2></header>
+			<p class="muted intro">
+				Home shows how your week went. Other players’ games stay on their own pages. You can change
+				this in a database’s settings.
+			</p>
+			<ul class="databases">
+				{#each data.databases as d (d.id)}
+					<li>
+						<form method="POST" action="?/mine" use:enhance>
+							<input type="hidden" name="id" value={d.id} />
+							<span>{d.name} <span class="muted">{plural(d.games, 'game')}</span></span>
+							<button aria-label="{d.name} is mine">Mine</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{:else}
+		<section class="card" aria-labelledby="week">
+			<header><h2 id="week">Your week</h2></header>
+			<div class="start">
+				<p>Add your games from Chess.com to see how your week went and which losses to review.</p>
+				<a class="button" href={resolve('/databases/new')}>Add your games</a>
+			</div>
+		</section>
+	{/if}
 </div>
 
 <style>
 	.home {
 		container-type: inline-size;
 	}
-	h1 {
-		margin: 0;
-	}
-	.waiting {
-		margin: var(--space-1) 0 var(--space-6);
-	}
-	.cards {
-		display: grid;
-		gap: var(--space-4);
-		margin-bottom: var(--space-4);
-	}
-	.next {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-	}
-	.rest {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-	/* An odd one out has the last row to itself. */
-	.rest section:last-child:nth-child(odd) {
-		grid-column: 1 / -1;
-	}
 	h3 {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: var(--text-body);
 		overflow-wrap: anywhere;
 	}
 	b {
 		font-weight: 600;
-	}
-	section > p {
-		margin: 0 0 var(--space-4);
-		color: var(--fg-muted);
-	}
-	.todo {
-		display: flex;
-		gap: var(--space-4);
-	}
-	.board {
-		flex: none;
-		width: 9.25rem;
-	}
-	.about {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.1875rem;
-		font-size: var(--text-s);
-	}
-	.learned {
-		display: grid;
-		gap: var(--space-1);
-		margin-top: var(--space-1);
-	}
-	.track {
-		height: 5px;
-		border-radius: 3px;
-		background: var(--bg-hover);
-		overflow: hidden;
-	}
-	.track div {
-		height: 100%;
-		border-radius: 3px;
-		background: var(--accent);
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin-top: auto;
-		padding-top: var(--space-2);
-	}
-	.swatch {
-		display: inline-block;
-		width: 0.75em;
-		height: 0.75em;
-		margin-right: 0.4em;
-		border: 1px solid var(--fg-faint);
-		border-radius: 2px;
-		vertical-align: -0.05em;
-	}
-	.swatch.white {
-		background: var(--eval-white);
-	}
-	.swatch.black {
-		background: var(--eval-black);
-	}
-	.lesson header button {
-		display: grid;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		margin: calc(-1 * var(--space-2));
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--fg-muted);
-	}
-	.lesson svg {
-		width: 1.0625rem;
-		height: 1.0625rem;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.7;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	blockquote {
-		margin: 0 0 var(--space-4);
-		font-size: 1.25rem;
-		line-height: 1.4;
-		overflow-wrap: anywhere;
-	}
-	.source {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		margin-top: auto;
-		color: var(--fg);
-		font-size: var(--text-s);
-	}
-	.source > span:last-child {
-		min-width: 0;
-		display: grid;
-	}
-	.thumb {
-		flex: none;
-		width: 3.25rem;
 	}
 	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 	}
-	.causes {
-		display: grid;
+	svg {
+		flex: none;
+		width: 1.125rem;
+		height: 1.125rem;
+		fill: none;
+		stroke: var(--fg-muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.today {
+		margin-bottom: var(--space-4);
+	}
+	.card > p,
+	.start p,
+	.tally {
+		margin: 0;
+	}
+	.start {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
 		gap: var(--space-3);
+	}
+	.none {
+		margin: 0;
 		font-size: var(--text-s);
 	}
-	.causes li {
+	.intro {
+		font-size: var(--text-m);
+	}
+	.todos {
 		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--space-1);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-4) var(--space-8);
 	}
-	.causes div {
+	/* On its own it has the whole row. */
+	.todo:only-child {
 		grid-column: 1 / -1;
-		height: 5px;
-		border-radius: 3px;
-		background: var(--fg-faint);
 	}
-	.causes .most div {
+	.todo {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+	}
+	.about {
+		flex: 1;
+		min-width: 0;
+		display: grid;
+		gap: 0.125rem;
+		font-size: var(--text-s);
+	}
+	.thumb {
+		flex: none;
+		width: 4.5rem;
+	}
+	.more {
+		justify-self: start;
+	}
+	.button {
+		flex: none;
+	}
+	.week {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: var(--space-8);
+	}
+	.worth h3 {
+		margin-bottom: var(--space-2);
+		font-size: var(--text-m);
+	}
+	.bar {
+		display: flex;
+		gap: 2px;
+		height: 6px;
+		border-radius: 3px;
+		overflow: hidden;
+	}
+	.won {
 		background: var(--accent);
 	}
-	.boards {
-		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 11rem));
-		gap: var(--space-3);
+	.drawn {
+		background: var(--fg-faint);
 	}
-	.boards a {
-		display: grid;
-		color: var(--fg);
+	.lost {
+		background: var(--lost);
+	}
+	.tally {
+		display: flex;
+		gap: var(--space-4);
 		font-size: var(--text-s);
-		line-height: 1.4;
+		color: var(--fg-muted);
 	}
-	.boards a:hover {
+	.tally b {
+		color: var(--fg);
+	}
+	.figure {
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-s);
+	}
+	.figure strong {
+		margin-right: var(--space-1);
+		font-size: 2rem;
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+	}
+	.figure ~ .tally {
+		margin-top: var(--space-2);
+	}
+	dl {
+		display: grid;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 0;
+		font-size: var(--text-s);
+	}
+	dl div {
+		display: flex;
+		justify-content: space-between;
+	}
+	dt {
+		color: var(--fg-muted);
+	}
+	dd {
+		margin: 0;
+		font-weight: 600;
+	}
+	dd .muted {
+		display: inline-block;
+		min-width: 2rem;
+		font-weight: 400;
+		text-align: right;
+	}
+	.losses a {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-2) 0;
+		color: var(--fg);
+	}
+	.losses a:hover {
 		text-decoration: none;
 	}
-	.boards a:hover b {
+	.losses a:hover b {
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 	}
-	.boards b {
-		margin-top: var(--space-2);
+	.losses li:last-child a {
+		padding-bottom: 0;
 	}
-	.boards b,
-	.boards .muted {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.losses .thumb {
+		width: 3.5rem;
 	}
-	/* Room for two in the first row: the lesson goes under them. */
-	@container (43rem <= width < 65rem) {
-		.lesson {
-			grid-column: 1 / -1;
-		}
+	.databases {
+		margin-top: var(--space-3);
 	}
-	@media (max-width: 1000px) {
-		.rest {
+	.databases form {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding: var(--space-2) 0;
+		border-top: 1px solid var(--border);
+	}
+	.databases .muted {
+		margin-left: var(--space-2);
+		font-size: var(--text-s);
+	}
+	.databases li:last-child form {
+		padding-bottom: 0;
+	}
+	@container (width < 44rem) {
+		.todos {
 			grid-template-columns: minmax(0, 1fr);
 		}
-	}
-	@media (max-width: 760px) {
-		/* What to practice leads, its board as big as it gets. */
-		section[aria-labelledby='practice'] .todo {
-			flex-direction: column;
-			text-align: center;
+		.week {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-4);
 		}
-		section[aria-labelledby='practice'] .board {
-			width: min(70%, 16rem);
-			margin: 0 auto;
+		.worth {
+			padding-top: var(--space-4);
+			border-top: 1px solid var(--border);
 		}
-		section[aria-labelledby='practice'] .todo .button {
-			flex: 1;
-		}
-		.boards {
-			grid-template-columns: repeat(5, 7rem);
-			margin: 0 calc(-1 * var(--space-4));
-			padding: 0 var(--space-4);
-			overflow-x: auto;
-			scrollbar-width: none;
+		.todo {
+			gap: var(--space-3);
 		}
 	}
 </style>

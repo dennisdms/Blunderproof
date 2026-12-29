@@ -17,11 +17,12 @@ Settings come from environment variables; see `.env.example`.
 ## AI clients (MCP)
 
 The app serves an MCP server at `/mcp` with tools to list, create, edit and delete decks and their
-lines. Set `MCP_TOKEN` to require a bearer token, then connect e.g. Claude Code:
+lines. Turn on **MCP** in Settings and run the command it shows, then `/mcp` in Claude Code to
+authenticate: your browser opens Blunderproof, where you click **Connect**. Settings lists the
+connected apps, to disconnect them.
 
-```sh
-claude mcp add --transport http blunderproof http://localhost:3000/mcp --header "Authorization: Bearer $MCP_TOKEN"
-```
+Only apps on your own machine can connect. Blunderproof has no login, so anyone who can open it can
+connect one: keep it on a network you trust. `ORIGIN` must be the address you open it at.
 
 ## License
 

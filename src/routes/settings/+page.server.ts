@@ -18,8 +18,17 @@ import {
 } from '#lib/server/engines.js';
 import { formText } from '#lib/server/form.js';
 import { db } from '#lib/server/db/index.js';
+import { dayOf } from '#lib/server/days.js';
+import { disconnectApp, listApps } from '#lib/server/oauth.js';
 import { getSetting, setSetting } from '#lib/server/settings.js';
 import type { Actions, PageServerLoad } from './$types';
+
+/** A day as the page says it: `today`, `Dec 22`, or with its year when that's another. */
+function sayDay(d: Date, now = new Date()) {
+	if (dayOf(d) === dayOf(now)) return 'today';
+	const year = d.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+	return d.toLocaleDateString('en', { month: 'short', day: 'numeric', year });
+}
 
 export const load: PageServerLoad = async () => {
 	const catalog = loadCatalog(ENGINE_CATALOG);
@@ -47,7 +56,15 @@ export const load: PageServerLoad = async () => {
 		}),
 		system: describePlatform(platform),
 		settings: { threads: ENGINE_THREADS, hash: ENGINE_HASH, depth: ENGINE_DEPTH },
-		depth: getSetting(db(), 'analysisDepth')
+		depth: getSetting(db(), 'analysisDepth'),
+		mcp: {
+			on: getSetting(db(), 'mcp'),
+			apps: listApps(db()).map(({ id, name, lastUsedAt }) => ({
+				id,
+				name,
+				used: lastUsedAt && sayDay(lastUsedAt)
+			}))
+		}
 	};
 };
 
@@ -74,5 +91,12 @@ export const actions: Actions = {
 	},
 	theme: async ({ request }) => {
 		setSetting(db(), 'boardCoordinates', (await request.formData()).has('coordinates'));
+	},
+	/** Turned off, connected apps stay in the list, to work again once it's back on. */
+	mcp: async ({ request }) => {
+		setSetting(db(), 'mcp', (await request.formData()).has('on'));
+	},
+	disconnect: async ({ request }) => {
+		disconnectApp(db(), Number(formText(await request.formData(), 'id')));
 	}
 };

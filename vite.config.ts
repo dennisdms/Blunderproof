@@ -10,7 +10,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// Off here because `hooks.server.ts` checks it, letting apps that connect over MCP get a token.
+			csrf: { trustedOrigins: ['*'] }
 		})
 	],
 	test: {

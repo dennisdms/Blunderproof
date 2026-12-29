@@ -263,3 +263,38 @@ export const reviewTarget = sqliteTable(
 );
 
 export type TargetRow = typeof reviewTarget.$inferSelect;
+
+/** An app that registered itself to connect over MCP. */
+export const mcpClient = sqliteTable('mcp_client', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	redirectUris: text('redirect_uris', { mode: 'json' }).$type<string[]>().notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+/** What an app is sent back with once you connect it, to swap for a token. Only its hash is kept. */
+export const mcpCode = sqliteTable('mcp_code', {
+	hash: text('hash').primaryKey(),
+	clientId: text('client_id')
+		.notNull()
+		.references(() => mcpClient.id, { onDelete: 'cascade' }),
+	redirectUri: text('redirect_uri').notNull(),
+	challenge: text('challenge').notNull(),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/** A connected app's token for `/mcp`; one per app. Only its hash is kept. */
+export const mcpToken = sqliteTable('mcp_token', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	clientId: text('client_id')
+		.notNull()
+		.unique()
+		.references(() => mcpClient.id, { onDelete: 'cascade' }),
+	hash: text('hash').notNull().unique(),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date()),
+	lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
+});

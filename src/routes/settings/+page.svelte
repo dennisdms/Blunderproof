@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
 	import Engines from './Engines.svelte';
+	import Mcp from './Mcp.svelte';
 
 	let { data, form }: PageProps = $props();
 </script>
@@ -64,6 +65,8 @@
 			</form>
 		</section>
 	</div>
+
+	<Mcp {data} />
 
 	<Engines {data} {form} />
 </div>

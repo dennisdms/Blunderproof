@@ -9,7 +9,9 @@ const DEFAULTS = {
 	/** The engine last used to analyse a game. */
 	analysisEngine: null as string | null,
 	/** Whether boards show their ranks and files along the edges. */
-	boardCoordinates: true
+	boardCoordinates: true,
+	/** Whether connected apps can use the app over MCP. */
+	mcp: false
 };
 
 export type Settings = typeof DEFAULTS;

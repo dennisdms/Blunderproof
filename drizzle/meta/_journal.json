@@ -148,6 +148,13 @@
       "when": 1798514210847,
       "tag": "0020_my_games",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798515094594,
+      "tag": "0021_mcp_apps",
+      "breakpoints": true
     }
   ]
 }

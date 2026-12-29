@@ -27,11 +27,6 @@ export const variables = defineEnvVars({
 		description: 'Where Chess.com’s public API is. Tests point it at a stand-in.',
 		schema: (value) => value || 'https://api.chess.com/pub'
 	},
-	MCP_TOKEN: {
-		description:
-			'When set, the MCP endpoint at /mcp requires `Authorization: Bearer <token>`. Unset leaves it open.',
-		schema: (value) => value || undefined
-	},
 	ENGINE_DEPTH: {
 		description: 'How deep engines search each position. Defaults to 24.',
 		schema: (value) => count('ENGINE_DEPTH', value, 24)

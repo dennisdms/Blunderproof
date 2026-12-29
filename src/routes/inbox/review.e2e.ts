@@ -133,7 +133,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 
 	// What you write now is a second note, under your own.
 	const engineNote = page.getByRole('textbox', { name: /^Engine note on/ });
-	const own = page.getByRole('group', { name: 'Your own note' });
+	const own = page.getByRole('group', { name: 'On your own' });
 	const filled = page.locator('.moves .note-icon.engine');
 	await expect(note).toHaveCount(0);
 	await expect(own).toContainText('Expected this.');

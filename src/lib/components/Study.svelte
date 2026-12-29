@@ -191,7 +191,7 @@
 	const WIDGET_LINE = 48;
 	const BODY_MIN = 120;
 	let widgetEl: HTMLElement | undefined = $state();
-	let widgetHeight = $state(120);
+	let widgetHeight = $state(184);
 	/** How tall the tab and the widget show, and so how tall the widget could be. */
 	let bodyShown = $state(0);
 	let widgetShown = $state(0);
@@ -297,7 +297,7 @@
 			if (rememberAnalysis) analysisOn = localStorage.getItem('analysis') === 'on';
 			engineId = localStorage.getItem('engine') ?? undefined;
 			chosenRating = Number(localStorage.getItem('rating')) || undefined;
-			widgetHeight = Number(localStorage.getItem('widget')) || 120;
+			widgetHeight = Number(localStorage.getItem('widget')) || 184;
 		} catch {
 			// Storage can be blocked; analysis then starts off.
 		}

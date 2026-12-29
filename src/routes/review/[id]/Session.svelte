@@ -4,6 +4,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import GameReport from '#lib/components/GameReport.svelte';
+	import NoteIcon from '#lib/components/NoteIcon.svelte';
 	import Player from '#lib/components/Player.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import { gameReport } from '#lib/game-report.js';
@@ -101,6 +102,8 @@
 	const other = $derived(
 		on || status === 'reviewed' ? notes[noteKey(ply, on ? 'own' : 'engine')]?.trim() : undefined
 	);
+	/** The notes in the box, your own always over the engine one, whichever is being written. */
+	const shown = $derived<NoteKind[]>(other ? ['own', 'engine'] : [writes]);
 	function setNote(text: string) {
 		notes[key] = text;
 		keeper.changed();
@@ -226,31 +229,35 @@
 	{/if}
 {/snippet}
 
-<!-- One box for the note on where the board is: at the start, on the whole game. -->
+<!--
+	One box for the notes on where the board is: at the start, on the whole game. Each kind has its
+	own part, the engine one tinted and with the icon it has in the moves.
+-->
 {#snippet noteBox()}
 	<div class="noting">
-		{#if other}
-			<!-- It scrolls when it's long, so the keyboard has to reach it. -->
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div
-				class="other"
-				role="group"
-				aria-label={on ? 'Your own note' : 'With the engine'}
-				tabindex="0"
-			>
-				<span class="kind" aria-hidden="true">
-					{on ? 'Your own note' : 'With the engine'}
-				</span>{other}
+		{#each shown as kind (kind)}
+			{@const label = kind === 'own' ? 'On your own' : 'With the engine'}
+			<div class="part {kind}" class:written={kind === writes}>
+				<!-- Your own note alone needs no name: there's nothing to tell it from. -->
+				{#if other || kind === 'engine'}
+					<span class="kind" aria-hidden="true"><NoteIcon {kind} />{label}</span>
+				{/if}
+				{#if kind === writes}
+					<textarea
+						class="note"
+						placeholder={on ? 'What did the engine show?' : 'What were you thinking?'}
+						readonly={deleting}
+						aria-label="{on ? 'Engine note' : 'Note'} on {ply === 0 ? 'the game' : moveName(ply)}"
+						value={notes[key] ?? ''}
+						oninput={(e) => setNote(e.currentTarget.value)}
+						onkeydown={onEnter}></textarea>
+				{:else}
+					<!-- It scrolls when it's long, so the keyboard has to reach it. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<div class="other" role="group" aria-label={label} tabindex="0">{other}</div>
+				{/if}
 			</div>
-		{/if}
-		<textarea
-			class="note"
-			placeholder={on ? 'What did the engine show?' : 'What were you thinking?'}
-			readonly={deleting}
-			aria-label="{on ? 'Engine note' : 'Note'} on {ply === 0 ? 'the game' : moveName(ply)}"
-			value={notes[key] ?? ''}
-			oninput={(e) => setNote(e.currentTarget.value)}
-			onkeydown={onEnter}></textarea>
+		{/each}
 	</div>
 {/snippet}
 
@@ -353,55 +360,116 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		container-type: size;
 	}
-	/* The move's other note, over the one being written. */
-	.other {
+	.part {
+		display: flex;
+		flex-direction: column;
 		flex: 0 1 auto;
-		max-height: 60%;
-		overflow-y: auto;
-		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
-		font-size: var(--text-s);
+		min-height: 0;
+		max-height: 50%;
+	}
+	/* The one being written has the rest of the box, which is what resizes. */
+	.part.written {
+		flex: 1;
+		max-height: none;
+	}
+	.part.engine {
+		background: color-mix(in srgb, var(--accent) 9%, transparent);
+	}
+	.part + .part {
+		border-top: 1px solid var(--border-strong);
+	}
+	.kind {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		padding: var(--space-2) var(--space-3) 0;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--fg-muted);
+	}
+	.engine > .kind {
+		color: var(--accent);
+	}
+	.other,
+	.note {
+		padding: 0.6875rem var(--space-3);
+		font-size: var(--text-m);
 		line-height: 1.4;
+	}
+	.kind + .other,
+	.kind + .note {
+		padding-top: 0.1875rem;
+		padding-bottom: var(--space-2);
+	}
+	.other {
+		min-height: 0;
+		overflow-y: auto;
 		color: var(--fg-muted);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	.kind {
-		margin-right: var(--space-2);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
+	.other:focus-visible {
+		outline-offset: -2px;
 	}
-	/* The note is its whole widget, which is what resizes, and shows when it's being written in. */
+	/* The box itself shows when it's being written in. */
 	.note {
 		display: block;
 		flex: 1;
 		width: 100%;
 		min-height: 0;
-		padding: 0.6875rem var(--space-3);
 		border: none;
 		border-radius: 0;
 		outline: none;
 		background: none;
 		resize: none;
 	}
+	/* While the box is one line, there's room for the placeholder only, which says as much. */
+	@container (max-height: 3.5rem) {
+		.kind {
+			display: none;
+		}
+		.kind + .note {
+			padding-block: 0.6875rem;
+		}
+	}
 	/* On a phone nothing resizes it: a line to start with, it grows with what's written. */
 	@media (max-width: 760px) {
 		.noting {
 			height: auto;
+			container-type: normal;
+			/* The tint keeps to the box's corners, inside its border. */
+			border-radius: calc(var(--radius-l) - 1px);
+			overflow: hidden;
+		}
+		.part,
+		.part.written {
+			flex: none;
+			max-height: none;
+		}
+		.kind {
+			padding-inline: var(--space-4);
+		}
+		.other,
+		.note {
+			padding-inline: var(--space-4);
+			font-size: var(--text-body);
 		}
 		.other {
 			max-height: 6rem;
-			padding-inline: var(--space-4);
 		}
 		.note {
 			field-sizing: content;
 			flex: none;
 			min-height: 3rem;
 			max-height: 12rem;
-			padding: 0.75rem var(--space-4);
-			font-size: var(--text-body);
-			line-height: 1.4;
+			padding-block: 0.75rem;
+		}
+		.kind + .note {
+			min-height: 2.5rem;
 		}
 	}
 	.note::placeholder {

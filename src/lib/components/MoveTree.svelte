@@ -4,6 +4,7 @@
 	import type { NoteKind } from '#lib/notes.js';
 	import { CLASSES } from '#lib/review.js';
 	import type { MoveNode, Path, Tree } from '#lib/tree.js';
+	import NoteIcon from './NoteIcon.svelte';
 	import San from './San.svelte';
 
 	interface Props {
@@ -117,13 +118,9 @@
 	because they aren't drilled.
 -->
 
-<!-- Your own note is an outline; one written with the engine is filled. -->
 {#snippet noteIcons(kinds: NoteKind[])}
 	{#each kinds as kind (kind)}
-		<svg class="note-icon {kind}" viewBox="0 0 24 24" aria-hidden="true">
-			<path d="M5 4h14v11l-5 5H5z" />
-			<path class="lines" d="M19 15h-5v5M9 9h6M9 13h3" />
-		</svg>
+		<NoteIcon {kind} />
 	{/each}
 {/snippet}
 
@@ -402,28 +399,12 @@
 		vertical-align: super;
 	}
 	/* Marks moves with a note when notes aren't shown inline. */
-	.note-icon {
-		flex: none;
-		width: 0.8125rem;
-		height: 0.8125rem;
+	.move > :global(.note-icon) {
 		margin-left: 0.3em;
-		vertical-align: -0.1em;
-		fill: none;
-		stroke: var(--fg-muted);
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.note-icon.engine {
-		fill: var(--accent);
-		stroke: var(--accent);
 	}
 	/* With both, the second overlaps the first: there's little room beside a long move. */
-	.note-icon.own + .engine {
+	.move > :global(.note-icon.own + .engine) {
 		margin-left: -0.3rem;
-	}
-	.note-icon.engine .lines {
-		stroke: var(--bg-panel);
 	}
 	/* Before the first move, when there's a note on the whole game. */
 	.start {

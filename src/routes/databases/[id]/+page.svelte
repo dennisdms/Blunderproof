@@ -251,12 +251,12 @@
 	.cards > :global(.card) {
 		flex: 1 1 18rem;
 	}
-	/* Activity gets more room than the accuracy beside it; the rest take a row each. */
+	/* Activity and accuracy share a row evenly; the rest take one each. */
 	.stats > :global(.card:is(:first-child, :last-child)) {
 		flex-basis: 100%;
 	}
-	.stats > :global(.card:nth-child(2)) {
-		flex: 2 1 min(100%, 34rem);
+	.stats > :global(.card:is(:nth-child(2), :nth-child(3))) {
+		flex: 1 1 min(100%, 26rem);
 	}
 	/* The rating gets the room the player's card doesn't need, or a row of its own when it's tight. */
 	.overview > :global(.card:last-child) {

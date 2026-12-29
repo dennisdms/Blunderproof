@@ -58,7 +58,7 @@
 	.calendar {
 		display: grid;
 		grid-template-columns: repeat(var(--weeks), minmax(var(--day-min, 0), 1fr));
-		gap: 3px;
+		gap: var(--day-gap, 3px);
 	}
 	.month {
 		grid-row: 1;
@@ -69,7 +69,7 @@
 	}
 	.day {
 		aspect-ratio: 1;
-		border-radius: 3px;
+		border-radius: min(3px, 25%);
 		background: var(--bg-raised);
 	}
 	.l1 {

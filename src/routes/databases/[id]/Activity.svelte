@@ -34,11 +34,19 @@
 		display: flex;
 		flex-direction: row-reverse;
 		overflow-x: auto;
+		/* In the middle of what height the accuracy beside it leaves. */
+		margin-block: auto;
 		/* Room for today's outline. */
 		padding: 2px;
 	}
 	.year {
-		--day-min: 0.5rem;
+		--day-min: 5px;
+		--day-gap: 2px;
 		flex: 1 0 auto;
+	}
+	@media (max-width: 560px) {
+		.year {
+			--day-min: 0.5rem;
+		}
 	}
 </style>

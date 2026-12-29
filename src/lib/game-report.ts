@@ -14,8 +14,8 @@ import { formatScore } from './uci';
 export const SYMBOLS: Record<MoveClass, string> = {
 	book: '≡',
 	best: '!!',
-	excellent: '✓',
-	good: '·',
+	excellent: '!',
+	good: '✓',
 	inaccuracy: '?!',
 	mistake: '?',
 	blunder: '??'

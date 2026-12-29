@@ -45,6 +45,8 @@
 		empty?: string;
 		onmove?: (move: Move) => void;
 		hint?: Move;
+		/** A move to sketch on the board, e.g. the one under the pointer in the page's own tab. */
+		sketch?: Move;
 		shapes?: Shape[];
 		onshapes?: (shapes: Shape[]) => void;
 		/** The bar above the board: what's being studied. */
@@ -101,6 +103,7 @@
 		empty,
 		onmove,
 		hint,
+		sketch,
 		shapes,
 		onshapes,
 		top: topBar,
@@ -371,7 +374,9 @@
 	// shown in, so moving on or closing the tab clears it even without the pointer leaving the line.
 	let hovered = $state<{ pos: typeof position.pos; moves: Move[] }>();
 	const preview = $derived(
-		hovered?.pos === position.pos && tab === 'analysis' && analysisOn ? hovered.moves : undefined
+		hovered?.pos === position.pos && tab === 'analysis' && analysisOn
+			? hovered.moves
+			: sketch && [sketch]
 	);
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));

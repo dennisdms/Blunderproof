@@ -12,8 +12,9 @@
 
 	let { children, data }: LayoutProps = $props();
 
-	// A deck's own pages give a phone's whole screen to the board, with a back button of their own.
-	const immersive = $derived(/^\/decks\/(?!new$)[^/]+/.test(page.url.pathname));
+	// A deck's own pages and the tools give a phone's whole screen to the board, with a back button
+	// of their own.
+	const immersive = $derived(/^\/(decks\/(?!new$)|tools\/)[^/]+/.test(page.url.pathname));
 
 	// svelte-ignore state_referenced_locally
 	let collapsed = $state(data.collapsed);
@@ -110,6 +111,14 @@
 					</svg>
 					<span class="text">Decks</span>
 				</a>
+				<a class="wide" href={resolve('/tools')} title="Tools" aria-current={at(/^\/tools/)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path
+							d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.7 2.7 1.7 1.7 2.7-2.7a4 4 0 0 1-5.4 4.9l-7.6 7.6a1.8 1.8 0 0 1-2.6-2.6l7.6-7.6a4 4 0 0 1 1.3-2.8z"
+						/>
+					</svg>
+					<span class="text">Tools</span>
+				</a>
 			</div>
 			<div class="group databases">
 				<div class="heading">
@@ -171,7 +180,7 @@
 				class="more"
 				popovertarget="more"
 				aria-label={jobs > 0 ? `More, ${jobs} jobs running or waiting` : 'More'}
-				aria-current={at(/^\/(databases|settings)/)}
+				aria-current={at(/^\/(tools|databases|settings)/)}
 				aria-expanded={moreOpen}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -192,6 +201,14 @@
 		ontoggle={(e) => (moreOpen = e.newState === 'open')}
 	>
 		<nav aria-label="More">
+			<a href={resolve('/tools')} aria-current={at(/^\/tools/)}>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path
+						d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.7 2.7 1.7 1.7 2.7-2.7a4 4 0 0 1-5.4 4.9l-7.6 7.6a1.8 1.8 0 0 1-2.6-2.6l7.6-7.6a4 4 0 0 1 1.3-2.8z"
+					/>
+				</svg>
+				Tools
+			</a>
 			<a href={resolve('/databases')} aria-current={at(/^\/databases/)}>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
@@ -502,6 +519,7 @@
 			border-radius: 999px;
 		}
 		.brand,
+		.wide,
 		.databases,
 		.end {
 			display: none !important;

@@ -1,5 +1,7 @@
 import { Chess } from 'chessops/chess';
-import { parseSan } from 'chessops/san';
+import { makeSan, parseSan } from 'chessops/san';
+import { squareRank } from 'chessops/util';
+import type { BookMove, BookPosition, Opening } from '../../book';
 import { positionKey } from '../../tree';
 import a from './a.tsv?raw';
 import b from './b.tsv?raw';
@@ -12,26 +14,38 @@ import e from './e.tsv?raw';
  * so a game is matched however it got there.
  */
 
-export interface Opening {
-	eco: string;
-	name: string;
+interface Known {
+	/** The position's own name, if it has one. */
+	opening?: Opening;
+	/** How many named lines go through it. */
+	lines: number;
 }
 
-let byPosition: Map<string, Opening> | undefined;
+let byPosition: Map<string, Known> | undefined;
 
-function positions(): Map<string, Opening> {
+/** Every position on the way to a named one. */
+function positions(): Map<string, Known> {
 	if (byPosition) return byPosition;
 	byPosition = new Map();
 	for (const tsv of [a, b, c, d, e]) {
 		for (const row of tsv.trim().split('\n').slice(1)) {
 			const [eco, name, pgn] = row.split('\t');
 			const pos = Chess.default();
+			const pass = () => {
+				const key = positionKey(pos);
+				const known = byPosition!.get(key) ?? { lines: 0 };
+				byPosition!.set(key, known);
+				known.lines++;
+				return known;
+			};
+			let last = pass();
 			for (const san of pgn.split(/\s+/).filter((t) => !/^\d+\./.test(t))) {
 				const move = parseSan(pos, san);
 				if (!move) break;
 				pos.play(move);
+				last = pass();
 			}
-			byPosition.set(positionKey(pos), { eco, name });
+			last.opening = { eco, name };
 		}
 	}
 	return byPosition;
@@ -47,7 +61,7 @@ export function openingOf(sans: string[]): { opening: Opening | null; bookPlies:
 		const move = parseSan(pos, san);
 		if (!move) break;
 		pos.play(move);
-		const named = known.get(positionKey(pos));
+		const named = known.get(positionKey(pos))?.opening;
 		if (!named) break;
 		opening = named;
 		bookPlies++;
@@ -56,4 +70,34 @@ export function openingOf(sans: string[]): { opening: Opening | null; bookPlies:
 }
 
 /** The name of a position, if it has one. */
-export const openingAt = (pos: Chess): Opening | undefined => positions().get(positionKey(pos));
+export const openingAt = (pos: Chess): Opening | undefined =>
+	positions().get(positionKey(pos))?.opening;
+
+/**
+ * What's known of the position these moves lead to, or undefined if one of them is illegal. A move
+ * counts as known if it leads into a named line, even one that usually gets there another way.
+ */
+export function bookAt(sans: string[]): BookPosition | undefined {
+	const known = positions();
+	const pos = Chess.default();
+	let opening: Opening | undefined;
+	for (const san of sans) {
+		const move = parseSan(pos, san);
+		if (!move) return undefined;
+		pos.play(move);
+		opening = openingAt(pos) ?? opening;
+	}
+	const moves: (BookMove & { lines: number })[] = [];
+	for (const [from, dests] of pos.allDests()) {
+		for (const to of dests) {
+			const promotes = pos.board.pawn.has(from) && [0, 7].includes(squareRank(to));
+			const move = { from, to, promotion: promotes ? ('queen' as const) : undefined };
+			const after = pos.clone();
+			after.play(move);
+			const next = known.get(positionKey(after));
+			if (next) moves.push({ san: makeSan(pos, move), ...next });
+		}
+	}
+	moves.sort((a, b) => b.lines - a.lines);
+	return { opening, moves: moves.map(({ san, opening }) => ({ san, opening })) };
+}

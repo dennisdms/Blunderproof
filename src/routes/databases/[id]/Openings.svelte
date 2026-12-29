@@ -172,28 +172,69 @@
 		overflow: hidden;
 	}
 	.won {
-		background: var(--accent);
+		background: var(--best);
 	}
 	.drawn {
 		background: var(--fg-faint);
 	}
 	.lost {
-		background: var(--lost);
+		background: var(--blunder);
 	}
 	@media (max-width: 760px) {
 		.side,
-		.wide {
+		thead .wide {
 			display: none;
+		}
+		/* The bar goes under the rest of its row, as wide as the card. */
+		tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 2.5rem 3.25rem 2.5rem 3.25rem;
+			align-items: center;
+		}
+		thead tr {
+			align-items: end;
+		}
+		tbody tr {
+			padding-bottom: var(--space-3);
+		}
+		tbody tr:not(.variation) {
+			border-top: 1px solid var(--border);
+		}
+		tbody tr:not(.variation) > *,
+		.variation > * {
+			height: auto;
+			border-top: 0;
 		}
 		th,
 		td {
-			padding-inline: var(--space-1);
+			padding-inline: 0;
 		}
 		.count {
-			width: 2.75rem;
+			width: auto;
+		}
+		tbody .wide {
+			grid-row: 2;
+			grid-column: 1 / -1;
+			width: auto;
+			padding-inline: 0;
+		}
+		button,
+		.name {
+			padding-block: var(--space-2);
+		}
+		tr:not(.variation) .name {
+			display: flex;
+			align-items: center;
+			min-height: var(--tap);
 		}
 		.variation .name {
 			padding-block: var(--space-1);
+		}
+		.variation .wide {
+			padding-left: var(--space-6);
+		}
+		.variation:last-child > * {
+			padding-bottom: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

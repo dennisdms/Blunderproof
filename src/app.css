@@ -2,7 +2,8 @@
  * Blunderproof visual style: analytical, calm, precise. Dark slate, solid panels, and one cyan accent
  * for what's active, focused or to do next. Glass only on layers that float over the page (`.glass`:
  * nav, move controls, segmented controls, sheets, popovers), never one inside another. Green, amber
- * and red are for how good a move was, always with its sign, and for nothing else.
+ * and red are for how good a move was, always with its sign; green and red also for games won and
+ * lost with an opening, always with their counts.
  */
 
 :root {

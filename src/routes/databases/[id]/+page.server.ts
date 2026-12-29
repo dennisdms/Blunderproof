@@ -3,7 +3,9 @@ import { STATS_RANGES } from '#lib/accuracy.js';
 import { analyseAll, gamesToAnalyse, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
 import {
 	accuracyOver,
+	activityOver,
 	finalPositions,
+	numbersOf,
 	openingsOf,
 	ratingsOver,
 	resultsOf
@@ -27,7 +29,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const database = getDatabase(db(), params.id);
 	if (!database) error(404, 'Database not found');
 	const view = url.searchParams.get('view') === 'stats' ? 'stats' : 'overview';
-	const range = STATS_RANGES.find((r) => r.id === url.searchParams.get('range'))?.id ?? 'latest';
+	const range = STATS_RANGES.find((r) => r.id === url.searchParams.get('range'))?.id ?? 'all';
 	const speeds = speedsOf(db(), database.id);
 	/** The speed the whole page keeps to, if one is picked. */
 	const time = speeds.find((s) => s.speed === url.searchParams.get('time'));
@@ -57,6 +59,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			view === 'stats'
 				? {
 						range,
+						activity: activityOver(db(), database.id, time?.controls),
+						numbers: numbersOf(db(), database.id, database.username, range, time?.controls),
 						accuracy: accuracyOver(db(), database.id, database.username, range, time?.controls),
 						openings: openingsOf(db(), database.id, database.username, range, time?.controls)
 					}

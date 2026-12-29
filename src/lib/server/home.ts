@@ -6,6 +6,7 @@ import { Rating } from '../srs';
 import { CAUSES, resultFor } from '../targets';
 import { positionAt, sansAt } from '../tree';
 import { deckCards } from './cards';
+import { calendarOf, countDays, dayOf, daysAgo } from './days';
 import type { Db } from './db/open';
 import {
 	analysis,
@@ -28,13 +29,6 @@ export const WEEKS = 26;
 const LESSONS = 30;
 const LATEST = 5;
 const MISSED = 5;
-
-const daysAgo = (now: Date, n: number) =>
-	new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
-
-/** A local day as `YYYY-MM-DD`. */
-const dayOf = (d: Date) =>
-	[d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 
 export function home(db: Db, now = new Date()) {
 	return {
@@ -112,11 +106,13 @@ function lessons(db: Db) {
  * or to yesterday while there's still today to practice.
  */
 export function streak(db: Db, now = new Date()) {
-	const perDay = new Map<string, number>();
-	for (const { at } of db.select({ at: reviewLog.review }).from(reviewLog).all()) {
-		const day = dayOf(at);
-		perDay.set(day, (perDay.get(day) ?? 0) + 1);
-	}
+	const perDay = countDays(
+		db
+			.select({ at: reviewLog.review })
+			.from(reviewLog)
+			.all()
+			.map((r) => r.at)
+	);
 	const on = (n: number) => perDay.get(dayOf(daysAgo(now, n))) ?? 0;
 
 	const today = on(0) > 0;
@@ -124,15 +120,11 @@ export function streak(db: Db, now = new Date()) {
 	while (on(days + (today ? 0 : 1)) > 0) days++;
 
 	const weekday = (now.getDay() + 6) % 7;
-	const first = (WEEKS - 1) * 7 + weekday;
-	const calendar = Array.from({ length: first + 1 }, (_, i) => ({
-		day: dayOf(daysAgo(now, first - i)),
-		moves: on(first - i)
-	}));
+	const calendar = calendarOf(perDay, WEEKS, now);
 	return {
 		days,
 		today,
-		week: calendar.slice(-weekday - 1).reduce((n, d) => n + d.moves, 0),
+		week: calendar.slice(-weekday - 1).reduce((n, d) => n + d.count, 0),
 		calendar
 	};
 }

@@ -115,7 +115,7 @@
 
 	{#if data.stats}
 		<h1 class="sr-only">{d.name}</h1>
-		<div class="cards">
+		<div class="cards stats">
 			<Stats
 				databaseId={d.id}
 				player={d.username}
@@ -243,19 +243,22 @@
 		font-size: var(--text-s);
 	}
 	.cards {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-4);
 		margin-bottom: var(--space-4);
 	}
-	/* The rating gets the room the player's card doesn't need, or a row of its own when it's tight. */
-	.overview {
-		display: flex;
-		flex-wrap: wrap;
-	}
-	.overview > :global(.card) {
+	.cards > :global(.card) {
 		flex: 1 1 18rem;
 	}
+	/* Activity gets more room than the accuracy beside it; the rest take a row each. */
+	.stats > :global(.card:is(:first-child, :last-child)) {
+		flex-basis: 100%;
+	}
+	.stats > :global(.card:nth-child(2)) {
+		flex: 2 1 min(100%, 34rem);
+	}
+	/* The rating gets the room the player's card doesn't need, or a row of its own when it's tight. */
 	.overview > :global(.card:last-child) {
 		flex-grow: 3;
 	}

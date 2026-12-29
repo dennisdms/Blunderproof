@@ -25,6 +25,7 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	await views.getByRole('link', { name: 'Stats' }).click();
 	await expect(page.getByLabel('Games the stats cover')).toBeVisible();
 	await expect(time).toHaveValue('rapid');
+	await expect(page.getByRole('region', { name: 'Activity' })).toContainText('in the last year');
 	// Syncing and the settings are the overview's.
 	await expect(page.getByRole('button', { name: 'Sync' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Database settings' })).toHaveCount(0);

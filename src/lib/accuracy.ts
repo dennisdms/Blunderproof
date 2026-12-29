@@ -2,12 +2,12 @@ export type StatsRange = 'latest' | 'week' | 'month' | 'quarter' | 'year' | 'all
 
 /** What the stats on a database's page can cover: the latest games, or those of a time. */
 export const STATS_RANGES: { id: StatsRange; label: string; days?: number }[] = [
+	{ id: 'all', label: 'All time' },
 	{ id: 'latest', label: 'Last 30 games' },
 	{ id: 'week', label: 'Last 7 days', days: 7 },
 	{ id: 'month', label: 'Last 30 days', days: 30 },
 	{ id: 'quarter', label: 'Last 90 days', days: 90 },
-	{ id: 'year', label: 'Last year', days: 365 },
-	{ id: 'all', label: 'All time' }
+	{ id: 'year', label: 'Last year', days: 365 }
 ];
 
 export interface AccuracyPoint {

@@ -22,6 +22,9 @@
 	/* Errors and what deletes: rose, not to be taken for a blunder. */
 	--danger: #ff9eb5;
 
+	/* Games lost, beside games won in the accent. */
+	--lost: #e98a7d;
+
 	/* How good a move was. */
 	--best: #3fb97f;
 	--inaccuracy: #f2b84b;

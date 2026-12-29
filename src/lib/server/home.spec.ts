@@ -32,8 +32,8 @@ describe('streak', () => {
 		expect(s).toMatchObject({ days: 3, today: true, week: 4 });
 		expect(s.calendar).toHaveLength((WEEKS - 1) * 7 + 6);
 		expect(new Date(`${s.calendar[0].day}T00:00`).getDay()).toBe(1);
-		expect(s.calendar.at(-1)).toEqual({ day: '2026-12-26', moves: 1 });
-		expect(s.calendar.at(-2)).toEqual({ day: '2026-12-25', moves: 2 });
+		expect(s.calendar.at(-1)).toEqual({ day: '2026-12-26', count: 1 });
+		expect(s.calendar.at(-2)).toEqual({ day: '2026-12-25', count: 2 });
 	});
 
 	it('isn’t lost until a whole day is missed', () => {

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import AccuracyChart from './AccuracyChart.svelte';
+	import Activity from './Activity.svelte';
+	import Numbers from './Numbers.svelte';
 	import Openings from './Openings.svelte';
 
-	/** The Stats side of a database's page: what its player opens with, and how accurate they are. */
+	/** The Stats side of a database's page: simple numbers, when its player plays, how accurate they are, and what they open with. */
 	interface Props {
 		databaseId: string;
 		player: string;
@@ -14,11 +16,13 @@
 	}
 	let { databaseId, player, stats, time, href }: Props = $props();
 
-	const { range, accuracy, openings } = $derived(stats);
+	const { range, numbers, activity, accuracy, openings } = $derived(stats);
 	const average = $derived(accuracy.reduce((sum, g) => sum + g.accuracy, 0) / accuracy.length);
 </script>
 
-{#key databaseId}<Openings trees={openings} {range} {player} />{/key}
+<Numbers {numbers} {range} />
+
+<Activity days={activity} />
 
 <section class="card" aria-labelledby="accuracy">
 	<header>
@@ -32,17 +36,16 @@
 		{#if accuracy.length > 1}
 			{#key `${databaseId} ${range} ${time}`}<AccuracyChart games={accuracy} {href} />{/key}
 		{/if}
-	{:else if range !== 'latest'}
+	{:else if range !== 'latest' && range !== 'all'}
 		<p class="muted">No analysed games in this time.</p>
 	{:else}
 		<p class="muted">Analyse games to see how accurate {player} plays, game by game.</p>
 	{/if}
 </section>
 
+{#key databaseId}<Openings {openings} />{/key}
+
 <style>
-	.card {
-		align-self: start;
-	}
 	.average {
 		font-size: var(--text-s);
 	}

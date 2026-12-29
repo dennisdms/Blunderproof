@@ -1,9 +1,10 @@
-import type { Color } from 'chessops/types';
+import { Chess } from 'chessops/chess';
+import { parseSan } from 'chessops/san';
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { STATS_RANGES, type StatsRange } from '../accuracy';
 import { lastPosition } from '../games';
-import { OPENING_PLIES, openingTree, type OpeningTree } from '../opening-tree';
 import { resultFor, timeClass, type GameResult, type TimeClass } from '../targets';
+import { calendarOf, countDays, daysAgo } from './days';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game } from './db/schema';
 import { gamesOf, playerSide } from './games';
@@ -11,11 +12,13 @@ import { openingAt } from './openings';
 
 /*
  * What a database's page says about its games together: rating and accuracy over time, results,
- * and the moves they open with.
+ * the openings they play, and simple numbers.
  */
 
 /** How many of the latest games stats cover, when no time is asked for. */
 const RECENT = 30;
+/** How many weeks activity covers, this one included: a year, from a Monday. */
+export const ACTIVITY_WEEKS = 53;
 const DAY_MS = 86_400_000;
 
 const playedAt = sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`;
@@ -53,8 +56,23 @@ export function withBoards<T extends { gameId: string }>(db: Db, games: T[]) {
 	return games.map((g) => ({ ...g, ...boards.get(g.gameId)! }));
 }
 
-/** How each game opened, as far as the tree of openings goes. */
-const firstMoves = remembered((moves) => moves.slice(0, OPENING_PLIES));
+/** How many moves deep openings are looked for, White's and Black's each counting. */
+const OPENING_PLIES = 20;
+/** How many openings stats list. */
+const TOP_OPENINGS = 5;
+
+/** The last opening each game reached, by name, e.g. "Sicilian Defense: Najdorf Variation, English Attack". */
+const openingNames = remembered((moves) => {
+	const pos = Chess.default();
+	let name: string | undefined;
+	for (const san of moves.slice(0, OPENING_PLIES)) {
+		const move = parseSan(pos, san);
+		if (!move) break;
+		pos.play(move);
+		name = openingAt(pos)?.name ?? name;
+	}
+	return name;
+});
 
 /** Keeps to games played in a range's time; the latest games are for the query to count. */
 function within(range: StatsRange, now: Date) {
@@ -102,7 +120,57 @@ export function accuracyOver(
 	return (range === 'latest' ? all.slice(0, RECENT) : all).reverse();
 }
 
-/** What the player's finished games of a range opened with, as a tree of moves for each color. */
+/** The player's finished games of a range, latest first. */
+function finishedGames(
+	db: Db,
+	databaseId: string,
+	player: string,
+	range: StatsRange,
+	controls: string[] | undefined,
+	now: Date
+) {
+	const games = db
+		.select({
+			id: game.id,
+			white: game.white,
+			black: game.black,
+			whiteElo: game.whiteElo,
+			blackElo: game.blackElo,
+			result: game.result,
+			timeControl: game.timeControl,
+			/** Full moves, a last one by White alone included. */
+			moves: sql<number>`(json_array_length(${game.moves}) + 1) / 2`,
+			lastMove: sql<string | null>`json_extract(${game.moves}, '$[#-1]')`,
+			/** The PGN's tags, without its moves. */
+			tags: sql<string>`substr(${game.pgn}, 1, instr(${game.pgn}, char(10) || char(10)))`
+		})
+		.from(databaseGame)
+		.innerJoin(game, eq(game.id, databaseGame.gameId))
+		.where(and(gamesOf(databaseId, controls), within(range, now)))
+		.orderBy(desc(playedAt))
+		.all();
+	const finished = games.flatMap((g) => {
+		const side = playerSide(g, player);
+		const result = resultFor(g.result, side);
+		return result ? [{ ...g, side, result }] : [];
+	});
+	return range === 'latest' ? finished.slice(0, RECENT) : finished;
+}
+
+export interface Tally extends Record<GameResult, number> {
+	games: number;
+	/** The share of games won with each color, from 0 to 1, where there are any. */
+	white?: number;
+	black?: number;
+}
+
+export interface OpeningStats extends Tally {
+	name: string;
+	/** The same for each of its variations; those without a name have none. */
+	variations: (Tally & { name?: string })[];
+}
+
+/** The openings the player's finished games of a range went into most, and how they went. */
 export function openingsOf(
 	db: Db,
 	databaseId: string,
@@ -110,36 +178,102 @@ export function openingsOf(
 	range: StatsRange = 'all',
 	controls?: string[],
 	now = new Date()
-): Record<Color, OpeningTree> {
-	const games = db
-		.select({
-			id: game.id,
-			white: game.white,
-			black: game.black,
-			result: game.result
-		})
-		.from(databaseGame)
-		.innerJoin(game, eq(game.id, databaseGame.gameId))
-		.where(and(gamesOf(databaseId, controls), within(range, now)))
-		.orderBy(desc(playedAt))
-		.all();
-	const moves = firstMoves(
+): OpeningStats[] {
+	const games = finishedGames(db, databaseId, player, range, controls, now);
+	const names = openingNames(
 		db,
 		games.map((g) => g.id)
 	);
-	const finished = games.flatMap((g) => {
-		const side = playerSide(g, player);
-		const result = resultFor(g.result, side);
-		const sans = moves.get(g.id);
-		return result && sans?.length ? [{ side, result, sans }] : [];
+	const named = games.flatMap((g) => {
+		const [name, variation] = names.get(g.id)?.split(/[:,]\s+/) ?? [];
+		return name ? [{ ...g, name, variation }] : [];
 	});
-	const covered = range === 'latest' ? finished.slice(0, RECENT) : finished;
-	const tree = (side: Color) =>
-		openingTree(
-			covered.filter((g) => g.side === side),
-			(pos) => openingAt(pos)?.name
-		);
-	return { white: tree('white'), black: tree('black') };
+	type Named = (typeof named)[number];
+	const tally = (through: Named[]): Tally => {
+		const count = (result: GameResult, of = through) =>
+			of.filter((g) => g.result === result).length;
+		const share = (side: Named['side']) => {
+			const own = through.filter((g) => g.side === side);
+			return own.length ? count('won', own) / own.length : undefined;
+		};
+		return {
+			games: through.length,
+			won: count('won'),
+			drawn: count('drawn'),
+			lost: count('lost'),
+			white: share('white'),
+			black: share('black')
+		};
+	};
+	/** Grouped by a part of their name, the most played first. */
+	const by = <K>(through: Named[], part: (g: Named) => K) =>
+		[...Map.groupBy(through, part)].sort(([, a], [, b]) => b.length - a.length);
+	return by(named, (g) => g.name)
+		.slice(0, TOP_OPENINGS)
+		.map(([name, own]) => ({
+			name,
+			...tally(own),
+			variations: by(own, (g) => g.variation).map(([variation, through]) => ({
+				name: variation,
+				...tally(through)
+			}))
+		}));
+}
+
+/** How long a game took by its PGN's tags, in ms; not for daily games, which go on for days. */
+function duration(tags: string, timeControl: string | null): number | undefined {
+	if (timeClass(timeControl) === 'daily') return undefined;
+	const tag = (name: string) => tags.match(new RegExp(`\\[${name} "([^"]*)"\\]`))?.[1];
+	const at = (date: string, time: string) =>
+		Date.parse(`${tag(date)?.replaceAll('.', '-')}T${tag(time)}Z`);
+	const ms = at('EndDate', 'EndTime') - at('UTCDate', 'UTCTime');
+	return ms >= 0 && ms < DAY_MS ? ms : undefined;
+}
+
+/** Simple numbers about the player's finished games of a range; nothing without any. */
+export function numbersOf(
+	db: Db,
+	databaseId: string,
+	player: string,
+	range: StatsRange = 'all',
+	controls?: string[],
+	now = new Date()
+) {
+	const games = finishedGames(db, databaseId, player, range, controls, now);
+	if (games.length === 0) return undefined;
+	const won = games.filter((g) => g.result === 'won');
+	const mates = won.filter((g) => g.lastMove?.endsWith('#'));
+	const times = games.flatMap((g) => duration(g.tags, g.timeControl) ?? []);
+	const beaten = won.flatMap((g) => (g.side === 'white' ? g.blackElo : g.whiteElo) ?? []);
+	const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
+	const most = (all: number[]) => all.reduce((a, b) => Math.max(a, b));
+	let row = 0;
+	let streak = 0;
+	for (const g of games) {
+		row = g.result === 'won' ? row + 1 : 0;
+		streak = Math.max(streak, row);
+	}
+	return {
+		averageMoves: sum(games.map((g) => g.moves)) / games.length,
+		averageTime: times.length ? sum(times) / times.length : undefined,
+		totalTime: times.length ? sum(times) : undefined,
+		streak,
+		checkmates: mates.length,
+		fastestCheckmate: mates.length ? -most(mates.map((g) => -g.moves)) : undefined,
+		longest: most(games.map((g) => g.moves)),
+		highestBeaten: beaten.length ? most(beaten) : undefined
+	};
+}
+
+/** How many games were played on each day of the last year; those without a date don't count. */
+export function activityOver(db: Db, databaseId: string, controls?: string[], now = new Date()) {
+	const games = db
+		.select({ at: game.playedAt })
+		.from(databaseGame)
+		.innerJoin(game, eq(game.id, databaseGame.gameId))
+		.where(and(gamesOf(databaseId, controls), gte(game.playedAt, daysAgo(now, ACTIVITY_WEEKS * 7))))
+		.all();
+	return calendarOf(countDays(games.map((g) => g.at!)), ACTIVITY_WEEKS, now);
 }
 
 /** One speed's rating: a point for each day played, with the rating the day ended on. */

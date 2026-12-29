@@ -170,10 +170,9 @@
 	const times = moveTimes(g.clocks, g.timeControl);
 	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
 
-	/** A finished review has nothing to show there once its database is deleted and no game is next. */
-	const hasButtons = $derived(
-		!cancelling && Boolean(status !== 'reviewed' || review.databaseId || data.next)
-	);
+	/** A finished review has no game to open once its database is deleted, and maybe none next. */
+	const canLeave = $derived(!cancelling && Boolean(status === 'inbox' || review.databaseId));
+	const canProceed = $derived(!cancelling && Boolean(status !== 'reviewed' || data.next));
 
 	const tabs = $derived<StudyTab[]>([
 		{
@@ -293,7 +292,7 @@
 	{/if}
 {/snippet}
 
-{#snippet buttons()}
+{#snippet leave()}
 	{#if status === 'inbox'}
 		{#if Object.values(notes).some((n) => n.trim())}
 			<span bind:this={footerEl}>
@@ -312,13 +311,14 @@
 			Open game
 		</a>
 	{/if}
-	<div class="on">
-		{#if status !== 'reviewed'}
-			<button class="primary" onclick={finish} disabled={finishing}>Save</button>
-		{:else if data.next}
-			<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
-		{/if}
-	</div>
+{/snippet}
+
+{#snippet proceed()}
+	{#if status !== 'reviewed'}
+		<button class="primary" onclick={finish} disabled={finishing}>Save</button>
+	{:else if data.next}
+		<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
+	{/if}
 {/snippet}
 
 <Study
@@ -335,7 +335,8 @@
 	widget={noteBox}
 	widgetEmpty={!notes[key]?.trim() && !other}
 	footer={cancelling || problem ? footer : undefined}
-	buttons={hasButtons ? buttons : undefined}
+	leave={canLeave ? leave : undefined}
+	proceed={canProceed ? proceed : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}
@@ -487,11 +488,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-	}
-	/* What goes on from here, at the right end. */
-	.on {
-		display: flex;
-		gap: var(--space-2);
-		margin-left: auto;
 	}
 </style>

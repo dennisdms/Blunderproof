@@ -13,8 +13,8 @@ interface Options {
 	saved: Notes;
 	/** The notes as they are now. */
 	current: () => Notes;
-	/** Sends all of them, and says whether they were saved. */
-	send: (notes: Notes) => Promise<boolean>;
+	/** Sends those that changed, `''` for one that's gone, and says whether they were saved. */
+	send: (changes: Notes) => Promise<boolean>;
 	/** Where the draft is kept, as text; undefined clears it. */
 	draft: { read: () => string | null; write: (text: string | undefined) => void };
 	/** Told whether the last save failed. */
@@ -53,6 +53,21 @@ export class NoteKeeper {
 				.filter(([ply, d]) => d.was === (this.#saved[ply] ?? ''))
 				.map(([ply, d]) => [ply, d.text])
 		);
+	}
+
+	/**
+	 * Takes the notes as the server has them now, which may have changed elsewhere: gives those to
+	 * show instead of ours. Where you've written since, yours stay; during a save they may be older.
+	 */
+	load(notes: Notes): Notes {
+		if (this.#sending || this.#discarded) return {};
+		const mine = new Set(this.#unsaved(this.#saved));
+		const changed = Object.keys({ ...this.#saved, ...notes }).filter(
+			(p) => !mine.has(p) && (notes[p] ?? '') !== (this.#saved[p] ?? '')
+		);
+		const news = Object.fromEntries(changed.map((p) => [p, notes[p] ?? '']));
+		this.#saved = { ...this.#saved, ...news };
+		return news;
 	}
 
 	/** A note was edited: it's saved a moment after the last edit. */
@@ -125,7 +140,13 @@ export class NoteKeeper {
 	#put(): Promise<boolean> {
 		const notes = { ...this.#o.current() };
 		const before = this.#sending?.done;
-		const sent = this.#o.send(notes);
+		// Only what changed, so notes written elsewhere meanwhile stay. A save under way may have
+		// changed what's back to how it was, so what differs from that goes along.
+		const changed = [
+			...this.#unsaved(this.#saved),
+			...(this.#sending ? this.#unsaved(this.#sending.notes) : [])
+		];
+		const sent = this.#o.send(Object.fromEntries(changed.map((p) => [p, notes[p] ?? ''])));
 		const done = (async () => {
 			await before;
 			const ok = await sent;

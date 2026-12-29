@@ -16,8 +16,8 @@ Settings come from environment variables; see `.env.example`.
 
 ## AI clients (MCP)
 
-The app serves an MCP server at `/mcp` with tools to list, create, edit and delete decks and their
-lines. Turn on **MCP** in Settings and run the command it shows, then `/mcp` in Claude Code to
+The app serves an MCP server at `/mcp` with tools for everything it does: decks and practice, game
+databases, analysis and reviews, engines and settings, all but MCP itself. Turn on **MCP** in Settings and run the command it shows, then `/mcp` in Claude Code to
 authenticate: your browser opens Blunderproof, where you click **Connect**. Settings lists the
 connected apps, to disconnect them.
 

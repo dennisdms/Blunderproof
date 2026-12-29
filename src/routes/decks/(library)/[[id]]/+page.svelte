@@ -8,6 +8,6 @@
 {#if data.deck && data.stats}
 	<!-- Each deck starts afresh: its first position, nothing being renamed or deleted. -->
 	{#key data.deck.id}
-		<DeckEditor deck={data.deck} stats={data.stats} at={data.at} engines={data.engines} {form} />
+		<DeckEditor deck={data.deck} stats={data.stats} engines={data.engines} {form} />
 	{/key}
 {/if}

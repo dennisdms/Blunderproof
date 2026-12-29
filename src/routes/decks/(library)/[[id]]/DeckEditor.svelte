@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import Study from '#lib/components/Study.svelte';
+	import { DeckKeeper, type SaveResult, type TreeEdit } from '#lib/deck-keeper.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import San from '#lib/components/San.svelte';
 	import type { Shape } from '#lib/shapes.js';
@@ -10,8 +13,10 @@
 		addMove,
 		deleteNode,
 		nodeAt,
+		pathAlong,
 		positionAt,
 		promote,
+		sansAt,
 		setComment,
 		setShapes,
 		type MoveNode,
@@ -29,26 +34,38 @@
 	interface Props {
 		deck: Deck;
 		stats: DeckStats;
-		/** When the server read the deck. */
-		at: number;
 		engines: EngineRef[];
 		form: PageProps['form'];
 	}
-	let { deck, stats: loaded, at, engines, form }: Props = $props();
+	let { deck, stats: loaded, engines, form }: Props = $props();
 	const onstats = getStatsListener();
 
-	// Local edits win until the server sends a newer tree (e.g. after an import). An older one can
-	// come later: links load their page when pointed at, which may be before the last edits.
 	// svelte-ignore state_referenced_locally
 	let tree = $state.raw<Tree>(deck.tree);
 	// svelte-ignore state_referenced_locally
 	let stats = $state.raw(loaded);
-	let saving = 0;
-	let savedAt = 0;
+	/** An edit couldn't be kept: what it was on is gone. */
+	let dropped = $state(false);
+	// svelte-ignore state_referenced_locally
+	const keeper = new DeckKeeper({
+		tree: deck.tree,
+		version: deck.version,
+		send,
+		onchange: (next, lost) => {
+			// Stay on the move that's selected, or as near to it as the deck still goes.
+			path = pathAlong(next, sansAt(tree, valid));
+			tree = next;
+			dropped ||= lost;
+		},
+		onstatus: (s) => (status = s)
+	});
+	// Edits win over what the server sends until it has them. Older copies come too: links load
+	// their page when pointed at, which may be before the last edits.
 	$effect.pre(() => {
-		if (at <= savedAt || saving > 0) return;
-		tree = deck.tree;
-		stats = loaded;
+		const [next, version, nextStats] = [deck.tree, deck.version, loaded];
+		untrack(() => {
+			if (keeper.load(next, version)) stats = nextStats;
+		});
 	});
 	let path = $state<Path>([]);
 	let status = $state<'saved' | 'saving' | 'error'>('saved');
@@ -92,35 +109,40 @@
 	});
 	const toPlay = $derived(position.pos.turn === 'white' ? 'White' : 'Black');
 
-	async function save(next: Tree) {
-		tree = next;
-		status = 'saving';
-		saving++;
+	async function send(next: Tree, version: number): Promise<SaveResult | undefined> {
 		try {
 			const res = await fetch(`/decks/${deck.id}/tree`, {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(next)
+				body: JSON.stringify({ tree: next, version })
 			});
-			if (!res.ok) throw new Error(String(res.status));
-			const saved = (await res.json()) as { stats: DeckStats; at: number };
-			savedAt = Math.max(savedAt, saved.at);
-			stats = saved.stats;
-			status = 'saved';
+			if (!res.ok && res.status !== 409) return undefined;
+			const answer = (await res.json()) as { stats: DeckStats; version: number; tree: Tree };
+			stats = answer.stats;
 			onstats(deck.id, stats);
+			return res.ok ? { version: answer.version } : { newer: answer };
 		} catch {
-			status = 'error';
-		} finally {
-			saving--;
+			return undefined;
 		}
 	}
 
+	/** Changes the selected move and saves the deck. */
+	function change(edit: TreeEdit) {
+		dropped = false;
+		tree = keeper.edit(valid, edit);
+	}
+
 	function play(move: Move) {
-		const result = addMove(tree, valid, move);
-		path = result.path;
-		if (result.tree !== tree) void save(result.tree);
+		const played = addMove(tree, valid, move);
+		if (nodeAt(played.tree, valid).children.length > node.children.length) {
+			change((t, p) => addMove(t, p, move).tree);
+		}
+		path = played.path;
 	}
 </script>
+
+<!-- An app connected over MCP, or another window, may have changed the deck meanwhile. -->
+<svelte:window onfocus={() => void invalidateAll()} />
 
 {#snippet head()}
 	<div class="head">
@@ -128,12 +150,14 @@
 		<h2>{deck.name}</h2>
 		<div class="meta">
 			{#if total > 0}<span class="learned">{total - stats.unseen} of {total} learned</span>{/if}
-			<span class="status" class:error={status === 'error'} role="status">
+			<span class="status" class:error={status === 'error' || dropped} role="status">
 				{status === 'saving'
 					? 'Saving…'
 					: status === 'error'
 						? 'Not saved. Check the connection and try again.'
-						: 'Saved'}
+						: dropped
+							? 'That line is gone'
+							: 'Saved'}
 			</span>
 		</div>
 		{#if stats.due + stats.newToday > 0}
@@ -152,13 +176,16 @@
 				aria-label="Comment on {selected.san}"
 				placeholder="Comment on {selected.san}"
 				value={selected.comment ?? ''}
-				onchange={(e) => void save(setComment(tree, valid, e.currentTarget.value))}></textarea>
+				onchange={(e) => {
+					const text = e.currentTarget.value;
+					change((t, p) => setComment(t, p, text));
+				}}></textarea>
 		{/key}
 		<p class="muted hint">
 			Right-click the board to draw an arrow or highlight a square; hold Shift, Alt or both for
 			other colors.
 			{#if selected.shapes?.length}
-				<button class="link" onclick={() => void save(setShapes(tree, valid, []))}>
+				<button class="link" onclick={() => change((t, p) => setShapes(t, p, []))}>
 					Clear shapes
 				</button>
 			{/if}
@@ -178,7 +205,7 @@
 	{tabs}
 	bind:tab
 	shapes={selected?.shapes}
-	onshapes={selected ? (shapes: Shape[]) => void save(setShapes(tree, valid, shapes)) : undefined}
+	onshapes={selected ? (shapes: Shape[]) => change((t, p) => setShapes(t, p, shapes)) : undefined}
 	onmove={play}
 >
 	{#snippet caption()}
@@ -207,9 +234,9 @@
 				<button
 					disabled={valid[valid.length - 1] === 0}
 					onclick={() => {
-						const result = promote(tree, valid);
-						path = result.path;
-						void save(result.tree);
+						const to = promote(tree, valid).path;
+						change((t, p) => promote(t, p).tree);
+						path = to;
 					}}
 				>
 					Make main line
@@ -218,7 +245,7 @@
 					class="danger"
 					onclick={() => {
 						const parent = valid.slice(0, -1);
-						void save(deleteNode(tree, valid));
+						change(deleteNode);
 						path = parent;
 					}}
 				>

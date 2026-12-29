@@ -1,7 +1,9 @@
 import type { Color } from 'chessops/types';
 import { listAnalyses, prepareReviews, startAnalysis } from './analyses';
+import { getDatabase, hasGame } from './databases';
 import type { Db } from './db/open';
-import { analysisSetup, engineRefs } from './engine-refs';
+import { analysisSetup, searchEngines } from './engine-refs';
+import { getGame, playerSide } from './games';
 import { requestReview, reviewOfGame } from './reviews';
 import { getSetting } from './settings';
 
@@ -10,11 +12,11 @@ import { getSetting } from './settings';
  * A game with a review keeps it. Answers with the review to go to once it's ready, or why it
  * can't be reviewed; with neither, it's being prepared.
  */
-export async function startReview(
+async function startReview(
 	db: Db,
 	r: { gameId: string; databaseId: string; side: Color; engine: string }
 ): Promise<{ id?: string; error?: string }> {
-	const engines = (await engineRefs()).filter((e) => e.kind === 'search');
+	const engines = await searchEngines();
 	const had = reviewOfGame(db, r.gameId);
 	if (had && had.status !== 'waiting') return { id: had.id };
 	const analyses = listAnalyses(db, r.gameId);
@@ -38,4 +40,12 @@ export async function startReview(
 	else if (!analysed)
 		startAnalysis(db, analysisSetup, r.gameId, engine!, getSetting(db, 'analysisDepth'));
 	return {};
+}
+
+/** Reviews one of a database's games, as its player; undefined if it doesn't have the game. */
+export async function reviewGame(db: Db, databaseId: string, gameId: string, engine: string) {
+	const database = getDatabase(db, databaseId);
+	if (!database || !hasGame(db, database.id, gameId)) return undefined;
+	const side = playerSide(getGame(db, gameId, database.username)!, database.username);
+	return startReview(db, { gameId, databaseId, side, engine });
 }

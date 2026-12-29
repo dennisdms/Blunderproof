@@ -17,14 +17,11 @@ import type { Actions, PageServerLoad } from './$types';
 /** The deck asked for, or without one the first: `/decks` opens on it. */
 export const load: PageServerLoad = async ({ params }) => {
 	const engines = await engineRefs();
-	const at = Date.now();
 	const deck = params.id ? getDeck(db(), params.id) : firstDeck(db());
 	if (params.id && !deck) error(404, 'Deck not found');
 	return {
 		deck,
 		stats: deck && deckStats(db(), deck),
-		/** When the deck was read, so the editor can tell a copy older than its own edits. */
-		at,
 		engines
 	};
 };

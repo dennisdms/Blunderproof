@@ -6,6 +6,7 @@ import { analysis, database } from './db/schema';
 import { storeGames } from './games';
 import {
 	cancel,
+	changeNotes,
 	deleteReview,
 	finish,
 	getReview,
@@ -20,7 +21,6 @@ import {
 	reviewOfGame,
 	reviewsOfGame,
 	reviewsToPrepare,
-	setNotes,
 	setTarget
 } from './reviews';
 
@@ -176,10 +176,10 @@ describe('reviews', () => {
 
 	it('cancels a review under way, throwing its notes away, but never a finished one', () => {
 		const { db, id } = setup();
-		setNotes(db, id, { 0: 'Too fast.', 4: 'Oops.' });
+		changeNotes(db, id, { 0: 'Too fast.', 4: 'Oops.' });
 		cancel(db, id);
 		expect(getReview(db, id)).toMatchObject({ status: 'inbox', notes: {} });
-		setNotes(db, id, { 4: 'Oops.' });
+		changeNotes(db, id, { 4: 'Oops.' });
 		finish(db, id);
 		cancel(db, id);
 		expect(getReview(db, id)!.notes).toEqual({ 4: 'Oops.' });
@@ -188,7 +188,7 @@ describe('reviews', () => {
 	it('lists finished reviews with their notes, and finds them by opponent or note', () => {
 		const { db, id } = setup();
 		// Keys out of order: the first note is the earliest in the game.
-		setNotes(db, id, { '10': 'Lost already.', '4': 'I missed the KNIGHT.' });
+		changeNotes(db, id, { '10': 'Lost already.', '4': 'I missed the KNIGHT.' });
 		finish(db, id);
 		expect(listReviewed(db)).toEqual([
 			expect.objectContaining({ id, notes: 2, firstNote: 'I missed the KNIGHT.' })
@@ -205,7 +205,7 @@ describe('reviews', () => {
 
 	it('counts notes written with the engine apart, and finds those too', () => {
 		const { db, id, gameId } = setup();
-		setNotes(db, id, { '4e': 'Loses to Nxh4.', '4': 'Looked active.', '5e': 'Of course.' });
+		changeNotes(db, id, { '4e': 'Loses to Nxh4.', '4': 'Looked active.', '5e': 'Of course.' });
 		finish(db, id);
 		const counts = { id, notes: 3, engineNotes: 2 };
 		expect(listReviewed(db, { text: 'nxh4' })).toEqual([
@@ -219,7 +219,7 @@ describe('reviews', () => {
 		ready(db, id, []);
 		expect(getReview(db, id)!.status).toBe('reviewed');
 		expect(listReviewed(db)).toEqual([]);
-		setNotes(db, id, { '0': 'A quiet game.' });
+		changeNotes(db, id, { '0': 'A quiet game.' });
 		expect(listReviewed(db)).toEqual([
 			expect.objectContaining({ id, targets: 0, notes: 1, firstNote: 'A quiet game.' })
 		]);
@@ -275,10 +275,10 @@ describe('reviews', () => {
 
 	it('cancels reviewing a game again, leaving only the review before', () => {
 		const { db, id, gameId } = setup();
-		setNotes(db, id, { 4: 'Oops.' });
+		changeNotes(db, id, { 4: 'Oops.' });
 		finish(db, id);
 		const again = reviewAgain(db, id)!;
-		setNotes(db, again, { 4: 'Again.' });
+		changeNotes(db, again, { 4: 'Again.' });
 		expect(cancel(db, again)).toBe(id);
 		expect(inboxCount(db)).toBe(0);
 		expect(reviewsOfGame(db, gameId)).toEqual([expect.objectContaining({ id, notes: 1 })]);
@@ -289,7 +289,7 @@ describe('reviews', () => {
 		// While it's under way, that review is the one to go to.
 		expect(reviewAgain(db, id)).toBe(id);
 		const t = getReview(db, id)!.targets[0];
-		setNotes(db, id, { 4: 'Thought it was safe.' });
+		changeNotes(db, id, { 4: 'Thought it was safe.' });
 		setTarget(db, id, t.id, {
 			refutation: 'solved',
 			better: 'solved',

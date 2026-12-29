@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Color } from 'chessops/types';
 import type { ParsedGame } from '../games';
-import { timeClass, type TimeClass } from '../targets';
+import { timeClass, type GameResult, type TimeClass } from '../targets';
 import type { Db } from './db/open';
-import { analysis, databaseGame, game, review, type GameRow } from './db/schema';
+import { analysis, database, databaseGame, game, review, type GameRow } from './db/schema';
 
 export const PAGE_SIZE = 25;
 
@@ -95,13 +95,42 @@ export interface GameFilter {
 	/** Only games at these time controls. */
 	controls?: string[];
 	page?: number;
+	/** Only those that went this way for the player. */
+	result?: GameResult;
+	/** Only those against someone with this in their name. */
+	opponent?: string;
+	/** Only those played from, and before, these times. */
+	from?: Date;
+	before?: Date;
 	/** The engine whose analysis to show, when a game has several. */
 	engine?: string | null;
 }
 
+/** What a filter asks of a database's games, `player` being whose results they are. */
+function filtered(databaseId: string, player: string, f: GameFilter) {
+	const name = player.toLowerCase();
+	// As `playerSide` has it.
+	const black = sql`(lower(${game.black}) = ${name} and lower(${game.white}) <> ${name})`;
+	const result =
+		f.result &&
+		{
+			won: sql`${game.result} = case when ${black} then '0-1' else '1-0' end`,
+			lost: sql`${game.result} = case when ${black} then '1-0' else '0-1' end`,
+			drawn: eq(game.result, '1/2-1/2')
+		}[f.result];
+	const opponent = sql`lower(case when ${black} then ${game.white} else ${game.black} end)`;
+	return and(
+		gamesOf(databaseId, f.controls),
+		result,
+		f.opponent ? sql`instr(${opponent}, ${f.opponent.toLowerCase()}) > 0` : undefined,
+		f.from && gte(game.playedAt, f.from),
+		f.before && lt(game.playedAt, f.before)
+	);
+}
+
 /** A database's games newest first, a page at a time, each seen from its player's side. */
 export function listGames(db: Db, databaseId: string, player: string, filter: GameFilter = {}) {
-	const where = gamesOf(databaseId, filter.controls);
+	const where = filtered(databaseId, player, filter);
 	const page = Math.max(1, filter.page ?? 1);
 	const rows = db
 		.select({
@@ -215,6 +244,16 @@ export function getGame(db: Db, id: string, player: string) {
 	const g = db.select().from(game).where(eq(game.id, id)).get();
 	return g && { ...g, side: sideOf(g, player), link: g.key.startsWith('http') ? g.key : null };
 }
+
+/** The databases that have a game, your own first. */
+export const databasesOf = (db: Db, gameId: string) =>
+	db
+		.select({ id: database.id, name: database.name, username: database.username })
+		.from(databaseGame)
+		.innerJoin(database, eq(database.id, databaseGame.databaseId))
+		.where(eq(databaseGame.gameId, gameId))
+		.orderBy(desc(database.mine), asc(database.createdAt))
+		.all();
 
 export const setSide = (db: Db, id: string, side: Color) =>
 	db.update(game).set({ side }).where(eq(game.id, id)).run();

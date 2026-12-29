@@ -307,8 +307,18 @@ export function getReview(db: Db, id: string) {
 	return { ...r, targets, evals: a?.status === 'done' ? a.evals : undefined };
 }
 
-export const setNotes = (db: Db, id: string, notes: Notes) =>
-	db.update(review).set({ notes }).where(eq(review.id, id)).run();
+/** Changes some of a review's notes, deleting empty ones; the others stay. Whether there's such a review. */
+export function changeNotes(db: Db, id: string, changes: Notes): boolean {
+	return db.transaction((tx) => {
+		const r = tx.select({ notes: review.notes }).from(review).where(eq(review.id, id)).get();
+		if (!r) return false;
+		const notes = Object.fromEntries(
+			Object.entries({ ...r.notes, ...changes }).filter(([, note]) => note.trim())
+		);
+		tx.update(review).set({ notes }).where(eq(review.id, id)).run();
+		return true;
+	});
+}
 
 export interface TargetResult {
 	refutation: Outcome | null;

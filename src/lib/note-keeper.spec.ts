@@ -81,7 +81,7 @@ describe('NoteKeeper', () => {
 		const t = setup({ 2: 'old' });
 		t.write(1, 'a');
 		void t.keeper.close();
-		expect(t.sent).toEqual([{ 1: 'a', 2: 'old' }]);
+		expect(t.sent).toEqual([{ 1: 'a' }]);
 		await t.answer(false);
 		await vi.advanceTimersByTimeAsync(20_000);
 		expect(t.sent).toHaveLength(1);
@@ -104,6 +104,15 @@ describe('NoteKeeper', () => {
 		expect(t.draft()).toBeNull();
 	});
 
+	it('sends a note that’s back to how it was while a save changes it', async () => {
+		const t = setup({ 1: 'a', 2: 'old' });
+		t.write(1, 'ab');
+		await vi.advanceTimersByTimeAsync(500);
+		t.write(1, 'a');
+		t.keeper.flush();
+		expect(t.sent).toEqual([{ 1: 'ab' }, { 1: 'a' }]);
+	});
+
 	it('saves nothing more once discarded, unless resumed', async () => {
 		const t = setup();
 		t.write(1, 'a');
@@ -120,6 +129,21 @@ describe('NoteKeeper', () => {
 		t.keeper.resume();
 		await vi.advanceTimersByTimeAsync(500);
 		expect(t.sent).toHaveLength(2);
+	});
+
+	it('takes notes changed elsewhere, but not over yours', async () => {
+		const t = setup({ 1: 'a', 2: 'b' });
+		t.write(1, 'mine');
+		expect(t.keeper.load({ 1: 'theirs', 2: 'theirs', 3: 'new' })).toEqual({
+			2: 'theirs',
+			3: 'new'
+		});
+		t.write(2, 'theirs');
+		t.write(3, 'new');
+		await vi.advanceTimersByTimeAsync(500);
+		expect(t.sent).toEqual([{ 1: 'mine' }]);
+		// What the server had during a save may be from before it.
+		expect(t.keeper.load({ 1: 'a' })).toEqual({});
 	});
 
 	it('ignores a draft it can’t read', () => {

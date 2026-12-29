@@ -84,6 +84,25 @@ export function sansAt(tree: Tree, path: Path): string[] {
 	return sans;
 }
 
+/** The path of a line given by its SANs, if the tree has it. */
+export function pathOf(tree: Tree, sans: string[]): Path | undefined {
+	const path = pathAlong(tree, sans);
+	return path.length === sans.length ? path : undefined;
+}
+
+/** The path as far along a line as the tree goes. */
+export function pathAlong(tree: Tree, sans: string[]): Path {
+	const path: Path = [];
+	let node: Tree | MoveNode = tree;
+	for (const san of sans) {
+		const i: number = node.children.findIndex((c) => c.san === san);
+		if (i === -1) break;
+		path.push(i);
+		node = node.children[i];
+	}
+	return path;
+}
+
 const clone = (tree: Tree): Tree => structuredClone(tree);
 
 /** Adds `move` after `path`, reusing an existing child with the same move. Returns the new tree and the move's path. */

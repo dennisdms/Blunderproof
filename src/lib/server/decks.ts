@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { openingFen, type Tree } from '../tree';
 import { deckStats, startOfDay, syncCards } from './cards';
 import type { Db } from './db/open';
@@ -51,9 +51,19 @@ export const setNewPerDay = (db: Db, id: string, newPerDay: number) =>
 export const passDeck = (db: Db, id: string, now = new Date()) =>
 	db.update(deck).set({ passedAt: now }).where(eq(deck.id, id)).run();
 
-export function saveTree(db: Db, id: string, tree: Tree) {
-	const saved = db.update(deck).set({ tree }).where(eq(deck.id, id)).returning().get();
+/**
+ * Saves a deck's tree, and gives its new version. With `from`, only if that's still the version
+ * the deck is at: otherwise it changed since, and nothing is saved.
+ */
+export function saveTree(db: Db, id: string, tree: Tree, from?: number): number | undefined {
+	const saved = db
+		.update(deck)
+		.set({ tree, version: sql`${deck.version} + 1` })
+		.where(and(eq(deck.id, id), from === undefined ? undefined : eq(deck.version, from)))
+		.returning()
+		.get();
 	if (saved) syncCards(db, saved);
+	return saved?.version;
 }
 
 export const deleteDeck = (db: Db, id: string) => db.delete(deck).where(eq(deck.id, id)).run();

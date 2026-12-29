@@ -19,6 +19,8 @@ export const deck = sqliteTable('deck', {
 	name: text('name').notNull(),
 	color: text('color', { enum: ['white', 'black'] }).notNull(),
 	tree: text('tree', { mode: 'json' }).$type<Tree>().notNull().default({ children: [] }),
+	/** Goes up each time the tree is saved, to tell when it changed since you loaded it. */
+	version: integer('version').notNull().default(0),
 	newPerDay: integer('new_per_day').notNull().default(20),
 	/** When you last passed on practicing it: it's out of the Inbox for the rest of that day. */
 	passedAt: integer('passed_at', { mode: 'timestamp_ms' }),

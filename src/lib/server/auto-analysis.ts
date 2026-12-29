@@ -3,7 +3,7 @@ import { dropAutomatic, queueAutomatic } from './analyses';
 import { getDatabase, setAutomation } from './databases';
 import type { Db } from './db/open';
 import { analysis, databaseGame, game } from './db/schema';
-import { analysisSetup, engineRefs } from './engine-refs';
+import { analysisSetup, engineRefs, searchEngine } from './engine-refs';
 import { playerSide } from './games';
 import { requestReview } from './reviews';
 import { getSetting } from './settings';
@@ -42,15 +42,20 @@ export async function analyseImported(
 
 /**
  * Sets what a database does with games syncs add. With neither analysing nor reviewing, the
- * analyses it queued are dropped.
+ * analyses it queued are dropped. Either needs an installed engine; says so when there's none.
  */
-export function setAutomaticAnalysis(
+export async function setAutomaticAnalysis(
 	db: Db,
 	databaseId: string,
 	automation: { analyze: boolean; review: boolean; engine?: string }
-) {
+): Promise<{ error?: string }> {
+	const automatic = automation.analyze || automation.review;
+	if (automatic && !(await searchEngine(automation.engine))) {
+		return { error: 'Pick an installed engine.' };
+	}
 	setAutomation(db, databaseId, automation);
-	if (!automation.analyze && !automation.review) dropAutomatic(db, databaseId);
+	if (!automatic) dropAutomatic(db, databaseId);
+	return {};
 }
 
 /** A database's games, as a subquery. */
@@ -84,7 +89,13 @@ export function gamesToAnalyse(db: Db, databaseId: string, engineId: string) {
  * asked for by hand. Games analysed or queued with it already are left as they are; ones it
  * failed on are tried again.
  */
-export function analyseAll(db: Db, databaseId: string, engine: { id: string; name: string }) {
+export async function analyseAll(
+	db: Db,
+	databaseId: string,
+	engineId: string | undefined
+): Promise<{ error?: string }> {
+	const engine = await searchEngine(engineId);
+	if (!engine) return { error: 'Pick an installed engine.' };
 	const games = gamesOf(db, databaseId);
 	db.delete(analysis)
 		.where(
@@ -97,4 +108,5 @@ export function analyseAll(db: Db, databaseId: string, engine: { id: string; nam
 		.run();
 	const gameIds = games.all().map((g) => g.id);
 	queueAutomatic(db, analysisSetup, databaseId, gameIds, engine, getSetting(db, 'analysisDepth'));
+	return {};
 }

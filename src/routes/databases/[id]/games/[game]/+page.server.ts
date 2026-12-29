@@ -14,7 +14,7 @@ import {
 	reviewsOfGame
 } from '#lib/server/reviews.js';
 import { getSetting } from '#lib/server/settings.js';
-import { startReview } from '#lib/server/start-review.js';
+import { reviewGame } from '#lib/server/start-review.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -56,17 +56,11 @@ export const actions: Actions = {
 	 * A game with a review goes to it.
 	 */
 	review: async ({ params, request }) => {
-		const database = getDatabase(db(), params.id);
-		if (!database || !hasGame(db(), database.id, params.game)) error(404, 'Game not found');
-		const game = getGame(db(), params.game, database.username)!;
-		const { id, error: reviewError } = await startReview(db(), {
-			gameId: game.id,
-			databaseId: database.id,
-			side: playerSide(game, database.username),
-			engine: formText(await request.formData(), 'engine')
-		});
-		if (id) redirect(303, `/review/${id}`);
-		if (reviewError) return fail(400, { reviewError });
+		const engine = formText(await request.formData(), 'engine');
+		const started = await reviewGame(db(), params.id, params.game, engine);
+		if (!started) error(404, 'Game not found');
+		if (started.id) redirect(303, `/review/${started.id}`);
+		if (started.error) return fail(400, { reviewError: started.error });
 	},
 	/** Starts a new review beside the finished ones, or goes to the one under way. */
 	again: ({ params }) => {

@@ -10,22 +10,16 @@ import {
 	ratingsOver,
 	resultsOf
 } from '#lib/server/database-stats.js';
-import {
-	deleteDatabase,
-	getDatabase,
-	hasGame,
-	setAutoSync,
-	setMine
-} from '#lib/server/databases.js';
+import { deleteDatabase, getDatabase, setMine } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
-import { engineRefs } from '#lib/server/engine-refs.js';
+import { searchEngines } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
-import { getGame, listGames, PAGE_SIZE, playerSide, speedsOf } from '#lib/server/games.js';
+import { listGames, PAGE_SIZE, speedsOf } from '#lib/server/games.js';
 import { getSetting } from '#lib/server/settings.js';
 import { source } from '#lib/server/sources/index.js';
-import { startReview } from '#lib/server/start-review.js';
-import { nextSync, requestSync, syncStatus } from '#lib/server/syncs.js';
+import { reviewGame } from '#lib/server/start-review.js';
+import { nextSync, setAutomaticSync, syncStatus } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -49,7 +43,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		db(),
 		games.map((g) => g.id)
 	);
-	const searchers = (await engineRefs()).filter((e) => e.kind === 'search');
+	const searchers = await searchEngines();
 	const usual = [database.analysisEngine, getSetting(db(), 'analysisEngine')];
 	return {
 		database: { ...database, sourceName: source(database.source).name },
@@ -103,42 +97,33 @@ export const actions: Actions = {
 		const engine = formText(data, 'engine');
 		const analyze = data.get('autoAnalyze') === 'on';
 		const review = data.get('autoReview') === 'on';
-		if (
-			(analyze || review) &&
-			!(await engineRefs()).some((e) => e.id === engine && e.kind === 'search')
-		) {
-			return fail(400, { analyzeError: 'Pick an installed engine.' });
-		}
-		setAutomaticAnalysis(db(), params.id, { analyze, review, engine });
+		const { error: analyzeError } = await setAutomaticAnalysis(db(), params.id, {
+			analyze,
+			review,
+			engine
+		});
+		if (analyzeError) return fail(400, { analyzeError });
 	},
 	analyzeAll: async ({ params, request }) => {
-		const id = formText(await request.formData(), 'engine');
-		const engine = (await engineRefs()).find((e) => e.id === id && e.kind === 'search');
-		if (!engine) return fail(400, { analyzeError: 'Pick an installed engine.' });
-		analyseAll(db(), params.id, engine);
+		const engine = formText(await request.formData(), 'engine');
+		const { error: analyzeError } = await analyseAll(db(), params.id, engine);
+		if (analyzeError) return fail(400, { analyzeError });
 	},
 	/** Reviews one of the games, or goes to the review it has. */
 	review: async ({ params, request }) => {
 		const data = await request.formData();
-		const gameId = formText(data, 'game');
-		const database = getDatabase(db(), params.id);
-		if (!database || !hasGame(db(), database.id, gameId)) error(404, 'Game not found');
-		const { id, error: reviewError } = await startReview(db(), {
-			gameId,
-			databaseId: database.id,
-			side: playerSide(getGame(db(), gameId, database.username)!, database.username),
-			engine: formText(data, 'engine')
-		});
-		if (id) redirect(303, `/review/${id}`);
-		if (reviewError) return fail(400, { reviewError });
+		const engine = formText(data, 'engine');
+		const started = await reviewGame(db(), params.id, formText(data, 'game'), engine);
+		if (!started) error(404, 'Game not found');
+		if (started.id) redirect(303, `/review/${started.id}`);
+		if (started.error) return fail(400, { reviewError: started.error });
 	},
 	mine: async ({ params, request }) => {
 		setMine(db(), params.id, (await request.formData()).get('mine') === 'on');
 	},
 	autoSync: async ({ params, request }) => {
 		const on = (await request.formData()).get('autoSync') === 'on';
-		setAutoSync(db(), params.id, on);
-		if (on) requestSync(db(), params.id);
+		setAutomaticSync(db(), params.id, on);
 	},
 	delete: ({ params }) => {
 		deleteDatabase(db(), params.id);

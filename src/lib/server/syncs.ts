@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db/open';
 import { database } from './db/schema';
-import { getDatabase, monthOf, monthsToSync, syncMonth } from './databases';
+import { getDatabase, monthOf, monthsToSync, setAutoSync, syncMonth } from './databases';
 
 /*
  * Syncing databases on the server, one at a time so a source gets one request at a time: when
@@ -61,6 +61,12 @@ export function requestSync(db: Db, id: string, until?: string) {
 	if (running?.id === id || queue.some((r) => r.id === id)) return;
 	queue.push({ id, until });
 	void work(db);
+}
+
+/** Sets whether a database syncs by itself every hour; turned on, it starts with a sync now. */
+export function setAutomaticSync(db: Db, id: string, on: boolean) {
+	setAutoSync(db, id, on);
+	if (on) requestSync(db, id);
 }
 
 async function work(db: Db) {

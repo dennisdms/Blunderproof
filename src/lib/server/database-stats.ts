@@ -62,7 +62,7 @@ const OPENING_PLIES = 20;
 const TOP_OPENINGS = 5;
 
 /** The last opening each game reached, by name, e.g. "Sicilian Defense: Najdorf Variation, English Attack". */
-const openingNames = remembered((moves) => {
+export const openingNames = remembered((moves) => {
 	const pos = Chess.default();
 	let name: string | undefined;
 	for (const san of moves.slice(0, OPENING_PLIES)) {

@@ -175,6 +175,29 @@ test('a deck loaded before the last edits doesn’t undo them', async ({ page })
 	await expectMoves(page, ['e4', 'e5']);
 });
 
+test('a deck open in two windows keeps the moves added in both', async ({ page, context }) => {
+	await createDeck(page, `Two windows ${test.info().repeatEachIndex}`);
+	await play(page, 'e2e4', 'e4');
+	await expect(page.getByText('Saved')).toBeVisible();
+	const other = await context.newPage();
+	await other.goto(page.url());
+	await expectMoves(other, ['e4']);
+	await play(other, 'd2d4', 'd4');
+	await expect(other.getByText('Saved')).toBeVisible();
+
+	// The first window doesn't know yet, and its next move joins the other's.
+	const refused = page.waitForResponse((r) => r.status() === 409);
+	await play(page, 'e7e5', 'e5');
+	await refused;
+	await expect(page.getByText('Saved')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'd4' })).toBeVisible();
+
+	// Coming back to a window shows what changed.
+	await expect(other.getByRole('button', { name: 'e5' })).toHaveCount(0);
+	await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await expect(other.getByRole('button', { name: 'e5' })).toBeVisible();
+});
+
 test('on a phone, the engine rests while the list hides the board', async ({ page }) => {
 	test.setTimeout(60_000);
 	await install(page, 'Fake Stockfish');

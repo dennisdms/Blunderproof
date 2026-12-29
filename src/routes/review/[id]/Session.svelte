@@ -84,7 +84,7 @@
 	const keeper = new NoteKeeper({
 		saved: review.notes,
 		current: () => notes,
-		send: (all) => send(`/review/${review.id}/notes`, 'PUT', all),
+		send: (changes) => send(`/review/${review.id}/notes`, 'PATCH', changes),
 		draft: {
 			read: () => localStorage.getItem(draftKey),
 			write: (text) => {
@@ -120,6 +120,11 @@
 		Object.assign(notes, kept);
 		keeper.changed();
 	});
+	/** Shows notes written elsewhere meanwhile, as by an app connected over MCP. */
+	async function refresh() {
+		await invalidateAll();
+		Object.assign(notes, keeper.load(data.review.notes));
+	}
 	// The page you left for may have loaded before the last note was saved: load it again with it.
 	onDestroy(() => void keeper.close().then((saved) => (saved ? invalidateAll() : undefined)));
 
@@ -204,7 +209,7 @@
 	}
 </script>
 
-<svelte:window onpagehide={() => keeper.flush()} />
+<svelte:window onpagehide={() => keeper.flush()} onfocus={refresh} />
 <svelte:head><title>Review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 <!-- The players are beside the board; this names the page for screen readers. -->

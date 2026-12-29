@@ -14,6 +14,11 @@ const DEFAULTS = {
 	mcp: false
 };
 
+/** The depths analysis can be set to. */
+export const DEPTHS = { min: 8, max: 40 };
+export const isDepth = (depth: number) =>
+	Number.isInteger(depth) && depth >= DEPTHS.min && depth <= DEPTHS.max;
+
 export type Settings = typeof DEFAULTS;
 
 export function getSetting<K extends keyof Settings>(db: Db, key: K): Settings[K] {

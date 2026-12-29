@@ -168,8 +168,8 @@
 	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
 
 	/** A finished review has nothing to show there once its database is deleted and no game is next. */
-	const hasFooter = $derived(
-		Boolean(status !== 'reviewed' || review.databaseId || data.next || problem)
+	const hasButtons = $derived(
+		!cancelling && Boolean(status !== 'reviewed' || review.databaseId || data.next)
 	);
 
 	const tabs = $derived<StudyTab[]>([
@@ -283,33 +283,35 @@
 			</form>
 			<button onclick={() => ask(false)} disabled={deleting} data-focus>Keep reviewing</button>
 		</div>
-	{:else}
-		{#if status === 'inbox'}
-			{#if Object.values(notes).some((n) => n.trim())}
-				<span bind:this={footerEl}>
-					<button onclick={() => ask(true)} data-focus>Cancel</button>
-				</span>
-			{:else}
-				<form method="POST" action="?/cancel" use:enhance={cancel}>
-					<button disabled={deleting}>Cancel</button>
-				</form>
-			{/if}
-		{:else if review.databaseId}
-			<a
-				class="button"
-				href={resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })}
-			>
-				Open game
-			</a>
-		{/if}
-		<div class="on">
-			{#if status !== 'reviewed'}
-				<button class="primary" onclick={finish} disabled={finishing}>Save</button>
-			{:else if data.next}
-				<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
-			{/if}
-		</div>
 	{/if}
+{/snippet}
+
+{#snippet buttons()}
+	{#if status === 'inbox'}
+		{#if Object.values(notes).some((n) => n.trim())}
+			<span bind:this={footerEl}>
+				<button onclick={() => ask(true)} data-focus>Cancel</button>
+			</span>
+		{:else}
+			<form method="POST" action="?/cancel" use:enhance={cancel}>
+				<button disabled={deleting}>Cancel</button>
+			</form>
+		{/if}
+	{:else if review.databaseId}
+		<a
+			class="button"
+			href={resolve('/databases/[id]/games/[game]', { id: review.databaseId, game: g.id })}
+		>
+			Open game
+		</a>
+	{/if}
+	<div class="on">
+		{#if status !== 'reviewed'}
+			<button class="primary" onclick={finish} disabled={finishing}>Save</button>
+		{:else if data.next}
+			<a class="button primary" href={resolve('/review/[id]', { id: data.next })}>Next game</a>
+		{/if}
+	</div>
 {/snippet}
 
 <Study
@@ -325,7 +327,8 @@
 	noted={(p: Path) => notedAt(notes, p.length)}
 	widget={noteBox}
 	widgetEmpty={!notes[key]?.trim() && !other}
-	footer={hasFooter ? footer : undefined}
+	footer={cancelling || problem ? footer : undefined}
+	buttons={hasButtons ? buttons : undefined}
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}

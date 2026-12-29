@@ -21,8 +21,8 @@
 	 * The board and the panel beside it, for every page with a board to play or step through: a page
 	 * picks the tabs and fills the slots, and leaves the layout to this. Laid out like a chess site's
 	 * game view: the board as tall as the window allows, a bar above and below it, and a panel as tall
-	 * as the board with the page's tabs and actions, and a pill of buttons under the board to step through the moves. Given
-	 * engines, an eval bar sits beside the board.
+	 * as the board with the page's tabs and actions, and at its bottom the buttons to step through the
+	 * moves, which a phone has under the board. Given engines, an eval bar sits beside the board.
 	 */
 
 	interface Props {
@@ -62,8 +62,10 @@
 		widget?: Snippet;
 		/** Whether there's nothing in the widget: it's then one line, until it's written in. */
 		widgetEmpty?: boolean;
-		/** The bar at the bottom of the panel. */
+		/** The bar at the bottom of the panel, over the steps, e.g. for a question. */
 		footer?: Snippet;
+		/** The page's buttons: over the panel, in place of `heading`; on a phone, at its bottom. */
+		buttons?: Snippet;
 		/** Each player's bar, over and under the board. It takes the place of `caption`. */
 		player?: Snippet<[Color]>;
 		/** The engines you added, for the Analysis tab and the eval bar. */
@@ -107,6 +109,7 @@
 		widget,
 		widgetEmpty = false,
 		footer,
+		buttons,
 		player,
 		engines,
 		engineId = $bindable(),
@@ -124,7 +127,7 @@
 	/** The bars above and below the board, and the room left below the page. */
 	const BAR = 48;
 	const PLAYER = 44;
-	/** The steps under the board, with the space around them. */
+	/** The steps where they're under the board, with the space around them. */
 	const STEPS = 68;
 	/** The bar above can grow past `BAR` to fit what a page puts there; the board makes room. */
 	let aboveHeight = $state(BAR);
@@ -133,6 +136,8 @@
 	const below = $derived(player ? PLAYER : caption || corner ? BAR : 0);
 	const PANEL_MIN = 300;
 	const STACKED = 760;
+	/** A window this short, e.g. a phone on its side, has no room in the panel for the steps. */
+	const SHORT = 480;
 
 	let study: HTMLElement | undefined = $state();
 	let list: HTMLElement | undefined = $state();
@@ -160,12 +165,13 @@
 	});
 
 	const stacked = $derived(vw > 0 && vw < STACKED);
+	const stepsUnder = $derived(stacked || (vh > 0 && vh <= SHORT));
 	const evalWidth = $derived((engines?.length || stored) && !stacked ? EVAL : 0);
 	const crisp = (px: number) => Math.floor(px / 8) * 8;
 	const board = $derived.by(() => {
 		// On a phone the board spans the screen but for a narrow margin, all of it in view.
 		if (stacked) return crisp(Math.min(room - 16, Math.max(256, vh - top - aboveHeight - 8)));
-		const tall = vh - top - Math.max(BAR, aboveHeight) - below - STEPS - BELOW;
+		const tall = vh - top - Math.max(BAR, aboveHeight) - below - (stepsUnder ? STEPS : 0) - BELOW;
 		const wide = room - evalWidth - GAP - PANEL_MIN;
 		return crisp(Math.max(256, Math.min(tall, wide)));
 	});
@@ -417,7 +423,9 @@
 				/>{/if}
 		</div>
 	{/if}
-	{#if heading}<div class="heading">{@render heading()}</div>{/if}
+	{#if buttons && !stepsUnder}
+		<div class="buttons">{@render buttons()}</div>
+	{:else if heading}<div class="heading">{@render heading()}</div>{/if}
 	<div class="above" bind:offsetHeight={aboveHeight}>
 		{#if topBar}<div class="bar">{@render topBar()}</div>{/if}
 		{@render player?.(color === 'white' ? 'black' : 'white')}
@@ -444,7 +452,7 @@
 			{#if corner}<div class="corner">{@render corner()}</div>{/if}
 		</div>
 	{/if}
-	{@render steps()}
+	{#if stepsUnder}{@render steps()}{/if}
 	<!-- On a phone, the page's actions go right under the board too, so the main flow never needs a
 	     scroll; the moves and notes follow. -->
 	{#if stacked && (widget || actions)}
@@ -562,7 +570,13 @@
 					{@render widget()}
 				</div>
 			{/if}
-			{#if footer}<div class="footer">{@render footer()}</div>{/if}
+			{#if footer || (buttons && stepsUnder)}
+				<div class="footer">
+					{@render footer?.()}
+					{#if stepsUnder}{@render buttons?.()}{/if}
+				</div>
+			{/if}
+			{#if !stepsUnder}{@render steps()}{/if}
 		</div>
 	</div>
 </div>
@@ -615,6 +629,21 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* At the panel's right end, a little smaller to stand clear of it. */
+	.buttons {
+		grid-area: heading;
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		height: 2.75rem;
+		font-size: var(--text-m);
+	}
+	.buttons :global(:is(button, .button)) {
+		height: 2.25rem;
+		min-height: 0;
+		padding-block: 0;
 	}
 	.board {
 		grid-area: board;
@@ -682,6 +711,10 @@
 	/* On a short window the widget gives way before the moves do. */
 	.body.over {
 		min-height: 7.5rem;
+	}
+	/* Nor may a question over the steps push them out. */
+	:where(.panel:has(.footer)) .body.over {
+		min-height: 2.5rem;
 	}
 	.notation {
 		padding: var(--space-2) 0;
@@ -773,6 +806,14 @@
 		margin: var(--space-2) 0;
 		padding: 3px;
 		border-radius: 999px;
+	}
+	/* In the panel, as wide as it is, like its tabs. */
+	.side .steps {
+		flex: none;
+		margin: 0 var(--space-2) var(--space-2);
+	}
+	.side .steps button {
+		flex: 1;
 	}
 	.steps button {
 		width: 4rem;

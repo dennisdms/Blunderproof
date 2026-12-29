@@ -14,9 +14,10 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await expect(page.locator('.moves .mark')).toHaveCount(0);
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
 
-	await analysisOn(page);
+	// Turning analysis on analyses the game with the engine picked.
+	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await page.getByLabel('Engine', { exact: true }).selectOption({ label: 'Fake Stockfish' });
-	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
+	await analysisOn(page);
 	const accuracy = page.getByRole('row', { name: /Accuracy \d+\.\d \d+\.\d/ });
 	// The server analyses one game at a time, so other tests' analyses may go first.
 	await expect(accuracy).toBeVisible({ timeout: 30_000 });

@@ -9,9 +9,10 @@ async function analyse(page: Page, url: string, opponent: string) {
 		.getByRole('row', { name: new RegExp(opponent) })
 		.getByRole('link')
 		.click();
-	await analysisOn(page);
+	// Turning analysis on analyses the game with the engine picked.
+	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await page.getByLabel('Engine', { exact: true }).selectOption({ label: 'Slow Stockfish' });
-	await page.getByRole('button', { name: 'Analyse', exact: true }).click();
+	await analysisOn(page);
 	await expect(page.getByRole('status')).toBeVisible();
 }
 

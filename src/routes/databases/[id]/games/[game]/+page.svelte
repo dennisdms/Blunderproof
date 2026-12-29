@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DeleteReview from '#lib/components/DeleteReview.svelte';
 	import Player from '#lib/components/Player.svelte';
@@ -48,6 +49,16 @@
 	const engineId = $derived(data.searchers.find((e) => e.id === picked)?.id ?? data.engine);
 	/** The analysis with that engine. */
 	const current = $derived(analyses.find(engineId));
+	// Turning analysis on analyses the game too, unless it already is with that engine. Only then, or
+	// when the engine or game changes: one that's cancelled or fails doesn't start over by itself.
+	$effect(() => {
+		void data.game.id;
+		if (!on || !engineId) return;
+		const id = engineId;
+		untrack(() => {
+			if (!current || current.status === 'failed') void analyses.start(id);
+		});
+	});
 	const analysed = $derived(Math.max(0, (current?.evals.length ?? 0) - 1));
 
 	const replayed = $derived(replay(g.moves));
@@ -187,20 +198,14 @@
 				<a href={resolve('/settings')}>Install an engine</a> to analyse the game.
 			</p>
 		{:else}
-			{#if current?.status !== 'done'}
-				<div class="row" class:off={!on} inert={!on}>
-					{#if current?.status === 'queued' || current?.status === 'running'}
-						<span role="status" class="muted">
-							{current.status === 'queued'
-								? 'Waiting for the engine…'
-								: `Analysing move ${analysed} of ${g.moves.length}…`}
-						</span>
-						<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
-					{:else}
-						<button class="primary" onclick={() => engineId && analyses.start(engineId)}>
-							Analyse
-						</button>
-					{/if}
+			{#if on && (current?.status === 'queued' || current?.status === 'running')}
+				<div class="row">
+					<span role="status" class="muted">
+						{current.status === 'queued'
+							? 'Waiting for the engine…'
+							: `Analysing move ${analysed} of ${g.moves.length}…`}
+					</span>
+					<button onclick={() => analyses.cancel(current.engineId)}>Cancel</button>
 				</div>
 			{/if}
 			{#if on && current?.status === 'failed'}<p class="error" role="alert">
@@ -216,9 +221,9 @@
 				current={ply}
 				onselect={(p: number) => (path = mainLine.slice(0, p))}
 			/>
-			{#if on && !current}
+			{#if !on && !current}
 				<p class="muted">
-					Analyse the game for a graph of who was winning, each move’s class and each side’s
+					Turn on Analysis for a graph of who was winning, each move’s class and each side’s
 					accuracy.
 				</p>
 			{/if}
@@ -265,11 +270,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-	}
-	/* Readable, but not for use while analysis is off. */
-	.row.off {
-		filter: grayscale(1);
-		opacity: 0.5;
 	}
 	/* Rows across the whole panel, as in the lists of games and reviews. */
 	.reviews {

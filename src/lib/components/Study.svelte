@@ -8,14 +8,15 @@
 	import type { Shape } from '#lib/shapes.js';
 	import type { NoteKind } from '#lib/notes.js';
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
-	import { between } from '#lib/lines.js';
-	import { nodeAt, positionAt, type Path, type Tree } from '#lib/tree.js';
+	import { between, commonPrefix } from '#lib/lines.js';
+	import { nodeAt, positionAt, sansAt, type Path, type Tree } from '#lib/tree.js';
 	import { engineUci, formatScore, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
 	import AnalysisTab from './AnalysisTab.svelte';
 	import Board, { MOST_STEPS } from './Board.svelte';
 	import EvalBar from './EvalBar.svelte';
 	import MoveTree from './MoveTree.svelte';
+	import San from './San.svelte';
 
 	/*
 	 * The board and the panel beside it, for every page with a board to play or step through: a page
@@ -84,6 +85,8 @@
 		mark?: (path: Path) => Mark | undefined;
 		/** How long a move took, in seconds, for the move list. */
 		spent?: (path: Path) => number | undefined;
+		/** `follow` is a game: moves off it are side lines, and the steps have a way back to it. */
+		game?: boolean;
 	}
 
 	let {
@@ -118,7 +121,8 @@
 		rememberAnalysis = true,
 		evaluation: stored,
 		mark,
-		spent
+		spent,
+		game = false
 	}: Props = $props();
 
 	const GAP = 24;
@@ -247,12 +251,33 @@
 		onselect(to);
 	}
 
+	/** In a side line of a game: the move of the game it left from, and its name. */
+	const left = $derived.by(() => {
+		if (!game || !follow) return undefined;
+		const at = commonPrefix(path, follow);
+		if (at.length === path.length) return undefined;
+		const n = at.length;
+		const name = n
+			? `${Math.ceil(n / 2)}${n % 2 === 1 ? '.' : '…'} ${sansAt(tree, at)[n - 1]}`
+			: 'Start';
+		return { path: at, name };
+	});
+	const comeBack = () => left && go(left.path);
+	function play(move: Move) {
+		// The board leaves the focus where it was. In a note, the keys would then still go there.
+		if (game && document.activeElement instanceof HTMLTextAreaElement)
+			document.activeElement.blur();
+		onmove?.(move);
+	}
+
 	const first = () => path.length > 0 && go([]);
 	const back = () => path.length > 0 && go(path.slice(0, -1));
 	const forward = () => next && go(next);
 	function last() {
 		let p = path;
-		for (let n = nextOf(p); n; n = nextOf(p)) p = n;
+		// A game ends with its last move, not with what was tried after it.
+		const over = (p: Path) => game && !left && p.length === follow?.length;
+		for (let n = nextOf(p); n && !over(p); n = nextOf(p)) p = n;
 		if (p !== path) go(p);
 	}
 
@@ -278,6 +303,8 @@
 		else if (e.key === 'ArrowRight') forward();
 		else if (e.key === 'Home' || e.key === 'ArrowUp') first();
 		else if (e.key === 'End' || e.key === 'ArrowDown') last();
+		// With a menu open, Escape closes that.
+		else if (e.key === 'Escape' && left && !document.querySelector(':popover-open')) comeBack();
 		else return;
 		e.preventDefault();
 	}
@@ -398,6 +425,19 @@
 		<button onclick={back} disabled={path.length === 0} aria-label="Back" title="←">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 		</button>
+		{#if left}
+			<button
+				class="return"
+				onclick={comeBack}
+				aria-label="Back to the game, {left.name}"
+				title="Back to the game (Esc)"
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 0 5-5V5" />
+				</svg>
+				<San san={left.name} />
+			</button>
+		{/if}
 		<button onclick={forward} disabled={!next} aria-label="Forward" title="→">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 		</button>
@@ -438,7 +478,7 @@
 			{preview}
 			{shapes}
 			{onshapes}
-			{onmove}
+			onmove={onmove && play}
 			mark={boardMark}
 		/>
 	</div>
@@ -504,6 +544,7 @@
 							{empty}
 							{mark}
 							{spent}
+							gameLength={game ? follow?.length : undefined}
 						/>
 					</div>
 					{#if content}<div class="notes">{@render content()}</div>{/if}
@@ -867,6 +908,29 @@
 	.steps button:disabled {
 		color: var(--fg-muted);
 		opacity: 0.45;
+	}
+	/* The way back to the game, amid the steps while the board is off it. */
+	.steps .return,
+	.side .steps .return {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		width: auto;
+		padding: 0 var(--space-4);
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: var(--text-m);
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	/* The steps make room for it, so a phone fits them all. */
+	.steps:has(.return) button:not(.return) {
+		width: 3.25rem;
+	}
+	.steps .return:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--accent) 85%, white);
 	}
 	.steps svg {
 		width: 1.125rem;

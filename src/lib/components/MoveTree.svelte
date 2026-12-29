@@ -27,6 +27,8 @@
 		mark?: (path: Path) => { id: string; label: string; symbol: string } | undefined;
 		/** How long a move took, in seconds, shown at the end of its row like on a chess site. */
 		spent?: (path: Path) => number | undefined;
+		/** For a game: how many moves it has. Any after them are a side line, like others. */
+		gameLength?: number;
 	}
 
 	let {
@@ -39,7 +41,8 @@
 		noted,
 		empty = 'No moves yet. Play the first move on the board.',
 		mark,
-		spent
+		spent,
+		gameLength
 	}: Props = $props();
 
 	/** Children that are shown, with their index in the tree; the first one is drawn as the main line. */
@@ -65,6 +68,10 @@
 		for (let ply = 0; ; ply++) {
 			const shown = shownChildren(node, path);
 			if (shown.length === 0) break;
+			if (ply === gameLength) {
+				rows.push({ kind: 'variations', ply, path, shown });
+				break;
+			}
 			const [main, ...variations] = shown;
 			const at: Ply = { node: main.child, path: [...path, main.i], main: main.i === 0 };
 			if (ply % 2 === 0 || !row) {
@@ -110,6 +117,9 @@
 
 	const currentKey = $derived(current.join(','));
 	const turnAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
+	/** Your moves in a deck that aren't its answer. Nothing in a game is drilled. */
+	const undrilled = (ply: number, main: boolean) =>
+		gameLength === undefined && !main && turnAt(ply) === color;
 </script>
 
 <!--
@@ -131,13 +141,13 @@
 		type="button"
 		class="move"
 		class:current={path.join(',') === currentKey}
-		class:undrilled={!main && turnAt(ply) === color}
+		class:undrilled={undrilled(ply, main)}
 		class:noted={kinds.length > 0}
 		class:drawn
 		data-san={node.san}
 		aria-label={node.san}
 		aria-current={path.join(',') === currentKey ? 'step' : undefined}
-		title={!main && turnAt(ply) === color
+		title={undrilled(ply, main)
 			? 'Alternative: kept, but not drilled'
 			: kinds.length
 				? noteTitle(kinds)

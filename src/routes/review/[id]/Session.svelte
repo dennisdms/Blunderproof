@@ -9,10 +9,12 @@
 	import Study from '#lib/components/Study.svelte';
 	import { gameReport } from '#lib/game-report.js';
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
+	import { commonPrefix } from '#lib/lines.js';
 	import { NoteKeeper } from '#lib/note-keeper.js';
 	import { describeNotes, notedAt, noteKey, type NoteKind, type Notes } from '#lib/notes.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
-	import type { Path } from '#lib/tree.js';
+	import { addMove, type Path, type Tree } from '#lib/tree.js';
+	import type { Move } from 'chessops/types';
 	import type { PageData, SubmitFunction } from './$types';
 
 	/**
@@ -31,7 +33,9 @@
 
 	let path = $state<Path>([]);
 	let tab = $state<Tab>('moves');
-	const ply = $derived(path.length);
+	/** The game's move on the board, or the one a side line left from: notes there are on that. */
+	const ply = $derived(commonPrefix(path, mainLine).length);
+	const inGame = $derived(path.length === ply);
 	const status = $derived(data.review.status);
 	/** The game was reviewed before: cancelling goes back to that, rather than to the inbox. */
 	const again = $derived(data.reviews.some((r) => r.status === 'reviewed'));
@@ -119,7 +123,11 @@
 	// The page you left for may have loaded before the last note was saved: load it again with it.
 	onDestroy(() => void keeper.close().then((saved) => (saved ? invalidateAll() : undefined)));
 
-	const tree = gameTree(g.moves);
+	// Moves played on the board are side lines to try things out, not saved.
+	let tree = $state.raw<Tree>(gameTree(g.moves));
+	function play(move: Move) {
+		({ tree, path } = addMove(tree, path, move));
+	}
 
 	/**
 	 * Enter goes on to the next move, to write about each in turn; Shift+Enter starts a new line.
@@ -167,11 +175,12 @@
 		};
 	};
 
-	/** Each side's clock where the board is. */
+	/** Each side's clock where the board is, or where a side line left the game. */
 	const clocks = $derived(clocksAt(g.clocks, g.timeControl, ply));
 	/** How long each of the game's moves took. */
 	const times = moveTimes(g.clocks, g.timeControl);
-	const spent = (p: Path) => (p.length > 0 ? times[p.length - 1] : undefined);
+	const isGame = (p: Path) => p.length <= g.moves.length && p.every((i) => i === 0);
+	const spent = (p: Path) => (p.length > 0 && isGame(p) ? times[p.length - 1] : undefined);
 
 	/** A finished review has nothing to offer once its database is deleted and no game is next. */
 	const hasToolbar = $derived(Boolean(status !== 'reviewed' || review.databaseId || data.next));
@@ -207,7 +216,7 @@
 		{color}
 		name={g[color]}
 		elo={color === 'white' ? g.whiteElo : g.blackElo}
-		clock={clocks && { seconds: clocks[color], running: clocks.running === color }}
+		clock={clocks && { seconds: clocks[color], running: inGame && clocks.running === color }}
 	/>
 {/snippet}
 
@@ -270,7 +279,7 @@
 				white={g.white}
 				black={g.black}
 				sans={g.moves}
-				current={ply}
+				current={inGame ? ply : undefined}
 				onselect={(p: number) => (path = mainLine.slice(0, p))}
 			/>
 		</div>
@@ -363,11 +372,13 @@
 	onselect={(p: Path) => (path = p)}
 	color={side}
 	follow={mainLine}
+	game
+	onmove={play}
 	{tabs}
 	bind:tab
 	{player}
 	{spent}
-	noted={(p: Path) => notedAt(notes, p.length)}
+	noted={(p: Path) => (isGame(p) ? notedAt(notes, p.length) : [])}
 	widget={noteBox}
 	widgetEmpty={!notes[key]?.trim() && !other}
 	footer={problem ? footer : undefined}
@@ -375,7 +386,7 @@
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}
-	evaluation={analysis?.evaluation(ply)}
+	evaluation={analysis?.evaluation(inGame ? ply : undefined)}
 	mark={analysis?.mark}
 />
 

@@ -12,6 +12,7 @@
 	import { clocksAt, gameTree, moveTimes, replay } from '#lib/games.js';
 	import { describeNotes } from '#lib/notes.js';
 	import { gameReport } from '#lib/game-report.js';
+	import { commonPrefix } from '#lib/lines.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
@@ -70,8 +71,8 @@
 	);
 	const evaluation = $derived(on ? report.evaluation(ply) : undefined);
 
-	/** Each side's clock at the position on the board, and whose is running. */
-	const clocks = $derived(ply === undefined ? undefined : clocksAt(g.clocks, g.timeControl, ply));
+	/** Each side's clock at the position on the board, or where a side line left the game. */
+	const clocks = $derived(clocksAt(g.clocks, g.timeControl, commonPrefix(path, mainLine).length));
 	/** How long each of the game's moves took. */
 	const times = $derived(moveTimes(g.clocks, g.timeControl));
 	const spent = (p: Path) =>
@@ -116,7 +117,10 @@
 		color={side}
 		name={g[side]}
 		elo={side === 'white' ? g.whiteElo : g.blackElo}
-		clock={clocks && { seconds: clocks[side], running: clocks.running === side }}
+		clock={clocks && {
+			seconds: clocks[side],
+			running: ply !== undefined && clocks.running === side
+		}}
 		tools={side === g.side ? undefined : tools}
 	/>
 {/snippet}
@@ -243,6 +247,7 @@
 	onselect={(p: Path) => (path = p)}
 	color={g.side}
 	follow={mainLine}
+	game
 	bind:tab
 	onmove={play}
 	bind:analysisOn={on}

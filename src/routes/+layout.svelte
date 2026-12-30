@@ -94,6 +94,7 @@
 						</span>{/if}
 				</a>
 				<a
+					class="decks"
 					href={resolve('/decks/(library)/[[id]]', {})}
 					title="Decks"
 					aria-current={at(/^\/decks/)}
@@ -173,7 +174,7 @@
 				class="more"
 				popovertarget="more"
 				aria-label={jobs > 0 ? `More, ${jobs} jobs running or waiting` : 'More'}
-				aria-current={at(/^\/(tools|databases|settings)/)}
+				aria-current={at(/^\/(tools|settings)/)}
 				aria-expanded={moreOpen}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -201,14 +202,6 @@
 					/>
 				</svg>
 				Tools
-			</a>
-			<a href={resolve('/databases')} aria-current={at(/^\/databases/)}>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<ellipse cx="12" cy="5.5" rx="7.5" ry="2.75" />
-					<path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13" />
-					<path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
-				</svg>
-				Databases
 			</a>
 			<a href={resolve('/settings')} aria-current={at(/^\/settings/)}>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -513,7 +506,8 @@
 		}
 		.brand,
 		.wide,
-		.databases,
+		.entry,
+		.add,
 		.end {
 			display: none !important;
 		}
@@ -521,20 +515,24 @@
 			flex-direction: row;
 			padding: var(--space-1);
 		}
-		.group {
+		.group,
+		.heading {
 			display: contents;
+		}
+		.heading a:not(.add) svg {
+			display: block;
 		}
 		.group a:not(.add),
 		.more {
 			position: relative;
-			flex: 1 1 0;
+			flex: 1 1 auto;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			justify-content: center;
 			gap: 0;
 			min-height: 3.25rem;
-			padding: 0;
+			padding: 0 var(--space-2);
 			border: none;
 			border-radius: 999px;
 			background: none;
@@ -542,6 +540,13 @@
 			font-size: var(--text-xs);
 			line-height: 1.4;
 			font-weight: 500;
+		}
+		/* Databases, a section of its own in the sidebar, is the middle tab here. */
+		.decks {
+			order: 1;
+		}
+		.more {
+			order: 2;
 		}
 		.more[aria-current='page'],
 		.more[aria-expanded='true'] {

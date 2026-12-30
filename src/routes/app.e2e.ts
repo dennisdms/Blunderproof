@@ -59,7 +59,7 @@ test('the sidebar collapses to icons and stays that way', async ({ page }) => {
 	await expect(nav.getByText('Settings')).toBeVisible();
 });
 
-test('on a phone, the bar has four tabs; Tools, Databases, Settings and Jobs are under More', async ({
+test('on a phone, the bar has five tabs; Tools, Settings and Jobs are under More', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -69,14 +69,23 @@ test('on a phone, the bar has four tabs; Tools, Databases, Settings and Jobs are
 		/Home/,
 		/Inbox/,
 		/Decks/,
+		/Databases/,
 		/More/
 	]);
+	const databases = bar.getByRole('link', { name: 'Databases' });
+	// Databases is in the middle.
+	const left = async (name: RegExp) => (await bar.getByRole('link', { name }).boundingBox())!.x;
+	expect(await left(/^Inbox/)).toBeLessThan(await left(/^Databases/));
+	expect(await left(/^Databases/)).toBeLessThan(await left(/^Decks/));
+	await databases.click();
+	await expect(page).toHaveURL('/databases');
+	await expect(databases).toHaveAttribute('aria-current', 'page');
 	const button = bar.getByRole('button', { name: /^More/ });
 	const more = page.getByRole('navigation', { name: 'More' });
 	await expect(more).toBeHidden();
 	await button.click();
-	await more.getByRole('link', { name: 'Databases' }).click();
-	await expect(page).toHaveURL('/databases');
+	await more.getByRole('link', { name: 'Settings' }).click();
+	await expect(page).toHaveURL('/settings');
 	await expect(more).toBeHidden();
 	await expect(button).toHaveAttribute('aria-current', 'page');
 	await button.click();

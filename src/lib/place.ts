@@ -1,6 +1,6 @@
 /*
- * Where you were before opening a review, for its Done button to lead back to. It's kept for the
- * tab, so a reload in the middle of a review doesn't lose it.
+ * Where you were before opening a review, for a finished one's back button to lead to. It's kept
+ * for the tab, so a reload in the middle of a review doesn't lose it.
  */
 
 import { resolve } from '$app/paths';
@@ -13,7 +13,7 @@ export function remember(url: Pick<URL, 'pathname' | 'search'>) {
 	try {
 		sessionStorage.setItem(KEY, url.pathname + url.search);
 	} catch {
-		// Storage can be blocked; Done leads to its database's reviews then.
+		// Storage can be blocked; it leads to its database's reviews then.
 	}
 }
 
@@ -31,3 +31,14 @@ export const reviewsHref = (databaseId: string | undefined) =>
 	databaseId
 		? `${resolve('/databases/[id]', { id: databaseId })}?list=reviews`
 		: resolve('/databases');
+
+/** What a back button to a page calls it. */
+export function placeName(path: string): string {
+	const { pathname, searchParams } = new URL(path, 'http://localhost');
+	if (pathname === '/') return 'Home';
+	if (/^\/databases\/[^/]+\/games\//.test(pathname)) return 'Game';
+	if (/^\/databases\/(?!new$)[^/]+$/.test(pathname)) {
+		return searchParams.get('list') === 'reviews' ? 'Reviews' : 'Database';
+	}
+	return { '/inbox': 'Inbox', '/databases': 'Databases' }[pathname] ?? 'Back';
+}

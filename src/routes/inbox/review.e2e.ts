@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { analysisOn, createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
-/** Opens the game of the finished review you're on, from its board. */
+/** Opens the game of the finished review you're on. */
 async function openGame(page: Page) {
-	await page.getByRole('link', { name: 'Edit notes' }).click();
 	await page.getByRole('link', { name: 'Open game' }).click();
+	await expect(page).toHaveURL(/\/databases\/[^/]+\/games\/[^/]+$/);
 }
 
 test('review a synced game: notes on both sides’ moves, then finish', async ({ page }) => {
@@ -36,9 +36,14 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await reviewed('beta').click();
 	await expect(page.getByText('No notes', { exact: true })).toBeVisible();
 	await expect(page.getByText('You didn’t leave any pieces hanging.')).toBeVisible();
-	// Done leads back to the list it was opened from.
-	await page.getByRole('link', { name: 'Done' }).click();
+	// On a phone, a button leads back to the list it was opened from.
+	const desktop = page.viewportSize()!;
+	const phone = { width: 390, height: 844 };
+	await expect(page.getByRole('link', { name: 'Database', exact: true })).toBeHidden();
+	await page.setViewportSize(phone);
+	await page.getByRole('link', { name: 'Database', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases\/[^/]+$/);
+	await page.setViewportSize(desktop);
 
 	// You did nothing on those, so they aren't among your reviews.
 	const lists = page.getByRole('navigation', { name: 'Lists' });
@@ -202,10 +207,12 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page).toHaveURL(overview);
 	await expect(finished.nth(3)).toContainText('Should have seen it coming.');
 
-	// Done leads to where the review was opened, through all that and a reload.
+	// Back leads to where the review was opened, through all that and a reload.
 	await page.reload();
-	await page.getByRole('link', { name: 'Done' }).click();
+	await page.setViewportSize(phone);
+	await page.getByRole('link', { name: 'Inbox', exact: true }).click();
 	await expect(page).toHaveURL(/\/inbox(\?|$)/);
+	await page.setViewportSize(desktop);
 	await page.goto(overview);
 
 	// The game's Review tab lists the review.

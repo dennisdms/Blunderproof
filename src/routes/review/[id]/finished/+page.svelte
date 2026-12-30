@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import NoteIcon from '#lib/components/NoteIcon.svelte';
@@ -9,7 +10,7 @@
 	import Score from '#lib/components/Score.svelte';
 	import { formatTimeControl, replay } from '#lib/games.js';
 	import { notedAt, noteKey } from '#lib/notes.js';
-	import { lastPlace, reviewsHref } from '#lib/place.js';
+	import { lastPlace, placeName, reviewsHref } from '#lib/place.js';
 	import type { PageProps } from './$types';
 
 	/** A finished review at a glance: each note beside the position it's on. */
@@ -60,12 +61,22 @@
 <svelte:head><title>Finished review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 <div class="page">
+	<div class="top"><Back href={back} label={placeName(back)} /></div>
 	<header>
 		<h1>Game against {opponent}</h1>
 		<div class="actions">
 			<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>Edit notes</a>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a path the app was at -->
-			<a class="button primary" href={back}>Done</a>
+			{#if data.review.databaseId}
+				<a
+					class="button primary"
+					href={resolve('/databases/[id]/games/[game]', {
+						id: data.review.databaseId,
+						game: data.review.gameId
+					})}
+				>
+					Open game
+				</a>
+			{/if}
 		</div>
 	</header>
 
@@ -147,6 +158,10 @@
 <style>
 	.page {
 		max-width: 56rem;
+	}
+	/* On a phone only: the way back, floating over the notes as they scroll. */
+	.top {
+		display: none;
 	}
 	header {
 		display: flex;
@@ -266,6 +281,17 @@
 		overflow-wrap: anywhere;
 	}
 	@media (max-width: 760px) {
+		.top {
+			position: sticky;
+			z-index: 10;
+			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+			display: flex;
+			margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+			pointer-events: none;
+		}
+		.top > :global(.back) {
+			pointer-events: auto;
+		}
 		h1 {
 			font-size: var(--text-l);
 		}

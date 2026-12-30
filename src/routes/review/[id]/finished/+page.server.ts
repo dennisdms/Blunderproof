@@ -16,11 +16,11 @@ export const load: PageServerLoad = ({ params }) => {
 		review.gameId,
 		''
 	)!;
-	const { id, side, status, notes, reviewedAt, evals } = review;
+	const { id, gameId, side, status, notes, reviewedAt, evals } = review;
 	return {
 		game: { white, black, whiteElo, blackElo, side, timeControl, moves },
 		result: resultFor(result, side),
-		review: { id, databaseId: databaseOfReview(db(), review), status, notes, reviewedAt },
+		review: { id, databaseId: databaseOfReview(db(), review), gameId, status, notes, reviewedAt },
 		/** The pieces you left hanging; unknown if the game's analysis is gone or under way again. */
 		hung: evals && hungInGame(replay(moves), evals, side)
 	};

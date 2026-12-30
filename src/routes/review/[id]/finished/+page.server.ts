@@ -1,4 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
+import { replay } from '#lib/games.js';
+import { hungInGame } from '#lib/hanging.js';
 import { db } from '#lib/server/db/index.js';
 import { getGame } from '#lib/server/games.js';
 import { databaseOfReview, getReview } from '#lib/server/reviews.js';
@@ -14,10 +16,12 @@ export const load: PageServerLoad = ({ params }) => {
 		review.gameId,
 		''
 	)!;
-	const { id, side, status, notes, reviewedAt } = review;
+	const { id, side, status, notes, reviewedAt, evals } = review;
 	return {
 		game: { white, black, whiteElo, blackElo, side, timeControl, moves },
 		result: resultFor(result, side),
-		review: { id, databaseId: databaseOfReview(db(), review), status, notes, reviewedAt }
+		review: { id, databaseId: databaseOfReview(db(), review), status, notes, reviewedAt },
+		/** The pieces you left hanging; unknown if the game's analysis is gone or under way again. */
+		hung: evals && hungInGame(replay(moves), evals, side)
 	};
 };

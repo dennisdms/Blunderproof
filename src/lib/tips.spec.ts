@@ -3,27 +3,10 @@ import { parseFen } from 'chessops/fen';
 import { describe, expect, it } from 'vitest';
 import { replay } from './games';
 import type { PositionEval } from './review';
-import { causeOf, hungPiece, missedFork, missedPin, moveTips, phaseOf, timeTrouble } from './tips';
+import { causeOf, missedFork, missedPin, moveTips, phaseOf, timeTrouble } from './tips';
 
 const cp = (n: number, pv?: string[]): PositionEval => ({ score: { cp: n }, pv });
 const fensOf = (sans: string) => replay(sans.split(' ')).fens;
-
-describe('hungPiece', () => {
-	it('finds a piece the engine’s reply wins', () => {
-		const fens = fensOf('e4 e5 Nf3');
-		expect(hungPiece(fens[3], 'd8h4', { pv: ['f3h4', 'b8c6'] })).toMatchObject({
-			kind: 'hung',
-			detail: 'Nxh4 wins your queen.'
-		});
-	});
-
-	it('leaves out even trades and replies that don’t capture', () => {
-		const fens = fensOf('e4 e5 Nf3 Nc6 Bb5 a6');
-		// Bxc6 dxc6: a bishop for a knight.
-		expect(hungPiece(fens[6], 'b5c6', { pv: ['d7c6', 'e1g1'] })).toBeUndefined();
-		expect(hungPiece(fens[6], 'e1g1', { pv: ['g8f6'] })).toBeUndefined();
-	});
-});
 
 describe('missedFork', () => {
 	// The Fried Liver: after 5...Nxd5, 6. Nxf7 forks the queen and the rook.

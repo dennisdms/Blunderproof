@@ -28,7 +28,7 @@
 			const shown = ply || g.moves.length;
 			return {
 				ply,
-				number: `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'}`,
+				number: numberOf(ply),
 				san: g.moves[ply - 1],
 				fen: positions.fens[shown],
 				lastMove: positions.ucis[shown - 1],
@@ -36,6 +36,10 @@
 			};
 		})
 	);
+
+	const OUTCOMES = { taken: 'Taken', missed: 'They missed it', over: 'The game ended' };
+	const numberOf = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'}`;
+	const capitalized = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 	/** Where you were before the review. */
 	// svelte-ignore state_referenced_locally
@@ -69,6 +73,46 @@
 		<Players game={g} />
 		<Score result={data.result} side={g.side} />
 		<span class="about">{about}</span>
+	</div>
+
+	<h2 id="hung">Hung pieces</h2>
+	<div class="card hung">
+		{#if data.hung?.length}
+			<table aria-labelledby="hung">
+				<thead>
+					<tr>
+						<th scope="col">Your move</th>
+						<th scope="col">Piece</th>
+						<th scope="col">Could be taken</th>
+						<th scope="col">What happened</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.hung as h (h.ply)}
+						<tr>
+							<th scope="row">{numberOf(h.ply)} <San san={g.moves[h.ply - 1]} /></th>
+							<td>
+								<span class="piece">
+									<span class="cg-wrap" aria-hidden="true">
+										<piece class="{h.role} {g.side}"></piece>
+									</span>
+									<span>
+										{capitalized(h.role)} on {h.square}
+										<small>{h.fresh ? 'Hung by this move' : 'Already hanging'}</small>
+									</span>
+								</span>
+							</td>
+							<td><San san={h.capture} /></td>
+							<td class:muted={h.outcome !== 'taken'}>{OUTCOMES[h.outcome]}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{:else if !data.hung}
+			<p class="muted">Analyse the game again to see the pieces you left hanging.</p>
+		{:else}
+			<p class="muted">You didn’t leave any pieces hanging.</p>
+		{/if}
 	</div>
 
 	<h2>Notes</h2>
@@ -135,6 +179,57 @@
 	h2 {
 		margin-top: var(--space-6);
 	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: var(--text-m);
+	}
+	th,
+	td {
+		padding: var(--space-3) var(--space-3) var(--space-3) 0;
+		text-align: left;
+		font-weight: 400;
+	}
+	tbody tr {
+		border-top: 1px solid var(--border);
+	}
+	thead th {
+		padding-top: 0;
+		font-size: var(--text-xs);
+		color: var(--fg-muted);
+	}
+	tbody th {
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	tbody tr:last-child > * {
+		padding-bottom: 0;
+	}
+	.piece {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.piece .cg-wrap {
+		flex: none;
+		width: 2rem;
+		height: 2rem;
+	}
+	piece {
+		display: block;
+		position: static;
+		width: 100%;
+		height: 100%;
+		background-size: cover;
+	}
+	small {
+		display: block;
+		font-size: var(--text-xs);
+		color: var(--fg-muted);
+	}
+	.muted {
+		color: var(--fg-muted);
+	}
 	ul {
 		list-style: none;
 		margin: 0;
@@ -183,6 +278,14 @@
 		.about {
 			flex-basis: 100%;
 			margin: 0;
+		}
+		.piece .cg-wrap {
+			display: none;
+		}
+		th,
+		td {
+			padding-right: var(--space-2);
+			font-size: var(--text-s);
 		}
 		li {
 			grid-template-columns: 8rem minmax(0, 1fr);

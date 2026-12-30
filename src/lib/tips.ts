@@ -4,6 +4,7 @@ import { parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import type { Color, Role } from 'chessops/types';
 import { parseUci } from 'chessops/util';
+import { hungByMove, VALUE } from './hanging';
 import { FLAGGED, judge, whiteWin, type PositionEval } from './review';
 import { resultFor, type Cause } from './targets';
 
@@ -30,7 +31,6 @@ export interface MoveTips {
 	tips: Tip[];
 }
 
-const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 };
 const NAME: Record<Role, string> = {
 	pawn: 'pawn',
 	knight: 'knight',
@@ -45,8 +45,6 @@ const ROLES: Role[] = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
 const OPENING_PLIES = 20;
 /** Endgame: each side has at most this much non-pawn material (Q9 R5 B3 N3). */
 const ENDGAME_MATERIAL = 13;
-/** A hung piece costs at least this much material over the engine's next two moves. */
-const HUNG_LOSS = 2;
 /** Time trouble: less than this share of the starting time left. */
 const TIME_SHARE = 0.1;
 /** …or less than this, when the starting time isn't known. */
@@ -54,8 +52,6 @@ const TIME_FALLBACK = 30;
 /** Winning: at least this much of the winning chances, for at least this many moves in a row. */
 const WINNING = 80;
 const WINNING_MOVES = 3;
-
-const opposite = (c: Color): Color => (c === 'white' ? 'black' : 'white');
 
 function material(pos: Chess, color: Color, pawns = true): number {
 	return ROLES.filter((r) => pawns || r !== 'pawn').reduce(
@@ -73,40 +69,21 @@ export function phaseOf(pos: Chess, ply: number): Phase {
 
 const position = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
 
-/** Plays legal UCI moves in order, stopping at the first that isn't; returns the SANs played. */
-function playLine(pos: Chess, ucis: string[]): string[] {
-	const sans: string[] = [];
-	for (const uci of ucis) {
-		const move = parseUci(uci);
-		if (!move || !pos.isLegal(move)) break;
-		sans.push(makeSan(pos, move));
-		pos.play(move);
-	}
-	return sans;
-}
-
-/**
- * A piece left hanging: after the move, the engine's reply captures and the mover is down at
- * least two pawns' worth two moves on, counting from before the move.
- */
-export function hungPiece(before: string, played: string, after: PositionEval): Tip | undefined {
-	const pos = position(before);
-	const mover = pos.turn;
-	const balance = (p: Chess) => material(p, mover) - material(p, opposite(mover));
-	const start = balance(pos);
-	if (playLine(pos, [played]).length === 0) return undefined;
-	const reply = after.pv?.[0] && parseUci(after.pv[0]);
-	if (!reply || !('from' in reply) || !pos.isLegal(reply)) return undefined;
-	const taken = pos.board.get(reply.to);
-	if (!taken || taken.color !== mover) return undefined;
-	const sans = playLine(pos, after.pv!.slice(0, 2));
-	const loss = start - balance(pos);
-	if (loss < HUNG_LOSS) return undefined;
-	return {
-		kind: 'hung',
-		label: 'Hung piece',
-		detail: `${sans[0]} wins your ${NAME[taken.role]}.`
-	};
+/** A piece the move left hanging, for the engine's reply to take. */
+function hungPiece(
+	before: string,
+	played: string,
+	evalBefore: PositionEval | undefined,
+	evalAfter: PositionEval | undefined
+): Tip | undefined {
+	const hung = hungByMove(before, played, evalBefore, evalAfter);
+	return (
+		hung && {
+			kind: 'hung',
+			label: 'Hung piece',
+			detail: `${hung.capture} wins your ${NAME[hung.role]}.`
+		}
+	);
 }
 
 /**
@@ -233,7 +210,7 @@ export function moveTips(
 		const v = verdicts[i];
 		if (!v || !FLAGGED.includes(v.class)) return { phase, tips: [] };
 		const tips = [
-			evals[i + 1] && hungPiece(game.fens[i], uci, evals[i + 1]),
+			hungPiece(game.fens[i], uci, evals[i], evals[i + 1]),
 			evals[i] && missedFork(game.fens[i], evals[i]),
 			evals[i] && missedPin(game.fens[i], evals[i]),
 			timeTrouble(game.clocks?.[i], game.timeControl),

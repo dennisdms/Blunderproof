@@ -35,6 +35,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	}).toPass({ timeout: 45_000 });
 	await reviewed('beta').click();
 	await expect(page.getByText('No notes', { exact: true })).toBeVisible();
+	await expect(page.getByText('You didn’t leave any pieces hanging.')).toBeVisible();
 	// Done leads back to the list it was opened from.
 	await page.getByRole('link', { name: 'Done' }).click();
 	await expect(page).toHaveURL(/\/databases\/[^/]+$/);
@@ -176,6 +177,11 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	);
 	await expect(finished.nth(3)).toContainText('Should have seen it.');
 	await expect(finished.locator('.mini')).toHaveCount(4);
+	// Above them, the queen you hung, by the last move of yours.
+	const hung = page.getByRole('table', { name: 'Hung pieces' }).getByRole('row');
+	await expect(hung).toHaveCount(2);
+	await expect(hung.nth(1)).toContainText(/Queen on h4\s*Hung by this move/);
+	await expect(hung.nth(1)).toContainText('Taken');
 	await expect(sidebar.getByRole('link', { name: fan })).toHaveAttribute('aria-current', 'page');
 	const overview = page.url();
 

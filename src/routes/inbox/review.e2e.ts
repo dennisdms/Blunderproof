@@ -17,6 +17,8 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	const item = (page: Page, opponent: string) =>
 		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: opponent });
 	await createDatabase(page, fan, { until: '2024-01', inbox: 'Fake Stockfish' });
+	const database = page.url();
+	const reviews = `${database}?list=reviews`;
 	await expect(page.getByLabel('Add to Inbox')).toBeChecked();
 	await page.getByRole('button', { name: 'Sync' }).click();
 
@@ -38,9 +40,12 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(page).toHaveURL(/\/databases\/[^/]+$/);
 
 	// You did nothing on those, so they aren't among your reviews.
-	await page.goto('/reviews');
-	await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible();
-	await expect(page.getByRole('listitem').filter({ hasText: fan })).toHaveCount(0);
+	const lists = page.getByRole('navigation', { name: 'Lists' });
+	await expect(lists.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'page');
+	await lists.getByRole('link', { name: 'Reviews' }).click();
+	await expect(page).toHaveURL(reviews);
+	await expect(page.getByText('No reviews yet')).toBeVisible();
+	await expect(page.getByRole('table')).toHaveCount(0);
 
 	// The old address still leads to the Inbox.
 	await page.goto('/review');
@@ -171,10 +176,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	);
 	await expect(finished.nth(3)).toContainText('Should have seen it.');
 	await expect(finished.locator('.mini')).toHaveCount(4);
-	await expect(sidebar.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
-		'aria-current',
-		'page'
-	);
+	await expect(sidebar.getByRole('link', { name: fan })).toHaveAttribute('aria-current', 'page');
 	const overview = page.url();
 
 	// Its notes can still be changed, on the board; Done there leads back.
@@ -212,9 +214,12 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
 
-	// It's kept on the Reviews page, where the Inbox's old view of them leads.
-	await page.goto('/inbox?view=reviewed');
-	await expect(page).toHaveURL(/\/reviews$/);
+	// The old addresses of finished reviews lead to the databases, which have them now.
+	for (const old of ['/inbox?view=reviewed', '/reviews']) {
+		await page.goto(old);
+		await expect(page).toHaveURL(/\/databases$/);
+	}
+	await page.goto(reviews);
 	await expect(item(page, 'omega')).toContainText(/\w+ \d+, \d{4}/);
 	await expect(item(page, 'omega')).toContainText('4 own · 1 with engine');
 	await expect(item(page, 'omega')).toContainText('Played too fast.');
@@ -230,6 +235,11 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.getByLabel('Result').selectOption('won');
 	await expect(item(page, 'omega')).toHaveCount(0);
 	await page.getByLabel('Result').selectOption('');
+	await expect(item(page, 'omega')).toBeVisible();
+	// The page's time control counts here too, and the search stays.
+	await page.getByLabel('Time control').selectOption('rapid');
+	await expect(page.getByText('No reviews match')).toBeVisible();
+	await page.getByLabel('Time control').selectOption('');
 	await expect(item(page, 'omega')).toBeVisible();
 	await page.reload();
 	await expect(search).toHaveValue('should have SEEN');
@@ -261,7 +271,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(item(page, 'omega')).toHaveCount(0);
 
 	// The game's Review tab lists its reviews, opens them, and starts and deletes them.
-	await page.goto('/reviews');
+	await page.goto(reviews);
 	await item(page, 'omega').getByRole('link').click();
 	await openGame(page);
 	await expect(page.getByRole('heading', { name: 'Game against omega' })).toBeVisible();
@@ -287,8 +297,8 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await listed.getByRole('link').click();
 	await expect(finished.nth(0)).toContainText('Played too fast.');
 
-	// The Reviews page deletes them too, once you're sure.
-	await page.goto('/reviews');
+	// The database's list deletes them too, once you're sure.
+	await page.goto(reviews);
 	await item(page, 'omega')
 		.getByRole('button', { name: /^Delete/ })
 		.click();
@@ -327,6 +337,7 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	await expect(page.getByRole('list', { name: 'Notes' })).toContainText('A quick mate.');
 
 	// With a note on it, it's among your reviews.
+	await page.getByRole('link', { name: fan }).click();
 	await page.getByRole('link', { name: 'Reviews', exact: true }).click();
 	await expect(
 		page.getByRole('listitem').filter({ hasText: fan }).filter({ hasText: 'mated' })

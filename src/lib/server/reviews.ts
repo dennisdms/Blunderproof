@@ -9,6 +9,7 @@ import type { Db } from './db/open';
 import {
 	analysis,
 	database,
+	databaseGame,
 	game,
 	review,
 	reviewTarget,
@@ -16,6 +17,7 @@ import {
 	type ReviewRow,
 	type TargetRow
 } from './db/schema';
+import { databasesOf } from './games';
 import { openingOf } from './openings';
 
 /*
@@ -249,6 +251,8 @@ export const inboxCount = (db: Db, now = new Date()) =>
 const EXCERPT = 200;
 
 export interface ReviewedFilter extends GameFilter {
+	/** Only reviews of games this database has. */
+	databaseId?: string;
 	/** Found in the opponent's name or in a note, in any case. */
 	text?: string;
 }
@@ -271,7 +275,20 @@ export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
 		.innerJoin(game, eq(game.id, review.gameId))
 		.leftJoin(database, eq(database.id, review.databaseId))
 		.leftJoin(targets, eq(targets.id, review.id))
-		.where(eq(review.status, 'reviewed'))
+		.where(
+			and(
+				eq(review.status, 'reviewed'),
+				filter.databaseId
+					? inArray(
+							review.gameId,
+							db
+								.select({ id: databaseGame.gameId })
+								.from(databaseGame)
+								.where(eq(databaseGame.databaseId, filter.databaseId))
+						)
+					: undefined
+			)
+		)
 		.orderBy(desc(review.reviewedAt))
 		.all()
 		.map((r) => ({ game: withGame(r), notes: inOrder(r.notes), counts: countNotes(r.notes) }))
@@ -288,6 +305,10 @@ export function listReviewed(db: Db, filter: ReviewedFilter = {}) {
 			firstNote: notes[0]?.trim().slice(0, EXCERPT)
 		}));
 }
+
+/** The database a review is found in: the one it was asked for from, or if that's gone, another with the game. */
+export const databaseOfReview = (db: Db, r: Pick<ReviewRow, 'databaseId' | 'gameId'>) =>
+	r.databaseId ?? databasesOf(db, r.gameId).at(0)?.id;
 
 /** A review with its critical moments and the evals they came from. */
 export function getReview(db: Db, id: string) {

@@ -59,7 +59,7 @@ test('the sidebar collapses to icons and stays that way', async ({ page }) => {
 	await expect(nav.getByText('Settings')).toBeVisible();
 });
 
-test('on a phone, the bar has five tabs; Tools, Databases, Settings and Jobs are under More', async ({
+test('on a phone, the bar has four tabs; Tools, Databases, Settings and Jobs are under More', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -68,7 +68,6 @@ test('on a phone, the bar has five tabs; Tools, Databases, Settings and Jobs are
 	await expect(bar.getByRole('link').or(bar.getByRole('button'))).toHaveText([
 		/Home/,
 		/Inbox/,
-		/Reviews/,
 		/Decks/,
 		/More/
 	]);

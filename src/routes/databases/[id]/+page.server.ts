@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { STATS_RANGES } from '#lib/accuracy.js';
+import { filterFrom } from '#lib/game-filter.js';
 import { analyseAll, gamesToAnalyse, setAutomaticAnalysis } from '#lib/server/auto-analysis.js';
 import {
 	accuracyOver,
@@ -8,7 +9,8 @@ import {
 	numbersOf,
 	openingsOf,
 	ratingsOver,
-	resultsOf
+	resultsOf,
+	withBoards
 } from '#lib/server/database-stats.js';
 import { deleteDatabase, getDatabase, setMine } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
@@ -18,6 +20,7 @@ import { formText } from '#lib/server/form.js';
 import { listGames, PAGE_SIZE, speedsOf } from '#lib/server/games.js';
 import { getSetting } from '#lib/server/settings.js';
 import { source } from '#lib/server/sources/index.js';
+import { deleteReview, listReviewed } from '#lib/server/reviews.js';
 import { reviewGame } from '#lib/server/start-review.js';
 import { nextSync, setAutomaticSync, syncStatus } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -43,6 +46,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		db(),
 		games.map((g) => g.id)
 	);
+	/** What the finished reviews are narrowed to, besides the time control. */
+	const found = {
+		result: filterFrom(url.searchParams).result,
+		text: url.searchParams.get('q')?.trim() || undefined
+	};
 	const searchers = await searchEngines();
 	const usual = [database.analysisEngine, getSetting(db(), 'analysisEngine')];
 	return {
@@ -53,6 +61,17 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				? {
 						ratings: ratingsOver(db(), database.id, database.username),
 						results: resultsOf(db(), database.id, database.username, time?.controls)
+					}
+				: undefined,
+		/** The finished reviews of its games, when they're listed in place of the games. */
+		reviews:
+			view === 'overview' && url.searchParams.get('list') === 'reviews'
+				? {
+						...found,
+						list: withBoards(
+							db(),
+							listReviewed(db(), { ...found, databaseId: database.id, timeClass: time?.speed })
+						)
 					}
 				: undefined,
 		stats:
@@ -117,6 +136,9 @@ export const actions: Actions = {
 		if (!started) error(404, 'Game not found');
 		if (started.id) redirect(303, `/review/${started.id}`);
 		if (started.error) return fail(400, { reviewError: started.error });
+	},
+	deleteReview: async ({ request }) => {
+		deleteReview(db(), formText(await request.formData(), 'id'));
 	},
 	mine: async ({ params, request }) => {
 		setMine(db(), params.id, (await request.formData()).get('mine') === 'on');

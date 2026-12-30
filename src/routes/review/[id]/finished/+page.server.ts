@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { getGame } from '#lib/server/games.js';
-import { getReview } from '#lib/server/reviews.js';
+import { databaseOfReview, getReview } from '#lib/server/reviews.js';
 import { resultFor } from '#lib/targets.js';
 import type { PageServerLoad } from './$types';
 
@@ -18,6 +18,6 @@ export const load: PageServerLoad = ({ params }) => {
 	return {
 		game: { white, black, whiteElo, blackElo, side, timeControl, moves },
 		result: resultFor(result, side),
-		review: { id, status, notes, reviewedAt }
+		review: { id, databaseId: databaseOfReview(db(), review), status, notes, reviewedAt }
 	};
 };

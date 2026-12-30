@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parseGames } from '../games';
 import type { PositionEval } from '../review';
 import { openDb } from './db/open';
-import { analysis, database } from './db/schema';
+import { deleteDatabase } from './databases';
+import { analysis, database, databaseGame } from './db/schema';
 import { storeGames } from './games';
 import {
 	cancel,
 	changeNotes,
+	databaseOfReview,
 	deleteReview,
 	finish,
 	getReview,
@@ -199,6 +201,36 @@ describe('reviews', () => {
 		expect(found({ timeClass: 'blitz', result: 'lost' })).toEqual([id]);
 		expect(found({ timeClass: 'rapid' })).toEqual([]);
 		expect(found({ text: 'knight', result: 'won' })).toEqual([]);
+	});
+
+	it('lists a database’s reviews: those of its games, wherever they were asked for from', () => {
+		const { db, id, gameId } = setup();
+		finish(db, id);
+		const add = (d: string) =>
+			db
+				.insert(database)
+				.values({
+					id: d,
+					name: d,
+					source: 'chesscom',
+					username: 'Fan',
+					timeClasses: ['blitz'],
+					since: '2024-01'
+				})
+				.run();
+		add('shares');
+		add('other');
+		db.insert(databaseGame).values({ databaseId: 'shares', gameId }).run();
+		const found = (databaseId: string) => listReviewed(db, { databaseId }).map((r) => r.id);
+		expect(found('d')).toEqual([id]);
+		expect(found('shares')).toEqual([id]);
+		expect(found('other')).toEqual([]);
+		expect(databaseOfReview(db, getReview(db, id)!)).toBe('d');
+
+		// Without the one it came from, it's with the other that has the game.
+		deleteDatabase(db, 'd');
+		expect(found('shares')).toEqual([id]);
+		expect(databaseOfReview(db, getReview(db, id)!)).toBe('shares');
 	});
 
 	it('counts notes written with the engine apart, and finds those too', () => {

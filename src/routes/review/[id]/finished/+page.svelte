@@ -9,7 +9,7 @@
 	import Score from '#lib/components/Score.svelte';
 	import { formatTimeControl, replay } from '#lib/games.js';
 	import { notedAt, noteKey } from '#lib/notes.js';
-	import { lastPlace } from '#lib/place.js';
+	import { lastPlace, reviewsHref } from '#lib/place.js';
 	import type { PageProps } from './$types';
 
 	/** A finished review at a glance: each note beside the position it's on. */
@@ -38,7 +38,8 @@
 	);
 
 	/** Where you were before the review. */
-	let back = $state<string>(resolve('/reviews'));
+	// svelte-ignore state_referenced_locally
+	let back = $state(reviewsHref(data.review.databaseId));
 	onMount(() => (back = lastPlace() ?? back));
 
 	const about = $derived(

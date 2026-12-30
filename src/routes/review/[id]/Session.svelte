@@ -13,6 +13,7 @@
 	import { commonPrefix } from '#lib/lines.js';
 	import { NoteKeeper } from '#lib/note-keeper.js';
 	import { describeNotes, notedAt, noteKey, type NoteKind, type Notes } from '#lib/notes.js';
+	import { reviewsHref } from '#lib/place.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { Move } from 'chessops/types';
@@ -229,7 +230,7 @@
 
 {#snippet heading()}
 	{#if status === 'reviewed'}
-		<Back href={resolve('/reviews')} label="Reviews" />
+		<Back href={reviewsHref(review.databaseId)} label="Reviews" />
 	{:else}
 		<Back href={resolve('/inbox')} label="Inbox" />
 	{/if}

@@ -1,14 +1,11 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { RESULTS, TIME_CLASSES, type GameFilter } from '#lib/game-filter.js';
 
-	/** Narrows a list of games by time control and result, through the address; `children` add to it. */
-	let { filter, label, children }: { filter: GameFilter; label: string; children?: Snippet } =
-		$props();
+	/** Narrows a list of games by time control and result, through the address. */
+	let { filter, label }: { filter: GameFilter; label: string } = $props();
 </script>
 
 <form method="GET" role="search" aria-label={label}>
-	{@render children?.()}
 	<select
 		name="time"
 		aria-label="Time control"

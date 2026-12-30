@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { getGame } from '#lib/server/games.js';
-import { cancel, getReview, reviewsOfGame } from '#lib/server/reviews.js';
+import { cancel, databaseOfReview, getReview, reviewsOfGame } from '#lib/server/reviews.js';
 import { openingOf } from '#lib/server/openings/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		game: { ...game, side: review.side },
 		review: {
 			id: review.id,
-			databaseId: review.databaseId,
+			databaseId: databaseOfReview(db(), review),
 			side: review.side,
 			status: review.status,
 			notes: review.notes,

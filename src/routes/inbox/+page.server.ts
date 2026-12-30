@@ -17,8 +17,8 @@ const waiting = (filter: GameFilter) =>
 	);
 
 export const load: PageServerLoad = ({ url }) => {
-	// Finished reviews have a page of their own now.
-	if (url.searchParams.get('view') === 'reviewed') redirect(308, '/reviews');
+	// Finished reviews are with their database's games now.
+	if (url.searchParams.get('view') === 'reviewed') redirect(308, '/databases');
 	const filter = filterFrom(url.searchParams);
 	return {
 		inbox: waiting(filter),

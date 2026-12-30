@@ -9,12 +9,14 @@
 	import Players from '#lib/components/Players.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
+	import { RESULTS } from '#lib/game-filter.js';
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { resultFor, TIME_CLASS_LABELS, timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
 	import Head from './Head.svelte';
 	import Overview from './Overview.svelte';
+	import Reviews from './Reviews.svelte';
 	import Settings from './Settings.svelte';
 	import Stats from './Stats.svelte';
 	import type { SyncStatus } from './sync-status';
@@ -25,6 +27,20 @@
 	/** How its sync is going, which the top of the page follows while it runs. */
 	let status = $derived<SyncStatus>(data.sync);
 	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
+
+	/** This page with one of the lists under the Overview, its time control kept. */
+	function listHref(list: 'games' | 'reviews', time: string | undefined = data.time) {
+		const params = [time && `time=${time}`, list === 'reviews' && 'list=reviews'];
+		const query = params.filter(Boolean).join('&');
+		return resolve('/databases/[id]', { id: d.id }) + (query && `?${query}`);
+	}
+
+	let listing = $state<HTMLElement>();
+	/** Room kept for the list, so a shorter one doesn't pull the page, and the switch, down. */
+	let room = $state(0);
+	function keepRoom() {
+		if (listing) room = Math.max(0, window.innerHeight - listing.getBoundingClientRect().top);
+	}
 
 	/** Narrows the games everything on the page covers, from its first page of them. */
 	function setFilter(name: 'time' | 'range', value: string) {
@@ -139,107 +155,165 @@
 			/>
 		</div>
 
-		<section class="card games" aria-labelledby="games">
-			<header>
-				<h2 id="games">Games</h2>
-				<span class="muted">{data.total}</span>
-			</header>
-			{#if data.games.length === 0}
-				<p class="muted">No games yet. Sync to import them.</p>
-			{:else}
-				<table>
-					<thead>
-						<tr>
-							<th scope="col" class="board"><span class="hidden">Final position</span></th>
-							<th scope="col" class="time"><span class="hidden">Time control</span></th>
-							<th scope="col">Players</th>
-							<th scope="col" class="result">Result</th>
-							<th scope="col" class="n">Accuracy</th>
-							<th scope="col" class="n moves">Moves</th>
-							<th scope="col" class="n date">Date</th>
-							<th scope="col"><span class="hidden">Review</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.games as g (g.id)}
-							<tr>
-								<td class="board">
-									<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
-								</td>
-								<td class="time">
-									<TimeIcon speed={timeClass(g.timeControl)} />
-									<span class="control">{formatTimeControl(g.timeControl)}</span>
-								</td>
-								<td class="players">
-									<a href={gameHref(g.id)}><Players game={g} /></a>
-								</td>
-								<td class="result">
-									<Score result={resultFor(g.result, g.side)} side={g.side} />
-								</td>
-								<td class="n accuracy">
-									{#if g.analysis?.status === 'done'}
-										<span class="pair">
-											{#each SIDES as side (side)}
-												<span title="{g[side]}’s accuracy">
-													{g.analysis[side]?.toFixed(1) ?? '—'}
-												</span>
-											{/each}
-										</span>
-									{:else if g.analysis}
-										<span
-											class="status"
-											class:error={g.analysis.status === 'failed'}
-											title={g.analysis.status === 'running' ? 'Analysing' : undefined}
-										>
-											{g.analysis.status === 'running'
-												? `move ${g.analysis.move} of ${g.moves}`
-												: g.analysis.status}
-										</span>
-									{:else}
-										<span class="muted">—</span>
-									{/if}
-								</td>
-								<td class="n moves">{g.moves}</td>
-								<td class="n date">{date(g.playedAt)}</td>
-								<td class="n review">
-									{#if g.review?.status === 'preparing'}
-										<button disabled>Preparing…</button>
-									{:else if g.review}
-										<a
-											class="button"
-											class:primary={g.review.status !== 'reviewed'}
-											href={g.review.status === 'reviewed'
-												? resolve('/review/[id]/finished', { id: g.review.id })
-												: resolve('/review/[id]', { id: g.review.id })}
-										>
-											{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
-										</a>
-									{:else}
-										<form method="POST" action="?/review" use:enhance>
-											<input type="hidden" name="game" value={g.id} />
-											<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
-											<button class="primary">Review</button>
-										</form>
-									{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				{#if data.pages > 1}
-					<form class="pages" method="GET" aria-label="Pages">
-						{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
-						{#if data.page > 1}
-							<button class="link" name="page" value={data.page - 1}>Newer</button>
-						{/if}
-						<span class="muted">Page {data.page} of {data.pages}</span>
-						{#if data.page < data.pages}
-							<button class="link" name="page" value={data.page + 1}>Older</button>
-						{/if}
-					</form>
-				{/if}
+		<div class="lists">
+			<nav class="segmented glass" aria-label="Lists">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the list and filter added -->
+				<a
+					href={listHref('games')}
+					aria-current={data.reviews ? undefined : 'page'}
+					data-sveltekit-reset="false"
+					onclick={keepRoom}
+				>
+					Games
+				</a>
+				<a
+					href={listHref('reviews')}
+					aria-current={data.reviews ? 'page' : undefined}
+					data-sveltekit-reset="false"
+					onclick={keepRoom}
+				>
+					Reviews
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</nav>
+			{#if data.reviews}
+				<form
+					method="GET"
+					role="search"
+					aria-label="Find a review"
+					data-sveltekit-reset="false"
+					data-sveltekit-replacestate
+					onsubmit={keepRoom}
+				>
+					<input type="hidden" name="list" value="reviews" />
+					{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
+					<input
+						type="search"
+						name="q"
+						aria-label="Search opponents and notes"
+						placeholder="Search opponents and notes"
+						value={data.reviews.text ?? ''}
+					/>
+					<select
+						name="result"
+						aria-label="Result"
+						value={data.reviews.result ?? ''}
+						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+					>
+						<option value="">Any result</option>
+						{#each Object.entries(RESULTS) as [r, name] (r)}<option value={r}>{name}</option>{/each}
+					</select>
+				</form>
 			{/if}
-		</section>
+		</div>
+
+		<div bind:this={listing} style:min-height="{room}px">
+			<section class="card games" aria-labelledby="games">
+				<h2 id="games" class="sr-only">{data.reviews ? 'Reviews' : 'Games'}</h2>
+				{#if data.reviews}
+					<Reviews
+						reviews={data.reviews.list}
+						all={data.reviews.text || data.reviews.result || data.time
+							? listHref('reviews', '')
+							: undefined}
+					/>
+				{:else if data.games.length === 0}
+					<p class="muted">No games yet. Sync to import them.</p>
+				{:else}
+					<table>
+						<thead>
+							<tr>
+								<th scope="col" class="board"><span class="hidden">Final position</span></th>
+								<th scope="col" class="time"><span class="hidden">Time control</span></th>
+								<th scope="col">Players</th>
+								<th scope="col" class="result">Result</th>
+								<th scope="col" class="n">Accuracy</th>
+								<th scope="col" class="n moves">Moves</th>
+								<th scope="col" class="n date">Date</th>
+								<th scope="col"><span class="hidden">Review</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.games as g (g.id)}
+								<tr>
+									<td class="board">
+										<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
+									</td>
+									<td class="time">
+										<TimeIcon speed={timeClass(g.timeControl)} />
+										<span class="control">{formatTimeControl(g.timeControl)}</span>
+									</td>
+									<td class="players">
+										<a href={gameHref(g.id)}><Players game={g} /></a>
+									</td>
+									<td class="result">
+										<Score result={resultFor(g.result, g.side)} side={g.side} />
+									</td>
+									<td class="n accuracy">
+										{#if g.analysis?.status === 'done'}
+											<span class="pair">
+												{#each SIDES as side (side)}
+													<span title="{g[side]}’s accuracy">
+														{g.analysis[side]?.toFixed(1) ?? '—'}
+													</span>
+												{/each}
+											</span>
+										{:else if g.analysis}
+											<span
+												class="status"
+												class:error={g.analysis.status === 'failed'}
+												title={g.analysis.status === 'running' ? 'Analysing' : undefined}
+											>
+												{g.analysis.status === 'running'
+													? `move ${g.analysis.move} of ${g.moves}`
+													: g.analysis.status}
+											</span>
+										{:else}
+											<span class="muted">—</span>
+										{/if}
+									</td>
+									<td class="n moves">{g.moves}</td>
+									<td class="n date">{date(g.playedAt)}</td>
+									<td class="n review">
+										{#if g.review?.status === 'preparing'}
+											<button disabled>Preparing…</button>
+										{:else if g.review}
+											<a
+												class="button"
+												class:primary={g.review.status !== 'reviewed'}
+												href={g.review.status === 'reviewed'
+													? resolve('/review/[id]/finished', { id: g.review.id })
+													: resolve('/review/[id]', { id: g.review.id })}
+											>
+												{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
+											</a>
+										{:else}
+											<form method="POST" action="?/review" use:enhance>
+												<input type="hidden" name="game" value={g.id} />
+												<input type="hidden" name="engine" value={data.reviewEngine ?? ''} />
+												<button class="primary">Review</button>
+											</form>
+										{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					{#if data.pages > 1}
+						<form class="pages" method="GET" aria-label="Pages">
+							{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
+							{#if data.page > 1}
+								<button class="link" name="page" value={data.page - 1}>Newer</button>
+							{/if}
+							<span class="muted">Page {data.page} of {data.pages}</span>
+							{#if data.page < data.pages}
+								<button class="link" name="page" value={data.page + 1}>Older</button>
+							{/if}
+						</form>
+					{/if}
+				{/if}
+			</section>
+		</div>
 	{/if}
 </div>
 
@@ -292,8 +366,36 @@
 	.views a {
 		min-width: 7rem;
 	}
-	.games > header {
-		justify-content: flex-start;
+	/* What's listed below, and what finds something in it. */
+	.lists {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-bottom: var(--space-3);
+	}
+	.lists a {
+		min-width: 7rem;
+	}
+	.lists form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		font-size: var(--text-s);
+	}
+	.lists input {
+		width: 15rem;
+		max-width: 100%;
+	}
+	@media (max-width: 640px) {
+		.lists form {
+			width: 100%;
+		}
+		.lists input {
+			flex: 1;
+			min-width: 0;
+		}
 	}
 	table {
 		border-collapse: collapse;

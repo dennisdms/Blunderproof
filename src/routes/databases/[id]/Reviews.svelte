@@ -1,91 +1,72 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DeleteReview from '#lib/components/DeleteReview.svelte';
-	import Empty from '#lib/components/Empty.svelte';
-	import GameFilter from '#lib/components/GameFilter.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import Players from '#lib/components/Players.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
 	import { formatTimeControl } from '#lib/games.js';
 	import { describeNotes } from '#lib/notes.js';
-	import type { PageProps } from './$types';
+	import type { PageData } from './$types';
 
-	let { data }: PageProps = $props();
+	type Review = NonNullable<PageData['reviews']>['list'][number];
 
-	const filtered = $derived(
-		Boolean(data.filter.timeClass || data.filter.result || data.filter.text)
-	);
+	/** The finished reviews of a database's games, latest first, in place of its list of games. */
+	interface Props {
+		reviews: Review[];
+		/** Where all of them are, when they're narrowed down. */
+		all?: string;
+	}
+	let { reviews, all }: Props = $props();
+
 	const date = (at: Date | null) =>
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 			: '—';
-	type Review = (typeof data.reviews)[number];
 	const opponent = (g: Review) => (g.side === 'white' ? g.black : g.white);
 </script>
 
-<svelte:head><title>Reviews · Blunderproof</title></svelte:head>
-
-<div>
-	<h1>Reviews</h1>
-	{#if filtered || data.reviews.length > 0}
-		<GameFilter filter={data.filter} label="Find a review">
-			<input
-				type="search"
-				name="q"
-				aria-label="Search opponents and notes"
-				placeholder="Search opponents and notes"
-				value={data.filter.text ?? ''}
-			/>
-		</GameFilter>
-	{/if}
-
-	{#if data.reviews.length > 0}
-		<ul class="card items" aria-label="Reviews">
-			{#each data.reviews as g (g.id)}
-				<li>
-					<span class="board">
-						<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
-					</span>
-					<span class="time">
-						<TimeIcon speed={g.timeClass} />
-						<span class="control">{formatTimeControl(g.timeControl)}</span>
-					</span>
-					<Players game={g} />
-					<Score result={g.result} side={g.side} />
-					<span class="notes">
-						{#if g.firstNote}<span class="note">“{g.firstNote}”</span>{/if}
-						<span class="muted">{describeNotes(g)}</span>
-					</span>
-					<a
-						class="when"
-						href={resolve('/review/[id]/finished', { id: g.id })}
-						aria-label="Open the review against {opponent(g)}, {date(g.reviewedAt)}"
-					>
-						{date(g.reviewedAt)}
-					</a>
-					<div class="act">
-						<DeleteReview id={g.id} name="the review against {opponent(g)}, {date(g.reviewedAt)}" />
-					</div>
-				</li>
-			{/each}
-		</ul>
-	{:else if filtered}
-		<Empty icon="reviews" title="No reviews match">
-			<a href={resolve('/reviews')}>Show all reviews</a>
-		</Empty>
-	{:else}
-		<Empty icon="reviews" title="No reviews yet">
-			Games you finish reviewing are kept here with your notes.
-		</Empty>
-	{/if}
-</div>
+{#if reviews.length > 0}
+	<ul class="items" aria-label="Reviews">
+		{#each reviews as g (g.id)}
+			<li>
+				<span class="board">
+					<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
+				</span>
+				<span class="time">
+					<TimeIcon speed={g.timeClass} />
+					<span class="control">{formatTimeControl(g.timeControl)}</span>
+				</span>
+				<Players game={g} />
+				<Score result={g.result} side={g.side} />
+				<span class="notes">
+					{#if g.firstNote}<span class="note">“{g.firstNote}”</span>{/if}
+					<span class="muted">{describeNotes(g)}</span>
+				</span>
+				<a
+					class="when"
+					href={resolve('/review/[id]/finished', { id: g.id })}
+					aria-label="Open the review against {opponent(g)}, {date(g.reviewedAt)}"
+				>
+					{date(g.reviewedAt)}
+				</a>
+				<div class="act">
+					<DeleteReview id={g.id} name="the review against {opponent(g)}, {date(g.reviewedAt)}" />
+				</div>
+			</li>
+		{/each}
+	</ul>
+{:else if all}
+	<p class="muted">
+		No reviews match.
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page passes a resolved href -->
+		<a href={all} data-sveltekit-reset="false">Show all reviews</a>
+	</p>
+{:else}
+	<p class="muted">No reviews yet. Games you finish reviewing are kept here with your notes.</p>
+{/if}
 
 <style>
-	input {
-		width: 15rem;
-		max-width: 100%;
-	}
 	/* Rows as in a database's list of games, their columns lined up. */
 	.items {
 		list-style: none;
@@ -93,7 +74,7 @@
 		display: grid;
 		grid-template-columns: 4.5rem auto minmax(11rem, 4fr) auto minmax(0, 3fr) auto auto;
 		column-gap: var(--space-4);
-		padding: var(--space-2);
+		padding: 0;
 	}
 	li {
 		position: relative;
@@ -203,9 +184,6 @@
 		}
 		.act:has(:global(.asking)) {
 			grid-column: 2 / -1;
-		}
-		input {
-			width: 100%;
 		}
 	}
 </style>

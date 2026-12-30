@@ -4,6 +4,7 @@
 	import type { Move } from 'chessops/types';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import DeleteReview from '#lib/components/DeleteReview.svelte';
 	import Player from '#lib/components/Player.svelte';
 	import GameReport from '#lib/components/GameReport.svelte';
@@ -126,6 +127,7 @@
 {/snippet}
 
 {#snippet heading()}
+	<Back href={resolve('/databases/[id]', { id: data.database.id })} label={data.database.name} />
 	<p title={data.opening?.name}>{data.opening?.name}</p>
 {/snippet}
 

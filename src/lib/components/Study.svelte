@@ -969,6 +969,11 @@
 			height: 2.5rem;
 			padding: 0 var(--space-4);
 		}
+		.heading:has(> :global(.back)) {
+			gap: var(--space-3);
+			height: 3.75rem;
+			padding-left: var(--space-3);
+		}
 		.study > .actions {
 			grid-area: actions;
 			margin: 0 var(--space-2) var(--space-2);

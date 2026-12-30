@@ -9,7 +9,7 @@
 
 <div>
 	<div class="head">
-		<Back href={resolve('/decks/(library)/[[id]]', {})} label="All decks" />
+		<Back href={resolve('/decks/(library)/[[id]]', {})} label="Decks" />
 		<h2>New deck</h2>
 	</div>
 	<p class="intro muted">
@@ -75,6 +75,11 @@
 		margin: 0;
 		font-size: var(--text-l);
 		color: var(--fg);
+	}
+	@media (max-width: 760px) {
+		.head {
+			margin-bottom: var(--space-2);
+		}
 	}
 	.intro {
 		margin-top: 0;

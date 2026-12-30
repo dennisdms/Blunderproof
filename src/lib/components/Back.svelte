@@ -1,11 +1,12 @@
 <script lang="ts">
-	/** On a phone, where deck pages hide the app's header, the way back out. */
+	/** On a phone, where a page of its own hides the app's bar, the way back out: `label` is where to. */
 	let { href, label }: { href: string; label: string } = $props();
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass a resolved href -->
-<a class="back" {href} aria-label={label} title={label}>
+<a class="back glass" {href}>
 	<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+	<span>{label}</span>
 </a>
 
 <style>
@@ -14,22 +15,34 @@
 	}
 	@media (max-width: 760px) {
 		.back {
-			display: grid;
-			place-items: center;
+			display: flex;
+			align-items: center;
+			gap: var(--space-1);
 			flex: none;
 			align-self: center;
-			width: var(--tap);
+			max-width: 11rem;
 			height: var(--tap);
-			margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2));
-			color: var(--fg-muted);
+			margin-left: calc(-1 * var(--space-1));
+			padding: 0 var(--space-4) 0 var(--space-2);
+			border-radius: 999px;
+			color: var(--fg);
+			font-size: var(--text-m);
+			font-weight: 600;
 		}
 		.back:hover {
-			color: var(--fg);
+			text-decoration: none;
 		}
 	}
+	span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	svg {
-		width: 1.25rem;
-		height: 1.25rem;
+		flex: none;
+		width: 1.5rem;
+		height: 1.5rem;
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2;

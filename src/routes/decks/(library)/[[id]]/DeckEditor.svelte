@@ -146,7 +146,7 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back href={resolve('/decks/(library)/[[id]]', {})} label="All decks" />
+		<Back href={resolve('/decks/(library)/[[id]]', {})} label="Decks" />
 		<h2>{deck.name}</h2>
 		<div class="meta">
 			{#if total > 0}<span class="learned">{total - stats.unseen} of {total} learned</span>{/if}
@@ -445,7 +445,10 @@
 		h2 {
 			font-size: var(--text-m);
 		}
-		.learned {
+		/* The deck's name needs the room: of how saving goes, only trouble shows. */
+		.learned,
+		.due,
+		.status:not(.error) {
 			display: none;
 		}
 		.head {

@@ -150,7 +150,7 @@ test('all decks are one page: the list stays while the deck beside it changes', 
 	await row('One page A').click();
 	await expect(page.locator('cg-board')).toBeVisible();
 	await expect(row('One page B')).toBeHidden();
-	await page.getByRole('link', { name: 'All decks' }).click();
+	await page.getByRole('link', { name: 'Decks', exact: true }).click();
 	await expect(row('One page B')).toBeVisible();
 });
 

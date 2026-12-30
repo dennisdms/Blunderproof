@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { STATS_RANGES } from '#lib/accuracy.js';
+	import Back from '#lib/components/Back.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import Players from '#lib/components/Players.svelte';
 	import Score from '#lib/components/Score.svelte';
@@ -56,6 +57,9 @@
 {/snippet}
 
 <div>
+	<div class="top">
+		<Back href={resolve('/databases')} label="Databases" />
+	</div>
 	{#key d.id}
 		<Head id={d.id} bind:status actions={data.stats ? undefined : actions}>
 			<nav class="views segmented glass" aria-label="Views">
@@ -238,6 +242,23 @@
 </div>
 
 <style>
+	/* On a phone only: the way back, floating over the games as they scroll. */
+	.top {
+		display: none;
+	}
+	@media (max-width: 760px) {
+		.top {
+			position: sticky;
+			z-index: 10;
+			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+			display: flex;
+			margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+			pointer-events: none;
+		}
+		.top > :global(.back) {
+			pointer-events: auto;
+		}
+	}
 	.notice {
 		margin: 0 0 var(--space-4);
 		font-size: var(--text-s);

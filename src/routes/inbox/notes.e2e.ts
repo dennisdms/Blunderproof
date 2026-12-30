@@ -138,6 +138,37 @@ test('the notes’ height is remembered, and analysis stays hidden until asked f
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+	test('a review, game or database has a way back in place of the bar', async ({ page }) => {
+		test.setTimeout(60_000);
+		const fan = `E2E-Fan-inbox-back-${test.info().repeatEachIndex}`;
+		await openReview(page, fan);
+		const bar = page.getByRole('navigation', { name: 'Main' });
+		const back = (name: string) => page.getByRole('link', { name, exact: true });
+		await expect(bar).toBeHidden();
+		await back('Inbox').click();
+		await expect(page).toHaveURL('/inbox');
+		await expect(bar).toBeVisible();
+
+		await page.goto('/databases');
+		await page.getByRole('main').getByRole('link', { name: fan }).click();
+		await expect(page).toHaveURL(/\/databases\/[^/]+$/);
+		await expect(bar).toBeHidden();
+		await page.getByRole('row').getByRole('link', { name: /omega/ }).click();
+		await expect(page).toHaveURL(/\/games\//);
+		await expect(bar).toBeHidden();
+		await back(fan).click();
+		await expect(page).toHaveURL(/\/databases\/[^/]+$/);
+		await back('Databases').click();
+		await expect(page).toHaveURL('/databases');
+		await expect(bar).toBeVisible();
+
+		// A wide window has the sidebar, and no need for one.
+		await page.goto('/databases/new');
+		await expect(page.getByRole('main').getByRole('link', { name: 'Databases' })).toBeVisible();
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(page.getByRole('main').getByRole('link', { name: 'Databases' })).toBeHidden();
+	});
+
 	test('Enter starts a new line, in a box that grows', async ({ page }) => {
 		test.setTimeout(60_000);
 		await openReview(page, `E2E-Fan-inbox-touch-${test.info().repeatEachIndex}`);

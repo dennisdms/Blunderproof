@@ -70,7 +70,7 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back href={resolve('/tools')} label="All tools" />
+		<Back href={resolve('/tools')} label="Tools" />
 		<h2>Analysis board</h2>
 		<button
 			class="flip"

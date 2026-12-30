@@ -12,9 +12,9 @@
 
 	let { children, data }: LayoutProps = $props();
 
-	// A deck's own pages and the tools give a phone's whole screen to the board, with a back button
-	// of their own.
-	const immersive = $derived(/^\/(decks\/(?!new$)|tools\/)[^/]+/.test(page.url.pathname));
+	// One deck, review, game, database or tool has a phone's whole screen, without the bar of tabs:
+	// those pages have a back button of their own.
+	const immersive = $derived(/^\/(decks|review|databases|tools)\/[^/]+/.test(page.url.pathname));
 
 	// svelte-ignore state_referenced_locally
 	let collapsed = $state(data.collapsed);

@@ -119,10 +119,7 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back
-			href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}
-			label="Back to the deck"
-		/>
+		<Back href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })} label="Deck" />
 		<h1>{data.deck.name}</h1>
 		<p class="meta">
 			Practice

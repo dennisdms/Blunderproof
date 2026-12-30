@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import type { PageProps } from './$types';
 
@@ -21,7 +22,10 @@
 </script>
 
 <div>
-	<h1>New database</h1>
+	<div class="head">
+		<Back href={resolve('/databases')} label="Databases" />
+		<h1>New database</h1>
+	</div>
 
 	<form
 		method="POST"
@@ -126,6 +130,18 @@
 </div>
 
 <style>
+	@media (max-width: 760px) {
+		.head {
+			display: flex;
+			align-items: center;
+			gap: var(--space-3);
+			margin-bottom: var(--space-3);
+		}
+		h1 {
+			margin: 0;
+			font-size: var(--text-l);
+		}
+	}
 	form {
 		display: grid;
 		gap: var(--space-4);

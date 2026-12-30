@@ -153,13 +153,10 @@
 
 {#snippet head()}
 	<div class="head">
-		<Back
-			href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}
-			label="Back to the deck"
-		/>
+		<Back href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })} label="Deck" />
 		<h1>{data.deck.name}</h1>
 		<p class="meta">
-			<span>
+			<span class="doing">
 				Play through lines{#if from.length > 0}
 					from <San san={sansAt(tree, from).at(-1)!} />{/if}
 			</span>
@@ -369,6 +366,9 @@
 			align-items: center;
 			gap: var(--space-3);
 			white-space: nowrap;
+		}
+		.doing {
+			display: none;
 		}
 		.bare {
 			padding: var(--space-3) var(--space-3) 0;

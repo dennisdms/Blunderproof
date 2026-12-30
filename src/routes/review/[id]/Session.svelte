@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import Back from '#lib/components/Back.svelte';
 	import GameReport from '#lib/components/GameReport.svelte';
 	import NoteIcon from '#lib/components/NoteIcon.svelte';
 	import Player from '#lib/components/Player.svelte';
@@ -225,6 +226,14 @@
 	/>
 {/snippet}
 
+{#snippet heading()}
+	{#if status === 'reviewed'}
+		<Back href={resolve('/reviews')} label="Reviews" />
+	{:else}
+		<Back href={resolve('/inbox')} label="Inbox" />
+	{/if}
+{/snippet}
+
 {#snippet reviews()}
 	<h3>Past reviews</h3>
 	<ul class="past">
@@ -365,6 +374,7 @@
 {/snippet}
 
 <Study
+	{heading}
 	{tree}
 	{path}
 	onselect={(p: Path) => (path = p)}

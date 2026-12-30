@@ -23,7 +23,8 @@
 	 * picks the tabs and fills the slots, and leaves the layout to this. Laid out like a chess site's
 	 * game view: the board as tall as the window allows, a bar above and below it, and a panel as tall
 	 * as the board with the page's tabs and actions, and at its bottom the buttons to step through the
-	 * moves, which a phone has under the board. Given engines, an eval bar sits beside the board.
+	 * moves, which a phone has under the board. Given engines, an eval bar sits beside the board, or
+	 * under it on a phone.
 	 */
 
 	interface Props {
@@ -380,6 +381,7 @@
 	);
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
+	const showEval = $derived(analysisOn && Boolean(live || stored));
 	const evaluation = $derived.by(() => {
 		if (!analysisOn) return undefined;
 		if (!live) return stored;
@@ -422,6 +424,15 @@
 
 <svelte:window {onkeydown} bind:innerWidth={vw} bind:innerHeight={vh} />
 
+{#snippet evalBar()}
+	<EvalBar
+		win={evaluation?.win}
+		label={evaluation?.label}
+		orientation={color}
+		horizontal={stacked}
+	/>
+{/snippet}
+
 {#snippet steps()}
 	<div class="steps glass">
 		<button onclick={first} disabled={path.length === 0} aria-label="First move" title="Home">
@@ -461,11 +472,7 @@
 >
 	{#if evalWidth > 0}
 		<div class="eval">
-			{#if analysisOn && (live || stored)}<EvalBar
-					win={evaluation?.win}
-					label={evaluation?.label}
-					orientation={color}
-				/>{/if}
+			{#if showEval}{@render evalBar()}{/if}
 		</div>
 	{/if}
 	{#if heading}<div class="heading">{@render heading()}</div>{/if}
@@ -486,6 +493,9 @@
 			onmove={onmove && play}
 			mark={boardMark}
 		/>
+		{#if stacked && showEval}
+			<div class="flat-eval">{@render evalBar()}</div>
+		{/if}
 	</div>
 	{#if player}
 		<div class="below">{@render player(color)}</div>
@@ -956,6 +966,11 @@
 		.board {
 			justify-self: center;
 			width: var(--board-size);
+		}
+		/* Under the board, so turning analysis on doesn't move it. */
+		.flat-eval {
+			height: 20px;
+			margin-top: 6px;
 		}
 		/* The players stay right over and under the board. */
 		.with-players {

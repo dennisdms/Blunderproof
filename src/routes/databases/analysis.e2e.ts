@@ -35,6 +35,25 @@ test('analyse a game on the server and review it', async ({ page }) => {
 		'1–0'
 	);
 
+	// On a phone the bar lies under the board, which stays where it is without it.
+	const desktop = page.viewportSize()!;
+	await page.setViewportSize({ width: 393, height: 793 });
+	const meter = page.getByRole('meter', { name: 'Evaluation' });
+	const cg = page.locator('cg-board');
+	await expect(meter).toHaveCount(1);
+	await expect(async () => {
+		const [bar, board] = [(await meter.boundingBox())!, (await cg.boundingBox())!];
+		expect(bar.y).toBeGreaterThanOrEqual(board.y + board.height);
+		expect(bar.width).toBeCloseTo(board.width, 0);
+	}).toPass();
+	const withBar = await cg.boundingBox();
+	await page.getByRole('switch', { name: 'Analysis' }).click();
+	await expect(meter).toHaveCount(0);
+	expect(await cg.boundingBox()).toEqual(withBar);
+	await page.getByRole('switch', { name: 'Analysis' }).click();
+	await expect(meter).toHaveAttribute('aria-valuetext', '1–0');
+	await page.setViewportSize(desktop);
+
 	// Every move is classed in the move list.
 	await page.getByRole('tab', { name: 'Moves' }).click();
 	await expect(page.locator('.moves .move.current')).toHaveAttribute('data-san', 'Qxf7#');

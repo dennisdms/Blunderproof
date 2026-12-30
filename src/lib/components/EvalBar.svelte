@@ -8,18 +8,22 @@
 		label?: string;
 		/** The side at the bottom of the board. */
 		orientation: Color;
+		/** Lying down, White's share from the left, under a phone's board. */
+		horizontal?: boolean;
 	}
 
-	let { win, label, orientation }: Props = $props();
+	let { win, label, orientation, horizontal = false }: Props = $props();
 
 	const white = $derived(win ?? 50);
 	const whiteBetter = $derived(white >= 50);
 </script>
 
-<!-- White's share fills from White's end of the board, like the board it sits beside. -->
+<!-- White's share fills from White's end of the board, like the board it sits beside; lying
+     down, from the left. -->
 <div
 	class="eval"
-	class:flipped={orientation === 'black'}
+	class:flipped={orientation === 'black' && !horizontal}
+	class:horizontal
 	role="meter"
 	aria-label="Evaluation"
 	aria-valuemin={0}
@@ -27,7 +31,7 @@
 	aria-valuenow={Math.round(white)}
 	aria-valuetext={label ?? 'No evaluation yet'}
 >
-	<div class="white" style:height="{white}%"></div>
+	<div class="white" style:--share="{white}%"></div>
 	{#if label}
 		<span class="label" class:on-white={whiteBetter} class:at-white={whiteBetter}>{label}</span>
 	{/if}
@@ -48,8 +52,18 @@
 		flex-direction: column;
 	}
 	.white {
+		height: var(--share);
 		background: var(--eval-white);
-		transition: height 0.25s ease-out;
+		transition:
+			height 0.25s ease-out,
+			width 0.25s ease-out;
+	}
+	.horizontal {
+		flex-direction: row;
+	}
+	.horizontal .white {
+		width: var(--share);
+		height: 100%;
 	}
 	.label {
 		position: absolute;
@@ -74,6 +88,17 @@
 	.flipped .label.at-white {
 		top: 0.3rem;
 		bottom: auto;
+	}
+	.horizontal .label,
+	.horizontal .label.at-white {
+		inset: 0 0.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		letter-spacing: 0;
+	}
+	.horizontal .label.at-white {
+		justify-content: flex-start;
 	}
 	.label.on-white {
 		color: var(--eval-black);

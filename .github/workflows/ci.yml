@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# Only the latest commit on a branch matters: a new push cancels the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest

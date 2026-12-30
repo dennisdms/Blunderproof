@@ -3,6 +3,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Jobs from '#lib/components/Jobs.svelte';
 	import SourceIcon from '#lib/components/SourceIcon.svelte';
+	import { remember } from '#lib/place.js';
 	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -29,7 +30,10 @@
 	/** A phone's sheet with what its bar of tabs has no room for. */
 	let more: HTMLElement;
 	let moreOpen = $state(false);
-	afterNavigate(() => more.hidePopover());
+	afterNavigate(() => {
+		more.hidePopover();
+		remember(page.url);
+	});
 
 	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);
 	/** Where an open review belongs: with the finished ones, or still in the Inbox. */

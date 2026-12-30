@@ -2,13 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { analysisOn, createDatabase } from '../databases.helpers';
 import { install } from '../engines.helpers';
 
-/** Opens a finished review's game: from the menu if another game is next, which other tests decide. */
+/** Opens the game of the finished review you're on, from its board. */
 async function openGame(page: Page) {
-	const options = page.getByRole('button', { name: 'Review options' });
-	const link = page.getByRole('link', { name: 'Open game' });
-	await expect(options.or(link)).toBeVisible();
-	if (await options.isVisible()) await options.click();
-	await link.click();
+	await page.getByRole('link', { name: 'Edit notes' }).click();
+	await page.getByRole('link', { name: 'Open game' }).click();
 }
 
 test('review a synced game: notes on both sides’ moves, then finish', async ({ page }) => {
@@ -35,8 +32,10 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 		}
 	}).toPass({ timeout: 45_000 });
 	await reviewed('beta').click();
-	await expect(page.getByRole('status')).toContainText('reviewed');
-	await expect(page.getByRole('textbox', { name: 'Note on the game' })).toBeVisible();
+	await expect(page.getByText('No notes', { exact: true })).toBeVisible();
+	// Done leads back to the list it was opened from.
+	await page.getByRole('link', { name: 'Done' }).click();
+	await expect(page).toHaveURL(/\/databases\/[^/]+$/);
 
 	// You did nothing on those, so they aren't among your reviews.
 	await page.goto('/reviews');
@@ -161,15 +160,28 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await page.keyboard.press('Enter'); // no move after the last
 	await expect(note).toHaveValue('Should have seen it.');
 	await page.getByRole('button', { name: 'Finish' }).click();
-	await expect(page.getByRole('status')).toContainText('reviewed');
-	await expect(page.getByRole('button', { name: 'Finish' })).toHaveCount(0);
+	// It's finished: its own page has each note beside its position, in the game's order.
+	await expect(page).toHaveURL(/\/review\/[^/]+\/finished$/);
+	const finished = page.getByRole('list', { name: 'Notes' }).getByRole('listitem');
+	await expect(finished).toHaveCount(4);
+	await expect(finished.nth(0)).toContainText('Whole game');
+	await expect(finished.nth(0)).toContainText('Played too fast.');
+	await expect(finished.nth(1)).toContainText(
+		/Expected this\.\s*With the engine\s*The best move\./
+	);
+	await expect(finished.nth(3)).toContainText('Should have seen it.');
+	await expect(finished.locator('.mini')).toHaveCount(4);
 	await expect(sidebar.getByRole('link', { name: 'Reviews' })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
-	await page.reload();
+	const overview = page.url();
+
+	// Its notes can still be changed, on the board; Done there leads back.
+	await page.getByRole('link', { name: 'Edit notes' }).click();
 	await expect(note).toHaveValue('Played too fast.');
 	await expect(noted).toHaveCount(3);
+	await expect(page.getByRole('button', { name: 'Finish' })).toHaveCount(0);
 	// Finished, both notes show.
 	await page.locator('.moves .move[data-san="e4"]').click();
 	await expect(note).toHaveValue('Expected this.');
@@ -177,7 +189,16 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 		'The best move.'
 	);
 	await page.getByRole('button', { name: 'Last move' }).click();
-	await expect(note).toHaveValue('Should have seen it.');
+	await note.fill('Should have seen it coming.');
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(page).toHaveURL(overview);
+	await expect(finished.nth(3)).toContainText('Should have seen it coming.');
+
+	// Done leads to where the review was opened, through all that and a reload.
+	await page.reload();
+	await page.getByRole('link', { name: 'Done' }).click();
+	await expect(page).toHaveURL(/\/inbox(\?|$)/);
+	await page.goto(overview);
 
 	// The game's Review tab lists the review.
 	await openGame(page);
@@ -231,13 +252,11 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await expect(noted).toHaveCount(1);
 
 	// Discarded, nothing of it is kept: back to the first review, and nothing waits.
-	const second = page.url();
 	await page.getByRole('button', { name: 'Review options' }).click();
 	await page.getByRole('button', { name: 'Discard review…' }).click();
 	await page.getByRole('button', { name: 'Delete notes' }).click();
-	await expect(note).toHaveValue('Played too fast.');
-	await expect(page).not.toHaveURL(second);
-	await expect(page.getByRole('heading', { name: 'Past reviews' })).toHaveCount(0);
+	await expect(page).toHaveURL(overview);
+	await expect(finished.nth(0)).toContainText('Played too fast.');
 	await page.goto('/inbox');
 	await expect(item(page, 'omega')).toHaveCount(0);
 
@@ -266,7 +285,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 		.click();
 	await expect(listed).toHaveText([/4 own · 1 with engine/]);
 	await listed.getByRole('link').click();
-	await expect(note).toHaveValue('Played too fast.');
+	await expect(finished.nth(0)).toContainText('Played too fast.');
 
 	// The Reviews page deletes them too, once you're sure.
 	await page.goto('/reviews');
@@ -302,9 +321,10 @@ test('review any game, by hand: it waits for its analysis', async ({ page }) => 
 	const done = page.getByRole('list', { name: 'Your reviews' }).getByRole('link');
 	await expect(done).toBeVisible({ timeout: 30_000 });
 	await done.click();
-	await expect(page.getByRole('status')).toContainText('reviewed');
+	await page.getByRole('link', { name: 'Edit notes' }).click();
 	await page.getByRole('textbox', { name: 'Note on the game' }).fill('A quick mate.');
-	await expect(page.getByRole('status')).toContainText('reviewed');
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('list', { name: 'Notes' })).toContainText('A quick mate.');
 
 	// With a note on it, it's among your reviews.
 	await page.getByRole('link', { name: 'Reviews', exact: true }).click();

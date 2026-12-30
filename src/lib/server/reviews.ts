@@ -381,12 +381,3 @@ export const pass = (db: Db, id: string) =>
 /** Deletes a review and its notes, finished or not; the game's other reviews stay. */
 export const deleteReview = (db: Db, id: string) =>
 	db.delete(review).where(eq(review.id, id)).run();
-
-/** The review in the inbox after `id`, or the first if it's the last. */
-export function nextInInbox(db: Db, id: string): string | undefined {
-	const ids = listInbox(db).map((g) => g.id);
-	const others = ids.filter((i) => i !== id);
-	if (others.length === 0) return undefined;
-	const at = ids.indexOf(id);
-	return at === -1 ? others[0] : (ids[at + 1] ?? others[0]);
-}

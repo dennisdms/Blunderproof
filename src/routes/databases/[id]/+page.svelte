@@ -204,7 +204,9 @@
 										<a
 											class="button"
 											class:primary={g.review.status !== 'reviewed'}
-											href={resolve('/review/[id]', { id: g.review.id })}
+											href={g.review.status === 'reviewed'
+												? resolve('/review/[id]/finished', { id: g.review.id })
+												: resolve('/review/[id]', { id: g.review.id })}
 										>
 											{g.review.status === 'reviewed' ? 'Reviewed' : 'Review'}
 										</a>

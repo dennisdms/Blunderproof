@@ -59,7 +59,7 @@
 					</span>
 					<a
 						class="when"
-						href={resolve('/review/[id]', { id: g.id })}
+						href={resolve('/review/[id]/finished', { id: g.id })}
 						aria-label="Open the review against {opponent(g)}, {date(g.reviewedAt)}"
 					>
 						{date(g.reviewedAt)}

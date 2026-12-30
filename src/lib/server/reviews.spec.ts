@@ -13,7 +13,6 @@ import {
 	inboxCount,
 	listInbox,
 	listReviewed,
-	nextInInbox,
 	pass,
 	ready,
 	requestReview,
@@ -144,7 +143,6 @@ describe('reviews', () => {
 		const later = new Date(Date.now() + 15 * 86_400_000);
 		expect(listInbox(db, {}, later)).toEqual([]);
 		expect(inboxCount(db, later)).toBe(0);
-		expect(nextInInbox(db, id)).toBeUndefined();
 	});
 
 	it('keeps games added by hand in the inbox', () => {

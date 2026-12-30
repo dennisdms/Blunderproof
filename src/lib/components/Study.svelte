@@ -878,26 +878,21 @@
 	.actions :global(p) {
 		margin: 0;
 	}
-	/* The move controls, floating under the board. */
+	/* The move controls, as wide as the board they float under, or the panel they're in. */
 	.steps {
 		grid-area: steps;
-		justify-self: center;
 		display: flex;
 		gap: var(--space-1);
 		margin: var(--space-2) 0;
 		padding: 3px;
 		border-radius: 999px;
 	}
-	/* In the panel, as wide as it is. */
 	.side .steps {
 		flex: none;
 		margin: 0 var(--space-2) var(--space-2);
 	}
-	.side .steps button {
-		flex: 1;
-	}
 	.steps button {
-		width: 4rem;
+		flex: 1;
 		padding: 0;
 		border: none;
 		border-radius: 999px;
@@ -915,8 +910,7 @@
 		opacity: 0.45;
 	}
 	/* The way back to the game, amid the steps while the board is off it. */
-	.steps .return,
-	.side .steps .return {
+	.steps .return {
 		flex: none;
 		display: flex;
 		align-items: center;
@@ -929,10 +923,6 @@
 		font-size: var(--text-m);
 		font-weight: 600;
 		white-space: nowrap;
-	}
-	/* The steps make room for it, so a phone fits them all. */
-	.steps:has(.return) button:not(.return) {
-		width: 3.25rem;
 	}
 	.steps .return:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--accent) 85%, white);
@@ -1004,6 +994,9 @@
 		.side {
 			contain: none;
 			padding: 0 var(--space-2);
+		}
+		.steps {
+			margin-inline: var(--space-2);
 		}
 		.panel {
 			min-height: 0;

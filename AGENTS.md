@@ -10,4 +10,4 @@ Blunderproof is a self-hosted chess trainer: repertoire decks drilled with space
 
 1. **Mock up first.** Before changing functionality that shows in the UI, build the front end in the real app: real Svelte components and styles, with behavior left out or mocked data. No artifacts or standalone HTML. Send screenshots and wait for the user's OK before wiring it up.
 2. **Show screenshots.** While working on a feature, send screenshots from the running app whenever something visible changes, and of the finished result.
-3. **Ask to commit and push.** When the work is done and checked, always end by asking whether to commit and push. Do neither before a yes.
+3. **Ask to commit, then push to `main`.** When the work is done and checked, always end by asking whether to commit. Do not commit or push before a yes. A yes to the commit is also a yes to pushing it: push straight to `main` on `origin` (`git push origin HEAD:main`, rebasing first if `main` has moved) without asking again. No pull request, and no force-push to `main`.

@@ -3,6 +3,9 @@
  * for what's active, focused or to do next. Glass only on layers that float over the page (`.glass`:
  * nav, move controls, segmented controls, sheets, popovers), never one inside another. Green, amber
  * and red are for how good a move was, always with its sign, and for nothing else.
+ *
+ * Switching views: a page has at most one `.segmented.glass`, at its top, and it swaps everything
+ * under it. What swaps only one section is a `.segmented.inset`, inside that section's card.
  */
 
 :root {
@@ -432,7 +435,7 @@ details[open] > summary {
 	}
 }
 
-/* One of a few views, side by side in a pill, with `.glass`. */
+/* One of a few views, side by side: the whole page's in a pill, with `.glass`. */
 
 .segmented {
 	display: flex;
@@ -470,6 +473,43 @@ details[open] > summary {
 	background: var(--glass-active);
 	font-weight: 600;
 	color: var(--fg);
+}
+
+/* One section's: small and quiet, set into its card. What's shown matters more than which it is. */
+
+.segmented.inset {
+	flex: none;
+	padding: 2px;
+	border-radius: var(--radius-m);
+	background: var(--bg-deep);
+}
+
+.segmented.inset > :is(a, button) {
+	flex: none;
+	min-height: 1.75rem;
+	padding: 0 var(--space-3);
+	border: none;
+	border-radius: calc(var(--radius-m) - 2px);
+	font-size: var(--text-s);
+}
+
+/* The same weight either way, so they keep their width. */
+.segmented.inset > :is([aria-selected='true'], [aria-current='page']),
+.segmented.inset > :is([aria-selected='true'], [aria-current='page']):hover:not(:disabled) {
+	background: var(--bg-hover);
+	font-weight: 500;
+}
+
+/* Under a finger they're as big as any other button, and fill the row. */
+@media (pointer: coarse), (max-width: 760px) {
+	.segmented.inset {
+		flex: 1;
+	}
+	.segmented.inset > :is(a, button) {
+		flex: 1;
+		min-height: var(--tap);
+		font-size: var(--text-m);
+	}
 }
 
 /* A checkbox that takes effect at once, as a switch. */

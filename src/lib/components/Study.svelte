@@ -521,7 +521,7 @@
 			{#if tabs.length > 1 || toolbar}
 				<div class="top">
 					{#if tabs.length > 1}
-						<div class="tabs segmented" role="tablist">
+						<div class="segmented inset" role="tablist">
 							{#each tabs as t (t.id)}
 								<button
 									role="tab"
@@ -734,7 +734,6 @@
 		background: var(--bg-panel);
 		overflow: hidden;
 	}
-	/* Small and quiet, set into the panel: what's in the tab matters more than which it is. */
 	.top {
 		flex: none;
 		display: flex;
@@ -756,38 +755,10 @@
 		border-radius: var(--radius-m);
 		font-size: var(--text-s);
 	}
-	.tabs {
-		flex: none;
-		padding: 2px;
-		border-radius: var(--radius-m);
-		background: var(--bg-deep);
-	}
-	.tabs > button {
-		flex: none;
-		min-height: 1.75rem;
-		padding: 0 var(--space-3);
-		border: none;
-		border-radius: calc(var(--radius-m) - 2px);
-		font-size: var(--text-s);
-	}
-	/* The same weight either way, so the tabs keep their width. */
-	.tabs > button[aria-selected='true'],
-	.tabs > button[aria-selected='true']:hover:not(:disabled) {
-		background: var(--bg-hover);
-		font-weight: 500;
-	}
-	/* Under a finger they're as big as any other button, and fill the row. */
+	/* Under a finger the tabs grow, and these with them. */
 	@media (pointer: coarse), (max-width: 760px) {
-		.tabs {
-			flex: 1;
-		}
 		.toolbar :global(:is(button, .button):not([popover] *)) {
 			min-height: 3rem;
-			font-size: var(--text-m);
-		}
-		.tabs > button {
-			flex: 1;
-			min-height: var(--tap);
 			font-size: var(--text-m);
 		}
 	}

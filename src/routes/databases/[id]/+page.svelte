@@ -155,61 +155,62 @@
 			/>
 		</div>
 
-		<div class="lists">
-			<nav class="segmented glass" aria-label="Lists">
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the list and filter added -->
-				<a
-					href={listHref('games')}
-					aria-current={data.reviews ? undefined : 'page'}
-					data-sveltekit-reset="false"
-					onclick={keepRoom}
-				>
-					Games
-				</a>
-				<a
-					href={listHref('reviews')}
-					aria-current={data.reviews ? 'page' : undefined}
-					data-sveltekit-reset="false"
-					onclick={keepRoom}
-				>
-					Reviews
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			</nav>
-			{#if data.reviews}
-				<form
-					method="GET"
-					role="search"
-					aria-label="Find a review"
-					data-sveltekit-reset="false"
-					data-sveltekit-replacestate
-					onsubmit={keepRoom}
-				>
-					<input type="hidden" name="list" value="reviews" />
-					{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
-					<input
-						type="search"
-						name="q"
-						aria-label="Search opponents and notes"
-						placeholder="Search opponents and notes"
-						value={data.reviews.text ?? ''}
-					/>
-					<select
-						name="result"
-						aria-label="Result"
-						value={data.reviews.result ?? ''}
-						onchange={(e) => e.currentTarget.form?.requestSubmit()}
-					>
-						<option value="">Any result</option>
-						{#each Object.entries(RESULTS) as [r, name] (r)}<option value={r}>{name}</option>{/each}
-					</select>
-				</form>
-			{/if}
-		</div>
-
 		<div bind:this={listing} style:min-height="{room}px">
 			<section class="card games" aria-labelledby="games">
 				<h2 id="games" class="sr-only">{data.reviews ? 'Reviews' : 'Games'}</h2>
+				<div class="lists">
+					<nav class="segmented inset" aria-label="Lists">
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the list and filter added -->
+						<a
+							href={listHref('games')}
+							aria-current={data.reviews ? undefined : 'page'}
+							data-sveltekit-reset="false"
+							onclick={keepRoom}
+						>
+							Games
+						</a>
+						<a
+							href={listHref('reviews')}
+							aria-current={data.reviews ? 'page' : undefined}
+							data-sveltekit-reset="false"
+							onclick={keepRoom}
+						>
+							Reviews
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</nav>
+					{#if data.reviews}
+						<form
+							method="GET"
+							role="search"
+							aria-label="Find a review"
+							data-sveltekit-reset="false"
+							data-sveltekit-replacestate
+							onsubmit={keepRoom}
+						>
+							<input type="hidden" name="list" value="reviews" />
+							{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
+							<input
+								type="search"
+								name="q"
+								aria-label="Search opponents and notes"
+								placeholder="Search opponents and notes"
+								value={data.reviews.text ?? ''}
+							/>
+							<select
+								name="result"
+								aria-label="Result"
+								value={data.reviews.result ?? ''}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							>
+								<option value="">Any result</option>
+								{#each Object.entries(RESULTS) as [r, name] (r)}<option value={r}>
+										{name}
+									</option>{/each}
+							</select>
+						</form>
+					{/if}
+				</div>
 				{#if data.reviews}
 					<Reviews
 						reviews={data.reviews.list}
@@ -366,17 +367,14 @@
 	.views a {
 		min-width: 7rem;
 	}
-	/* What's listed below, and what finds something in it. */
+	/* What the card lists, and what finds something in it, as near its edge as a study's tabs. */
 	.lists {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-3);
-		margin-bottom: var(--space-3);
-	}
-	.lists a {
-		min-width: 7rem;
+		gap: var(--space-2) var(--space-3);
+		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-3);
 	}
 	.lists form {
 		display: flex;
@@ -387,6 +385,15 @@
 	.lists input {
 		width: 15rem;
 		max-width: 100%;
+	}
+	/* As tall as the switch beside them, so it stays put from one list to the other. */
+	@media (not (pointer: coarse)) and (min-width: 761px) {
+		.lists form > :is(input[type='search'], select) {
+			min-height: 2rem;
+			padding-block: 0;
+			border-radius: var(--radius-m);
+			font-size: var(--text-s);
+		}
 	}
 	@media (max-width: 640px) {
 		.lists form {

@@ -88,6 +88,8 @@ html {
 	min-height: calc(100% + env(safe-area-inset-top, 0px));
 	font-size: 100%;
 	-webkit-text-size-adjust: 100%;
+	/* Tapping quickly through moves mustn't zoom in on an iPhone. Pinching still zooms. */
+	touch-action: manipulation;
 }
 
 body {

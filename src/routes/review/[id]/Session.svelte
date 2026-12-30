@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import GameReport from '#lib/components/GameReport.svelte';
@@ -146,12 +146,17 @@
 		if (ply < g.moves.length) path = mainLine.slice(0, ply + 1);
 	}
 
+	/** Saves the notes, marks the review finished if it wasn't, and goes to its own page. */
 	async function finish() {
 		if (finishing) return;
 		finishing = true;
 		failed = undefined;
 		if ((await keeper.save()) && (await send(`/review/${review.id}/done`, 'POST'))) {
-			await invalidateAll();
+			// In place of this page, so going back from there leaves the review.
+			await goto(resolve('/review/[id]/finished', { id: review.id }), {
+				replaceState: true,
+				invalidateAll: true
+			});
 		} else failed = 'That wasn’t saved. Check the connection and try again.';
 		finishing = false;
 	}
@@ -188,9 +193,6 @@
 	const isGame = (p: Path) => p.length <= g.moves.length && p.every((i) => i === 0);
 	const spent = (p: Path) => (p.length > 0 && isGame(p) ? times[p.length - 1] : undefined);
 
-	/** A finished review has nothing to offer once its database is deleted and no game is next. */
-	const hasToolbar = $derived(Boolean(status !== 'reviewed' || review.databaseId || data.next));
-
 	const tabs = $derived<StudyTab[]>([
 		{
 			id: 'moves',
@@ -215,7 +217,6 @@
 
 <!-- The players are beside the board; this names the page for screen readers. -->
 <h1 class="sr-only">Review: {g.white} vs {g.black}</h1>
-<p class="sr-only" role="status">{status === 'reviewed' ? 'Game reviewed' : ''}</p>
 
 {#snippet player(color: 'white' | 'black')}
 	<Player
@@ -239,7 +240,13 @@
 	<ul class="past">
 		{#each data.reviews as r (r.id)}
 			<li>
-				<a href={resolve('/review/[id]', { id: r.id })}>{day(r.reviewedAt ?? r.addedAt)}</a>
+				<a
+					href={r.status === 'reviewed'
+						? resolve('/review/[id]/finished', { id: r.id })
+						: resolve('/review/[id]', { id: r.id })}
+				>
+					{day(r.reviewedAt ?? r.addedAt)}
+				</a>
 				<span class="muted">· {summary(r)}</span>
 			</li>
 		{/each}
@@ -305,7 +312,7 @@
 
 <!-- Your notes save themselves, so all that's left is to finish; what throws them away is in the menu. -->
 {#snippet toolbar()}
-	{#if status === 'inbox' || (review.databaseId && data.next)}
+	{#if status !== 'reviewed'}
 		<button
 			class="more"
 			popovertarget="review-menu"
@@ -346,9 +353,7 @@
 			{:else}
 				{#if review.databaseId}{@render openGame(review.databaseId)}{/if}
 				<!-- With nothing written there's nothing to ask about. -->
-				{#if status !== 'inbox'}
-					<!-- It's finished: nothing to discard. -->
-				{:else if written}
+				{#if written}
 					<button class="danger" onclick={ask}>Discard review…</button>
 				{:else}
 					<form method="POST" action="?/cancel" use:enhance={cancel}>
@@ -360,17 +365,9 @@
 	{:else if review.databaseId}
 		{@render openGame(review.databaseId)}
 	{/if}
-	{#if status !== 'reviewed'}
-		<button class="primary" onclick={finish} disabled={finishing}>Finish</button>
-	{:else if data.next}
-		<a
-			class="button primary"
-			href={resolve('/review/[id]', { id: data.next })}
-			aria-label="Next game"
-		>
-			Next
-		</a>
-	{/if}
+	<button class="primary" onclick={finish} disabled={finishing}>
+		{status === 'reviewed' ? 'Done' : 'Finish'}
+	</button>
 {/snippet}
 
 <Study
@@ -390,7 +387,7 @@
 	widget={noteBox}
 	widgetEmpty={!notes[key]?.trim() && !other}
 	footer={problem ? footer : undefined}
-	toolbar={hasToolbar ? toolbar : undefined}
+	{toolbar}
 	engines={data.engines}
 	bind:analysisOn={on}
 	rememberAnalysis={false}

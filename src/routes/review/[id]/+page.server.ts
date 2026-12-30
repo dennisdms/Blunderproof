@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { engineRefs } from '#lib/server/engine-refs.js';
 import { getGame } from '#lib/server/games.js';
-import { cancel, getReview, nextInInbox, reviewsOfGame } from '#lib/server/reviews.js';
+import { cancel, getReview, reviewsOfGame } from '#lib/server/reviews.js';
 import { openingOf } from '#lib/server/openings/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -30,7 +30,6 @@ export const load: PageServerLoad = async ({ params }) => {
 		},
 		bookPlies: openingOf(game.moves).bookPlies,
 		engines: await engineRefs(),
-		next: nextInInbox(db(), review.id),
 		/** The game's other reviews, latest first. */
 		reviews: reviewsOfGame(db(), review.gameId).filter((r) => r.id !== review.id)
 	};
@@ -40,6 +39,6 @@ export const actions: Actions = {
 	/** Leaves the review undone, keeping nothing of it. */
 	cancel: ({ params }) => {
 		const before = cancel(db(), params.id);
-		redirect(303, before ? `/review/${before}` : '/inbox');
+		redirect(303, before ? `/review/${before}/finished` : '/inbox');
 	}
 };

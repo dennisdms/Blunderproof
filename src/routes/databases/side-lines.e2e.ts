@@ -72,6 +72,8 @@ test('try moves in a review: the note stays on the game’s move', async ({ page
 	const done = page.getByRole('list', { name: 'Your reviews' }).getByRole('link');
 	await expect(done).toBeVisible({ timeout: 30_000 });
 	await done.click();
+	// Finished, it opens on its overview; the board is a step further.
+	await page.getByRole('link', { name: 'Edit notes' }).click();
 
 	const note = page.getByRole('textbox', { name: /^Note on/ });
 	await expect(note).toHaveAccessibleName('Note on the game');

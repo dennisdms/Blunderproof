@@ -169,7 +169,13 @@
 						{#if r.status === 'waiting'}
 							{date}
 						{:else}
-							<a href={resolve('/review/[id]', { id: r.id })}>{date}</a>
+							<a
+								href={r.status === 'reviewed'
+									? resolve('/review/[id]/finished', { id: r.id })
+									: resolve('/review/[id]', { id: r.id })}
+							>
+								{date}
+							</a>
 						{/if}
 						<span class="muted" role={r.status === 'waiting' ? 'status' : undefined}>
 							{summary(r)}

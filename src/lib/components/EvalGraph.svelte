@@ -4,8 +4,9 @@
 
 	/*
 	 * Who was winning over the game: White's winning chances as a light area rising from the
-	 * bottom, Black's the dark rest, the middle line even. Flagged moves are badges on it. Clicking
-	 * or dragging goes to that move; hovering says what the engine thought there.
+	 * bottom, Black's the dark rest, the middle line even. Mistakes and blunders are dots on it, and only
+	 * the one on the board has its sign: with one on each, they'd hide the graph. Clicking or
+	 * dragging goes to that move; hovering says what the engine thought there.
 	 */
 
 	interface Mark {
@@ -46,6 +47,12 @@
 		const points = wins.slice(0, known).map((w, i) => `${x(i)},${y(w!)}`);
 		return `M0,${H} L${points.join(' L')} L${x(known - 1)},${H} Z`;
 	});
+
+	// Inaccuracies are too many and too small for a dot: they show on the board or on hover only.
+	const dots = $derived(
+		marks.filter((m) => m.id !== 'inaccuracy' && m.ply !== current && wins[m.ply] !== undefined)
+	);
+	const here = $derived(marks.find((m) => m.ply === current && wins[m.ply] !== undefined));
 
 	let svg: SVGSVGElement | undefined = $state();
 	let hover = $state<number>();
@@ -97,18 +104,18 @@
 			<line class="hover" x1={x(hover)} x2={x(hover)} y1="0" y2={H} />
 		{/if}
 	</svg>
-	{#each marks as m (m.ply)}
-		{#if wins[m.ply] !== undefined}
-			<span
-				class="dot class-icon {m.id}"
-				style:left={pct(m.ply)}
-				style:top="{100 - wins[m.ply]!}%"
-				title="{moveName(m.ply)}: {m.label}"
-			>
-				{SYMBOLS[m.id]}
-			</span>
-		{/if}
+	{#each dots as m (m.ply)}
+		<span class="dot {m.id}" style:left={pct(m.ply)} style:top="{100 - wins[m.ply]!}%"></span>
 	{/each}
+	{#if here}
+		<span
+			class="badge class-icon {here.id}"
+			style:left={pct(here.ply)}
+			style:top="{100 - wins[here.ply]!}%"
+		>
+			{SYMBOLS[here.id]}
+		</span>
+	{/if}
 	{#if hover !== undefined}
 		<div class="tip" style:left={pct(hover)} class:right={hover > last / 2}>
 			<span>{moveName(hover)}</span>
@@ -124,6 +131,7 @@
 <style>
 	.graph {
 		position: relative;
+		isolation: isolate;
 		height: 5.5rem;
 		border-radius: var(--radius);
 		overflow: visible;
@@ -159,12 +167,29 @@
 		stroke-width: 1;
 		vector-effect: non-scaling-stroke;
 	}
-	.dot {
+	.dot,
+	.badge {
 		position: absolute;
 		translate: -50% -50%;
-		/* A ring in the panel's color keeps badges apart from the area under them. */
-		box-shadow: 0 0 0 2px var(--bg-panel);
+		/* A ring in the panel's color keeps them apart from the area under them. */
+		box-shadow: 0 0 0 1.5px var(--bg-panel);
 		pointer-events: none;
+	}
+	.dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--inaccuracy);
+	}
+	.dot.blunder {
+		width: 9px;
+		height: 9px;
+		background: var(--blunder);
+		/* Over the mistakes around it. */
+		z-index: 1;
+	}
+	.badge {
+		z-index: 1;
 	}
 	.tip {
 		position: absolute;
@@ -178,7 +203,7 @@
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius);
 		pointer-events: none;
-		z-index: 1;
+		z-index: 2;
 	}
 	/* Past the middle the tip hangs left of the pointer, so it stays inside the graph. */
 	.tip.right {

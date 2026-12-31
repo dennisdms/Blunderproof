@@ -100,4 +100,10 @@
 			padding: 0 var(--space-4);
 		}
 	}
+	/* The back button, and a little space over and under it. */
+	@media (max-width: 760px) {
+		.player:has(> :global(.back)) {
+			height: calc(var(--tap) + 2 * var(--space-1));
+		}
+	}
 </style>

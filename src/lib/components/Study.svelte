@@ -987,7 +987,8 @@
 		}
 		.heading:has(> :global(.back)) {
 			gap: var(--space-3);
-			height: 2.75rem;
+			/* The back button, and a little space over and under it. */
+			height: calc(var(--tap) + 2 * var(--space-1));
 		}
 		.study > .actions {
 			grid-area: actions;

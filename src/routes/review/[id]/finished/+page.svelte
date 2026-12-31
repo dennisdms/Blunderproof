@@ -61,7 +61,7 @@
 <svelte:head><title>Finished review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<div class="top"><Back href={back} label={placeName(back)} floating /></div>
+	<div class="top"><Back href={back} label={placeName(back)} /></div>
 	<header>
 		<h1>Game against {opponent}</h1>
 		<div class="actions">

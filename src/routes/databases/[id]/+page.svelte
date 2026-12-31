@@ -125,7 +125,7 @@
 
 <div>
 	<div class="top">
-		<Back href={resolve('/databases')} label="Databases" floating />
+		<Back href={resolve('/databases')} label="Databases" />
 	</div>
 	{#key d.id}
 		<Head id={d.id} bind:status actions={data.stats ? undefined : actions}>

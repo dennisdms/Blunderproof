@@ -128,13 +128,18 @@
 			seconds: clocks[side],
 			running: ply !== undefined && clocks.running === side
 		}}
-		tools={side === g.side ? undefined : tools}
+		lead={side === g.side ? undefined : lead}
+		tools={side === g.side ? tools : undefined}
 	/>
 {/snippet}
 
-{#snippet heading()}
+<!-- In the bar over the board, so it takes no room of its own. -->
+{#snippet lead()}
 	<Back href={back} label={data.database.name} />
-	<p title={data.opening?.name}>{data.opening?.name}</p>
+{/snippet}
+
+{#snippet opening()}
+	<p>{data.opening?.name}</p>
 {/snippet}
 
 {#snippet tools()}
@@ -250,7 +255,7 @@
 {/snippet}
 
 <Study
-	{heading}
+	heading={data.opening ? opening : undefined}
 	{tabs}
 	{player}
 	engines={data.engines}

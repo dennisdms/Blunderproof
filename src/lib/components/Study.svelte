@@ -53,7 +53,7 @@
 		onshapes?: (shapes: Shape[]) => void;
 		/** The bar above the board: what's being studied. */
 		top?: Snippet;
-		/** A line over the panel, level with the bar above the board, e.g. the opening. */
+		/** A line at the top of the Moves tab, e.g. the opening. */
 		heading?: Snippet;
 		/** The bar below the board: whose move it is and the like. */
 		caption?: Snippet;
@@ -488,7 +488,6 @@
 			{#if showEval}{@render evalBar()}{/if}
 		</div>
 	{/if}
-	{#if heading}<div class="heading">{@render heading()}</div>{/if}
 	<div class="above" bind:offsetHeight={aboveHeight}>
 		{#if topBar}<div class="bar">{@render topBar()}</div>{/if}
 		{@render player?.(color === 'white' ? 'black' : 'white')}
@@ -571,6 +570,7 @@
 				aria-labelledby={tabs.length > 1 ? `tab-${tab}` : undefined}
 			>
 				{#if tab === 'moves'}
+					{#if heading}<div class="heading">{@render heading()}</div>{/if}
 					<div class="notation" bind:this={list}>
 						<MoveTree
 							{tree}
@@ -668,7 +668,7 @@
 		grid-template-columns: var(--board-size) 24px var(--panel);
 		grid-template-rows: minmax(48px, auto) var(--board-size) var(--below, 48px) auto;
 		grid-template-areas:
-			'above . heading'
+			'above . .'
 			'board . panel'
 			'below . .'
 			'steps . .';
@@ -676,7 +676,7 @@
 	.with-eval {
 		grid-template-columns: 40px 8px var(--board-size) 24px var(--panel);
 		grid-template-areas:
-			'. . above . heading'
+			'. . above . .'
 			'eval . board . panel'
 			'. . below . .'
 			'. . steps . .';
@@ -690,23 +690,6 @@
 	}
 	.above .bar {
 		min-height: 48px;
-	}
-	/* As tall as a player's bar, to be level with it. */
-	.heading {
-		grid-area: heading;
-		display: flex;
-		align-items: center;
-		height: 2.75rem;
-		min-width: 0;
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.heading > :global(*) {
-		min-width: 0;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.board {
 		grid-area: board;
@@ -801,6 +784,14 @@
 	/* Nor may a question over the steps push them out. */
 	:where(.panel:has(.footer)) .body.over {
 		min-height: 2.5rem;
+	}
+	.heading {
+		padding: var(--space-3) var(--space-4) 0;
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.heading > :global(*) {
+		margin: 0;
 	}
 	.notation {
 		padding: var(--space-2) 0;
@@ -955,8 +946,8 @@
 		.study {
 			--board-size: calc(100% - 16px);
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: repeat(7, auto);
-			grid-template-areas: 'top' 'above' 'board' 'steps' 'below' 'actions' 'panel';
+			grid-template-rows: repeat(6, auto);
+			grid-template-areas: 'above' 'board' 'steps' 'below' 'actions' 'panel';
 		}
 		.board {
 			justify-self: center;
@@ -975,20 +966,10 @@
 		}
 		/* The players stay right over and under the board. */
 		.with-players {
-			grid-template-areas: 'top' 'above' 'board' 'below' 'steps' 'actions' 'panel';
+			grid-template-areas: 'above' 'board' 'below' 'steps' 'actions' 'panel';
 		}
 		.above .bar {
 			min-height: 44px;
-		}
-		.heading {
-			grid-area: top;
-			height: 2.5rem;
-			padding: 0 var(--space-4);
-		}
-		.heading:has(> :global(.back)) {
-			gap: var(--space-3);
-			/* The back button, and a little space over and under it. */
-			height: calc(var(--tap) + 2 * var(--space-1));
 		}
 		.study > .actions {
 			grid-area: actions;

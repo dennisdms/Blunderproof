@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import SourceIcon from '#lib/components/SourceIcon.svelte';
+	import { leaveFor } from '#lib/trail.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -31,8 +32,9 @@
 		method="POST"
 		use:enhance={() => {
 			busy = true;
-			return async ({ update }) => {
-				await update({ reset: false });
+			return async ({ result, update }) => {
+				if (result.type === 'redirect') await leaveFor(result.location);
+				else await update({ reset: false });
 				busy = false;
 			};
 		}}
@@ -130,15 +132,17 @@
 </div>
 
 <style>
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin-bottom: var(--space-3);
+	}
+	h1 {
+		margin: 0;
+	}
 	@media (max-width: 760px) {
-		.head {
-			display: flex;
-			align-items: center;
-			gap: var(--space-3);
-			margin-bottom: var(--space-3);
-		}
 		h1 {
-			margin: 0;
 			font-size: var(--text-l);
 		}
 	}

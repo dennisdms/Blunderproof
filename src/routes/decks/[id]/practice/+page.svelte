@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import San from '#lib/components/San.svelte';
 	import Back from '#lib/components/Back.svelte';
+	import { returnOnClick } from '#lib/trail.svelte.js';
 	import Study from '#lib/components/Study.svelte';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { formatInterval, grades, previewIntervals, Rating, type Grade } from '#lib/srs.js';
@@ -223,7 +224,12 @@
 			</p>
 		{/if}
 		<p class="links">
-			<a href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}>Back to the deck</a>
+			<a
+				href={resolve('/decks/(library)/[[id]]', { id: data.deck.id })}
+				onclickcapture={returnOnClick}
+			>
+				Back to the deck
+			</a>
 			<a href={resolve('/decks/[id]/lines', { id: data.deck.id })}>Play through lines</a>
 		</p>
 	</div>
@@ -234,8 +240,8 @@
 	.head {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 var(--space-4);
+		align-items: center;
+		gap: 0 var(--space-3);
 	}
 	h1 {
 		margin: 0;

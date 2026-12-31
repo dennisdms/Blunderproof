@@ -143,11 +143,11 @@ test.describe('on a phone', () => {
 		const fan = `E2E-Fan-inbox-back-${test.info().repeatEachIndex}`;
 		await openReview(page, fan);
 		const bar = page.getByRole('navigation', { name: 'Main' });
-		const back = (name: string) => page.getByRole('link', { name, exact: true });
+		const back = (name: string) => page.getByRole('link', { name: `Back to ${name}` });
 		await expect(bar).toBeHidden();
-		await back('Inbox').click();
-		await expect(page).toHaveURL('/inbox');
-		await expect(bar).toBeVisible();
+		// Back is to where it was opened, though a review belongs in the Inbox.
+		await back('Database').click();
+		await expect(page).toHaveURL(/\/databases\/[^/]+$/);
 
 		await page.goto('/databases');
 		await page.getByRole('main').getByRole('link', { name: fan }).click();
@@ -162,11 +162,11 @@ test.describe('on a phone', () => {
 		await expect(page).toHaveURL('/databases');
 		await expect(bar).toBeVisible();
 
-		// A wide window has the sidebar, and no need for one.
+		// Opened first, a page has a way back to where it belongs; so does a wide window.
 		await page.goto('/databases/new');
-		await expect(page.getByRole('main').getByRole('link', { name: 'Databases' })).toBeVisible();
+		await expect(back('Databases')).toBeVisible();
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await expect(page.getByRole('main').getByRole('link', { name: 'Databases' })).toBeHidden();
+		await expect(back('Databases')).toBeVisible();
 	});
 
 	test('Enter starts a new line, in a box that grows', async ({ page }) => {

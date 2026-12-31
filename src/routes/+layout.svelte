@@ -3,8 +3,8 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Jobs from '#lib/components/Jobs.svelte';
 	import SourceIcon from '#lib/components/SourceIcon.svelte';
-	import { remember } from '#lib/place.js';
 	import { SIDEBAR_COOKIE } from '#lib/sidebar.js';
+	import { arrived } from '#lib/trail.svelte.js';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -32,7 +32,7 @@
 	let moreOpen = $state(false);
 	afterNavigate(() => {
 		more.hidePopover();
-		remember(page.url);
+		arrived();
 	});
 
 	const at = (pattern: RegExp) => (pattern.test(page.url.pathname) ? 'page' : undefined);

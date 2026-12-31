@@ -8,6 +8,7 @@
 	import OpeningsTab from '#lib/components/OpeningsTab.svelte';
 	import Study from '#lib/components/Study.svelte';
 	import type { StudyTab, Tab } from '#lib/study.js';
+	import { asLeft } from '#lib/trail.svelte.js';
 	import { addMove, emptyTree, positionAt, sansAt, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
@@ -17,6 +18,13 @@
 	let path = $state.raw<Path>([]);
 	let color = $state<Color>('white');
 	let tab = $state<Tab>('moves');
+
+	// Coming back to the board is to the moves you left on it.
+	asLeft(
+		'analysis',
+		() => ({ tree, path, color, tab }),
+		(left) => ({ tree, path, color, tab } = left)
+	);
 
 	const pos = $derived(positionAt(tree, path).pos);
 

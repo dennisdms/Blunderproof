@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import Empty from '#lib/components/Empty.svelte';
@@ -10,7 +9,8 @@
 	import Score from '#lib/components/Score.svelte';
 	import { formatTimeControl, replay } from '#lib/games.js';
 	import { notedAt, noteKey } from '#lib/notes.js';
-	import { atGame, lastPlace, placeName, reviewsHref } from '#lib/place.js';
+	import { reviewsHref } from '#lib/place.js';
+	import { returnOnClick } from '#lib/trail.svelte.js';
 	import type { PageProps } from './$types';
 
 	/** A finished review at a glance: each note beside the position it's on. */
@@ -42,11 +42,6 @@
 	const numberOf = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'}`;
 	const capitalized = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-	/** Where you were before the review. */
-	// svelte-ignore state_referenced_locally
-	let back = $state(reviewsHref(data.review.databaseId));
-	onMount(() => (back = atGame(lastPlace() ?? back, data.review.gameId)));
-
 	const about = $derived(
 		[
 			formatTimeControl(g.timeControl),
@@ -61,7 +56,7 @@
 <svelte:head><title>Finished review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<div class="top"><Back href={back} label={placeName(back)} /></div>
+	<div class="top"><Back href={reviewsHref(data.review.databaseId)} label="Database" /></div>
 	<header>
 		<h1>Game against {opponent}</h1>
 		<div class="actions">
@@ -73,6 +68,7 @@
 						id: data.review.databaseId,
 						game: data.review.gameId
 					})}
+					onclickcapture={returnOnClick}
 				>
 					Open game
 				</a>
@@ -159,9 +155,15 @@
 	.page {
 		max-width: 56rem;
 	}
-	/* On a phone only: the way back, left of the title, and over the notes as they scroll. */
+	/* The way back, left of the title; on a phone, over the notes as they scroll. */
 	.top {
-		display: none;
+		display: flex;
+		height: var(--tap);
+		margin-bottom: calc(-1 * var(--tap));
+		pointer-events: none;
+	}
+	.top > :global(.back) {
+		pointer-events: auto;
 	}
 	header {
 		display: flex;
@@ -172,7 +174,7 @@
 		margin-bottom: var(--space-4);
 	}
 	h1 {
-		margin: 0;
+		margin: 0 0 0 calc(2.25rem + var(--space-3));
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
@@ -285,13 +287,7 @@
 			position: sticky;
 			z-index: 10;
 			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
-			display: flex;
-			height: var(--tap);
 			margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--tap));
-			pointer-events: none;
-		}
-		.top > :global(.back) {
-			pointer-events: auto;
 		}
 		header {
 			margin-top: calc(-1 * var(--space-2));

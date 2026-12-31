@@ -54,6 +54,6 @@ test('on a phone, opening moves are a row to swipe through and tap', async ({ pa
 	await move.click();
 	await expect(page.getByRole('heading', { name: 'Van Geet Opening' })).toBeVisible();
 	await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBe(0);
-	await page.getByRole('link', { name: 'Tools', exact: true }).click();
+	await page.getByRole('link', { name: 'Back to Tools' }).click();
 	await expect(page).toHaveURL('/tools');
 });

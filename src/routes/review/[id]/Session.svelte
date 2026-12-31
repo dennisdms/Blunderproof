@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import GameReport from '#lib/components/GameReport.svelte';
@@ -14,6 +14,7 @@
 	import { NoteKeeper } from '#lib/note-keeper.js';
 	import { describeNotes, notedAt, noteKey, type NoteKind, type Notes } from '#lib/notes.js';
 	import { reviewsHref } from '#lib/place.js';
+	import { asLeft, leaveFor } from '#lib/trail.svelte.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { Move } from 'chessops/types';
@@ -136,6 +137,13 @@
 		({ tree, path } = addMove(tree, path, move));
 	}
 
+	// Coming back to the review is to the position you left, side lines and all.
+	asLeft(
+		`review:${review.id}`,
+		() => ({ tree, path: $state.snapshot(path), tab, on }),
+		(left) => ({ tree, path, tab, on } = left)
+	);
+
 	/**
 	 * Enter goes on to the next move, to write about each in turn; Shift+Enter starts a new line.
 	 * On a touch screen Enter is the only way to start one, and the steps are right by the box.
@@ -153,11 +161,7 @@
 		finishing = true;
 		failed = undefined;
 		if ((await keeper.save()) && (await send(`/review/${review.id}/done`, 'POST'))) {
-			// In place of this page, so going back from there leaves the review.
-			await goto(resolve('/review/[id]/finished', { id: review.id }), {
-				replaceState: true,
-				invalidateAll: true
-			});
+			await leaveFor(resolve('/review/[id]/finished', { id: review.id }));
 		} else failed = 'That wasn’t saved. Check the connection and try again.';
 		finishing = false;
 	}
@@ -174,10 +178,10 @@
 		failed = undefined;
 		deleting = true;
 		await keeper.discard();
-		return async ({ result, update }) => {
+		return async ({ result }) => {
 			if (result.type === 'redirect') {
 				keeper.forget();
-				await update();
+				await leaveFor(result.location);
 				return;
 			}
 			keeper.resume();
@@ -232,7 +236,7 @@
 <!-- In the bar over the board, so it takes no room of its own. -->
 {#snippet back()}
 	{#if status === 'reviewed'}
-		<Back href={reviewsHref(review.databaseId)} label="Reviews" />
+		<Back href={reviewsHref(review.databaseId)} label="Database" />
 	{:else}
 		<Back href={resolve('/inbox')} label="Inbox" />
 	{/if}

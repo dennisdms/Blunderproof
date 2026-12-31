@@ -60,7 +60,7 @@
 	<p class="muted">
 		No reviews match.
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page passes a resolved href -->
-		<a href={all} data-sveltekit-reset="false">Show all reviews</a>
+		<a href={all} data-sveltekit-reset="false" data-sveltekit-replacestate>Show all reviews</a>
 	</p>
 {:else}
 	<p class="muted">No reviews yet. Games you finish reviewing are kept here with your notes.</p>

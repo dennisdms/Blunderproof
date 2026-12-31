@@ -139,7 +139,8 @@
 <div>
 	<div class="top">
 		<Back href={resolve('/databases')} label="Databases" />
-		<nav class="views segmented glass" aria-label="Views">
+		<!-- Ways to look at the one page: going back leaves it, rather than going through them. -->
+		<nav class="views segmented glass" aria-label="Views" data-sveltekit-replacestate>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the view and filter added -->
 			<a
 				href="{resolve('/databases/[id]', { id: d.id })}{data.time ? `?time=${data.time}` : ''}"
@@ -229,7 +230,7 @@
 			<section class="card games" aria-labelledby="games">
 				<h2 id="games" class="sr-only">{data.reviews ? 'Reviews' : 'Games'}</h2>
 				<div class="lists">
-					<nav class="segmented inset" aria-label="Lists">
+					<nav class="segmented inset" aria-label="Lists" data-sveltekit-replacestate>
 						<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with the list and filter added -->
 						<a
 							href={listHref('games')}
@@ -381,9 +382,10 @@
 </div>
 
 <style>
-	/* The views, and on a phone the way back left of them, both over the page as it scrolls. */
+	/* The views, and the way back left of them; on a phone, over the page as it scrolls. */
 	.top {
 		display: flex;
+		gap: var(--space-3);
 		margin-bottom: var(--space-4);
 	}
 	@media (max-width: 760px) {
@@ -392,7 +394,6 @@
 			z-index: 10;
 			/* The views are 8px taller than the arrow, which stays where it is on other pages. */
 			top: calc(var(--space-2) - 4px + env(safe-area-inset-top, 0px));
-			gap: var(--space-3);
 			pointer-events: none;
 		}
 		.top > :global(*) {
@@ -456,8 +457,6 @@
 	}
 	tbody tr {
 		position: relative;
-		/* Coming back to a game's row, it's amid the others. */
-		scroll-margin-top: 40vh;
 	}
 	td:first-child {
 		border-radius: var(--radius-m) 0 0 var(--radius-m);

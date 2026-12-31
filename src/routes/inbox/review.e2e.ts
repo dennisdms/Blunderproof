@@ -36,14 +36,11 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	await reviewed('beta').click();
 	await expect(page.getByText('No notes', { exact: true })).toBeVisible();
 	await expect(page.getByText('You didn’t leave any pieces hanging.')).toBeVisible();
-	// On a phone, a button leads back to the list it was opened from.
+	// A button leads back to the list it was opened from.
 	const desktop = page.viewportSize()!;
 	const phone = { width: 390, height: 844 };
-	await expect(page.getByRole('link', { name: 'Database', exact: true })).toBeHidden();
-	await page.setViewportSize(phone);
-	await page.getByRole('link', { name: 'Database', exact: true }).click();
+	await page.getByRole('link', { name: 'Back to Database' }).click();
 	await expect(page).toHaveURL(/\/databases\/[^/]+$/);
-	await page.setViewportSize(desktop);
 
 	// You did nothing on those, so they aren't among your reviews.
 	const lists = page.getByRole('navigation', { name: 'Lists' });
@@ -210,7 +207,7 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	// Back leads to where the review was opened, through all that and a reload.
 	await page.reload();
 	await page.setViewportSize(phone);
-	await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+	await page.getByRole('link', { name: 'Back to Inbox' }).click();
 	await expect(page).toHaveURL(/\/inbox(\?|$)/);
 	await page.setViewportSize(desktop);
 	await page.goto(overview);

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { leaving } from '#lib/trail.svelte.js';
 	import type { PageData, SubmitFunction } from './$types';
 
 	/** A gear that opens a database's settings: whether its games are yours, what it does by itself, analysing all its games, deleting it. */
@@ -156,7 +157,7 @@
 	</div>
 	<div class="delete">
 		{#if confirming}
-			<form method="POST" action="?/delete" use:enhance>
+			<form method="POST" action="?/delete" use:enhance={leaving}>
 				<span>Delete {d.name}? Its games go too, unless another database has them.</span>
 				<button class="danger">Delete</button>
 				<button type="button" onclick={() => (confirming = false)}>Cancel</button>

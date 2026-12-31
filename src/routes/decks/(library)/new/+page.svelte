@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
+	import { leaving } from '#lib/trail.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -17,7 +18,7 @@
 		or import them from games.
 	</p>
 
-	<form class="panel" method="POST" enctype="multipart/form-data" use:enhance>
+	<form class="panel" method="POST" enctype="multipart/form-data" use:enhance={leaving}>
 		<label class="field">
 			<span>Name</span>
 			<input name="name" placeholder="e.g. Black against 1.e4" required aria-label="Deck name" />

@@ -31,7 +31,7 @@ test('practice due cards: grade, miss, relearn, finish', async ({ page }) => {
 	// Repeated runs share one database, so each gets its own deck.
 	const name = `Practice Italian ${test.info().repeatEachIndex}`;
 	await createDeck(page, name, '1. e4 { King pawn } e5 2. Nf3 *');
-	await expect(page.locator('.study').getByText('2 new', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name }).first()).toContainText('2 new');
 	await page.getByRole('link', { name: 'Practice', exact: true }).click();
 	await expect(page).toHaveURL(/\/practice$/);
 	await expect(page.getByText('2 left')).toBeVisible();
@@ -88,6 +88,6 @@ test('pass on practicing a deck: it leaves the Inbox, but can still be practiced
 
 	await page.goto('/decks');
 	await page.getByRole('link', { name }).first().click();
-	await expect(page.locator('.study').getByText('2 new', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name }).first()).toContainText('2 new');
 	await expect(page.getByRole('link', { name: 'Practice', exact: true })).toBeVisible();
 });

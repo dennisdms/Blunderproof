@@ -27,6 +27,7 @@
 	import type { DeckStats } from '#lib/server/cards.js';
 	import type { Deck } from '#lib/server/db/schema.js';
 	import { formatInterval } from '#lib/srs.js';
+	import { asLeft, leaveFor, leaving } from '#lib/trail.svelte.js';
 	import type { EngineRef } from '#lib/study.js';
 	import { getStatsListener } from '../live-stats.js';
 	import type { PageProps } from './$types';
@@ -86,6 +87,16 @@
 			return [];
 		}
 	});
+	// Coming back to the deck is to the move you left, or as near to it as the deck still goes.
+	// svelte-ignore state_referenced_locally
+	asLeft(
+		`deck:${deck.id}`,
+		() => ({ sans: sansAt(tree, valid), tab }),
+		(left) => {
+			path = pathAlong(tree, left.sans);
+			tab = left.tab;
+		}
+	);
 	const position = $derived(positionAt(tree, valid));
 	const node = $derived(nodeAt(tree, valid));
 	const selected = $derived(valid.length > 0 ? (node as MoveNode) : undefined);
@@ -270,9 +281,11 @@
 				action="?/rename"
 				class="rename"
 				use:enhance={() =>
-					({ update }) => {
+					({ result, update }) => {
 						renaming = false;
-						return update({ reset: false });
+						return result.type === 'redirect'
+							? leaveFor(result.location)
+							: update({ reset: false });
 					}}
 			>
 				<input type="hidden" name="deck" value={deck.id} />
@@ -284,7 +297,7 @@
 		{:else}
 			<button onclick={() => (renaming = true)}>Rename</button>
 		{/if}
-		<form method="POST" action="?/delete" class="delete">
+		<form method="POST" action="?/delete" class="delete" use:enhance={leaving}>
 			<input type="hidden" name="deck" value={deck.id} />
 			{#if confirmDelete}
 				<button class="danger">Delete deck permanently</button>
@@ -341,6 +354,7 @@
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
 		width: 100%;
+		container-type: inline-size;
 	}
 	h2 {
 		min-width: 0;
@@ -440,6 +454,13 @@
 	.hint {
 		font-size: var(--text-xs);
 		margin: 0;
+	}
+	/* Over a small board, as beside the list of decks, the name needs the room Practice leaves. */
+	@container (max-width: 34rem) {
+		.head:has(.due) .learned,
+		.due {
+			display: none;
+		}
 	}
 	@media (max-width: 760px) {
 		h2 {

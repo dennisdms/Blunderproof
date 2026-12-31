@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { Move } from 'chessops/types';
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
 	import DeleteReview from '#lib/components/DeleteReview.svelte';
@@ -14,8 +14,8 @@
 	import { describeNotes } from '#lib/notes.js';
 	import { gameReport } from '#lib/game-report.js';
 	import { commonPrefix } from '#lib/lines.js';
-	import { databaseHref } from '#lib/place.js';
 	import type { StudyTab, Tab } from '#lib/study.js';
+	import { asLeft } from '#lib/trail.svelte.js';
 	import { addMove, type Path, type Tree } from '#lib/tree.js';
 	import type { PageProps } from './$types';
 
@@ -85,6 +85,13 @@
 		path = result.path;
 	}
 
+	// Coming back to the game is to the position you left, side lines and all.
+	asLeft(
+		'game',
+		() => ({ tree, path, tab, on }),
+		(left) => ({ tree, path, tab, on } = left)
+	);
+
 	const tabs = $derived<StudyTab[]>([
 		{ id: 'moves', label: 'Moves' },
 		{ id: 'analysis', label: 'Analysis', content: gameAnalysis },
@@ -95,11 +102,6 @@
 	const siteOf = (link: string) =>
 		({ 'www.chess.com': 'Chess.com', 'lichess.org': 'Lichess' })[new URL(link).hostname] ??
 		new URL(link).hostname;
-
-	/** The database, at this game's row if you came from there. */
-	// svelte-ignore state_referenced_locally
-	let back = $state<string>(resolve('/databases/[id]', { id: data.database.id }));
-	onMount(() => (back = databaseHref(data.database.id, data.game.id)));
 
 	const day = (d: Date) =>
 		d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -135,7 +137,7 @@
 
 <!-- In the bar over the board, so it takes no room of its own. -->
 {#snippet lead()}
-	<Back href={back} label={data.database.name} />
+	<Back href={resolve('/databases/[id]', { id: data.database.id })} label={data.database.name} />
 {/snippet}
 
 {#snippet opening()}

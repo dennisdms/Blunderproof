@@ -1,10 +1,10 @@
-import { attacks, between } from 'chessops/attacks';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import type { Color, Role } from 'chessops/types';
 import { parseUci } from 'chessops/util';
-import { hungByMove, VALUE } from './hanging';
+import { hungByMove } from './hung';
+import { motifsOfMove, VALUE, type MotifKind } from './motifs';
 import { FLAGGED, judge, whiteWin, type PositionEval } from './review';
 import { resultFor, type Cause } from './targets';
 
@@ -86,64 +86,40 @@ function hungPiece(
 	);
 }
 
-/**
- * A missed fork: the engine's move attacked two pieces worth more than the one moved, or the
- * king and a piece.
- */
-export function missedFork(before: string, best: PositionEval): Tip | undefined {
+/** The first motif of a kind that the engine's move would have made, and the roles it was against. */
+function missed(before: string, best: PositionEval, kind: MotifKind) {
 	const pos = position(before);
 	const move = best.pv?.[0] && parseUci(best.pv[0]);
 	if (!move || !('from' in move) || !pos.isLegal(move)) return undefined;
-	const san = makeSan(pos, move);
-	pos.play(move);
-	const piece = pos.board.get(move.to)!;
-	const worth = VALUE[piece.role];
-	const hit = [...attacks(piece, move.to, pos.board.occupied).intersect(pos.board[pos.turn])].map(
-		(sq) => pos.board.get(sq)!.role
-	);
-	const king = hit.includes('king');
-	const bigger = hit.filter((r) => r !== 'king' && VALUE[r] > worth);
-	const pieces = hit.filter((r) => r !== 'king' && r !== 'pawn');
-	if (bigger.length + (king ? 1 : 0) < 2 && !(king && pieces.length > 0)) return undefined;
-	const targets = [...(king ? ['king'] : []), ...(king ? pieces : bigger).map((r) => NAME[r])];
-	return {
-		kind: 'fork',
-		label: 'Missed fork',
-		detail: `${san} attacked the ${targets.slice(0, -1).join(', ')} and ${targets.at(-1)}.`
-	};
+	// Even if the piece isn't safe: the engine says it's worth it.
+	const [motif] = motifsOfMove(pos, move, [kind]);
+	if (!motif) return undefined;
+	const names = motif.targets.map((sq) => NAME[pos.board.get(sq)!.role]);
+	return { san: makeSan(pos, move), names };
 }
 
-/** A missed pin: the engine's move pinned a piece to the opponent's king or queen. */
-export function missedPin(before: string, best: PositionEval): Tip | undefined {
-	const pos = position(before);
-	const move = best.pv?.[0] && parseUci(best.pv[0]);
-	if (!move || !('from' in move) || !pos.isLegal(move)) return undefined;
-	const san = makeSan(pos, move);
-	pos.play(move);
-	const piece = pos.board.get(move.to)!;
-	if (!['bishop', 'rook', 'queen'].includes(piece.role)) return undefined;
-	const them = pos.turn;
-	const straight = (a: number, b: number) => a % 8 === b % 8 || a >> 3 === b >> 3;
-	for (const role of ['king', 'queen'] as const) {
-		for (const target of pos.board.pieces(them, role)) {
-			const line = between(move.to, target);
-			if (line.isEmpty()) continue;
-			const isStraight = straight(move.to, target);
-			if ((piece.role === 'rook' && !isStraight) || (piece.role === 'bishop' && isStraight))
-				continue;
-			const inWay = line.intersect(pos.board.occupied);
-			if (inWay.size() !== 1) continue;
-			const pinned = pos.board.get(inWay.first()!)!;
-			if (pinned.color !== them || pinned.role === 'king') continue;
-			if (role === 'queen' && pinned.role === 'queen') continue;
-			return {
-				kind: 'pin',
-				label: 'Missed pin',
-				detail: `${san} pinned the ${NAME[pinned.role]} to the ${role}.`
-			};
+/** A missed fork: the engine's move attacked two pieces at once. */
+export function missedFork(before: string, best: PositionEval): Tip | undefined {
+	const fork = missed(before, best, 'fork');
+	return (
+		fork && {
+			kind: 'fork',
+			label: 'Missed fork',
+			detail: `${fork.san} attacked the ${fork.names.slice(0, -1).join(', ')} and ${fork.names.at(-1)}.`
 		}
-	}
-	return undefined;
+	);
+}
+
+/** A missed pin: the engine's move pinned a piece to a bigger one. */
+export function missedPin(before: string, best: PositionEval): Tip | undefined {
+	const pin = missed(before, best, 'pin');
+	return (
+		pin && {
+			kind: 'pin',
+			label: 'Missed pin',
+			detail: `${pin.san} pinned the ${pin.names[0]} to the ${pin.names[1]}.`
+		}
+	);
 }
 
 /** The starting time of a live game, in seconds, from a PGN time control like `180+2`. */

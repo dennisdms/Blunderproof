@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { replay } from '#lib/games.js';
-import { hungInGame } from '#lib/hanging.js';
+import { hungInGame } from '#lib/hung.js';
 import { db } from '#lib/server/db/index.js';
 import { getGame } from '#lib/server/games.js';
 import { databaseOfReview, getReview } from '#lib/server/reviews.js';

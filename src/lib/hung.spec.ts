@@ -1,32 +1,10 @@
-import { Chess } from 'chessops/chess';
-import { parseFen } from 'chessops/fen';
-import { makeSquare } from 'chessops/util';
 import { describe, expect, it } from 'vitest';
 import { replay } from './games';
-import { hangingPieces, hungByMove, hungInGame } from './hanging';
+import { hungByMove, hungInGame } from './hung';
 import type { PositionEval } from './review';
 
 const cp = (n: number, ...pv: string[]): PositionEval => ({ score: { cp: n }, pv });
 const fenAfter = (sans: string) => replay(sans.split(' ')).fens.at(-1)!;
-
-describe('hangingPieces', () => {
-	const black = (fen: string) =>
-		hangingPieces(Chess.fromSetup(parseFen(fen).unwrap()).unwrap(), 'black').map(
-			(p) => `${p.role} ${makeSquare(p.square)} ${p.loss}`
-		);
-
-	it.each([
-		['an undefended knight', '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1', ['knight d5 3']],
-		['whoever’s turn it is', '4k3/8/8/3n4/8/8/8/3RK3 b - - 0 1', ['knight d5 3']],
-		['not a defended knight', '4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1', []],
-		['a defended queen a rook attacks', '4k3/8/4p3/3q4/8/8/8/3RK3 w - - 0 1', ['queen d5 4']],
-		['one attacked twice, defended once', '3rk3/8/8/3n4/8/8/3R4/3RK3 w - - 0 1', ['knight d5 3']],
-		['one whose defender is pinned', '4k3/4p3/3n4/8/8/8/4R3/3RK3 w - - 0 1', ['knight d6 3']],
-		['not one whose attacker is pinned', '3rk3/8/8/8/2n5/3B4/8/3K4 w - - 0 1', []],
-		['not a defended one only a king attacks', '4k3/8/8/8/8/2b5/3n4/4K3 w - - 0 1', []],
-		['not a pawn', '4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1', []]
-	])('finds %s', (_, fen, found) => expect(black(fen)).toEqual(found));
-});
 
 describe('hungByMove', () => {
 	it('finds a piece moved to where it can be taken', () => {

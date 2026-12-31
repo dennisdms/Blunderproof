@@ -91,6 +91,13 @@ export function pvSans(pos: Position, pv: string[]): string[] {
 	return sans;
 }
 
+/** The likeliest moves people play in `pos`, as SAN; tiny chances are left out. */
+export const likelySans = (pos: Position, moves: { uci: string; percent: number }[]) =>
+	moves
+		.filter((m) => m.percent >= 1)
+		.slice(0, 8)
+		.flatMap((m) => pvSans(pos, [m.uci]).map((san) => ({ ...m, san })));
+
 /** A move and how likely it is, from Lc0's `VerboseMoveStats` output; undefined for other output. */
 export function parseMoveStat(text: string): { uci: string; percent: number } | undefined {
 	const m = /^info string ([a-h][1-8][a-h][1-8][nbrq]?)\s.*\(P:\s*([\d.]+)%\)/.exec(text.trim());

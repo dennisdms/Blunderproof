@@ -10,9 +10,10 @@
 	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
 	import { between, commonPrefix } from '#lib/lines.js';
 	import { nodeAt, positionAt, sansAt, type Path, type Tree } from '#lib/tree.js';
-	import { engineUci, formatScore, winPercent } from '#lib/uci.js';
+	import { engineUci, formatScore, likelySans, pvSans, winPercent } from '#lib/uci.js';
 	import { makeFen } from 'chessops/fen';
 	import AnalysisTab from './AnalysisTab.svelte';
+	import BestLine from './BestLine.svelte';
 	import Board, { MOST_STEPS } from './Board.svelte';
 	import EvalBar from './EvalBar.svelte';
 	import MoveTree from './MoveTree.svelte';
@@ -24,7 +25,7 @@
 	 * game view: the board as tall as the window allows, a bar above and below it, and a panel as tall
 	 * as the board with the page's tabs and actions, and at its bottom the buttons to step through the
 	 * moves, which a phone has under the board. Given engines, an eval bar sits beside the board, or
-	 * under it on a phone.
+	 * under it on a phone, with the best line.
 	 */
 
 	interface Props {
@@ -382,6 +383,18 @@
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
 	const showEval = $derived(analysisOn && Boolean(live || stored));
+	/** The best few lines, for the card under a phone's board. */
+	const bestLines = $derived(
+		(analysis?.lines ?? [])
+			.slice(0, 3)
+			.filter(Boolean)
+			.map((l) => ({ ...l, sans: pvSans(position.pos, l.pv) }))
+	);
+	/** From Maia, the moves people are likely to play instead. */
+	const likely = $derived(
+		engine?.kind === 'human' ? likelySans(position.pos, analysis?.likely ?? []) : undefined
+	);
+	const showLine = $derived(Boolean(analysis && !outcome));
 	const evaluation = $derived.by(() => {
 		if (!analysisOn) return undefined;
 		if (!live) return stored;
@@ -493,8 +506,19 @@
 			onmove={onmove && play}
 			mark={boardMark}
 		/>
-		{#if stacked && showEval}
-			<div class="flat-eval">{@render evalBar()}</div>
+		{#if stacked && (showEval || showLine)}
+			<!-- What the engine says, as one: who's winning, and the best line under it. -->
+			<div class="verdict">
+				{#if showEval}<div class="flat-eval">{@render evalBar()}</div>{/if}
+				{#if showLine}
+					<BestLine
+						lines={bestLines}
+						{likely}
+						ply={path.length}
+						error={analysis?.status === 'error' ? analysis.error : undefined}
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 	{#if player}
@@ -939,9 +963,15 @@
 			width: var(--board-size);
 		}
 		/* Under the board, so turning analysis on doesn't move it. */
+		.verdict {
+			margin-top: 6px;
+			border: 1px solid var(--border-strong);
+			border-radius: var(--radius-m);
+			background: var(--bg-panel);
+			overflow: hidden;
+		}
 		.flat-eval {
 			height: 20px;
-			margin-top: 6px;
 		}
 		/* The players stay right over and under the board. */
 		.with-players {

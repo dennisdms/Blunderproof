@@ -161,6 +161,11 @@ test('install Maia and see the moves players at a rating are likely to make', as
 	await expect(page.getByLabel('Plays like players rated')).toHaveValue('1100');
 	// Maia predicts moves rather than judging positions, so there's no eval bar.
 	await expect(page.getByRole('meter', { name: 'Evaluation' })).toHaveCount(0);
+	// On a phone the likely moves are right under the board too.
+	await page.setViewportSize({ width: 393, height: 793 });
+	const under = page.getByRole('group', { name: 'Likely moves here' });
+	await expect(under).toHaveText(/^\s*e4\s*63%\s*d4\s*20%\s*$/);
+	await expect(under).toBeInViewport();
 });
 
 test('delete an engine', async ({ page }) => {

@@ -2,10 +2,11 @@
 	import { resolve } from '$app/paths';
 	import type { Analysis } from '#lib/analysis.svelte.js';
 	import { LINES, type EngineRef } from '#lib/study.js';
-	import { formatScore, pvSans } from '#lib/uci.js';
+	import { likelySans, pvSans } from '#lib/uci.js';
 	import type { Position } from 'chessops/chess';
 	import type { Move, Outcome } from 'chessops/types';
 	import { parseUci } from 'chessops/util';
+	import EngineLine from './EngineLine.svelte';
 	import San from './San.svelte';
 
 	interface Props {
@@ -61,13 +62,7 @@
 		})
 	);
 	const human = $derived(engine?.kind === 'human');
-	// The likeliest moves people play, as SAN; tiny chances are left out.
-	const likely = $derived(
-		(analysis?.likely ?? [])
-			.filter((m) => m.percent >= 1)
-			.slice(0, 8)
-			.flatMap((m) => pvSans(pos, [m.uci]).map((san) => ({ ...m, san })))
-	);
+	const likely = $derived(likelySans(pos, analysis?.likely ?? []));
 	/** Whether what's missing is on its way, rather than waiting for the switch. */
 	const loading = $derived(on && analysis?.status !== 'error');
 	/** How many moves there are here, as there can't be more lines than that. */
@@ -96,7 +91,7 @@
 			onclick={ontoggle}
 		>
 			<span class="track"><span class="knob"></span></span>
-			Analysis
+			<span class="name">Analysis</span>
 		</button>
 		{#if engines.length > 0 && !human && !(on && (outcome || analysis?.status === 'error'))}
 			{#if on && analysis && analysis.depth > 0}
@@ -174,30 +169,7 @@
 						</li>
 					{:else}
 						<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
-							<span
-								class="score"
-								class:black={l.score && ('mate' in l.score ? l.score.mate < 0 : l.score.cp < 0)}
-							>
-								{formatScore(l.score)}
-							</span>
-							<span class="pv">
-								{#each l.sans as san, i (i)}
-									{@const p = ply + i}
-									<!-- Kept whole: a move that doesn't fit is left out with its number. -->
-									<span class="step">
-										{#if p % 2 === 0}<span class="num">{p / 2 + 1}.</span>
-										{:else if i === 0}<span class="num">{(p + 1) / 2}…</span>{/if}
-										<span
-											class="ply"
-											role="presentation"
-											onpointerenter={() => preview(l.pv, i + 1)}
-											onpointerleave={() => preview(l.pv)}
-										>
-											<San {san} />
-										</span>
-									</span>
-								{/each}
-							</span>
+							<EngineLine line={l} {ply} onhover={(count = l.pv.length) => preview(l.pv, count)} />
 						</li>
 					{/if}
 				{/each}
@@ -335,11 +307,6 @@
 		background: var(--eval-white);
 		color: var(--eval-black);
 	}
-	.score.black {
-		background: var(--eval-black);
-		color: var(--eval-white);
-		box-shadow: inset 0 0 0 1px var(--border-strong);
-	}
 	.pv {
 		flex: 1;
 		min-width: 0;
@@ -354,17 +321,6 @@
 	/* Proportional, unlike moves elsewhere, to fit more of each line. */
 	.pv :global(.san) {
 		font-family: inherit;
-	}
-	.step {
-		display: inline-block;
-		margin-right: 0.3em;
-	}
-	.ply:hover {
-		color: var(--accent);
-	}
-	.num {
-		color: var(--fg-faint);
-		margin-left: 0.15em;
 	}
 	.likely {
 		list-style: none;
@@ -399,6 +355,30 @@
 		text-align: right;
 		color: var(--fg-muted);
 		font-size: var(--text-xs);
+	}
+	/* A phone: the switch, engine and depth in one row, so the lines start higher. */
+	@media (max-width: 760px) {
+		.analysis {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			align-items: center;
+		}
+		.analysis > :not(.head, .engine) {
+			grid-column: 1 / -1;
+		}
+		.head {
+			display: contents;
+		}
+		/* The tab right above says it too; still there for screen readers. */
+		.name {
+			position: absolute;
+			clip-path: inset(50%);
+		}
+		.engine {
+			grid-area: 1 / 2;
+		}
+		.depth {
+			grid-area: 1 / 3;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.track,

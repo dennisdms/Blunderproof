@@ -1,9 +1,18 @@
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { describe, expect, it } from 'vitest';
-import { formatScore, parseInfo, parseMoveStat, pvSans, winPercent } from './uci';
+import { formatScore, likelySans, parseInfo, parseMoveStat, pvSans, winPercent } from './uci';
 
 describe('uci', () => {
+	it('names the likely moves, without the tiny chances', () => {
+		const moves = [
+			{ uci: 'g1f3', percent: 60 },
+			{ uci: 'e2e4', percent: 39.5 },
+			{ uci: 'a2a3', percent: 0.5 }
+		];
+		expect(likelySans(Chess.default(), moves).map((m) => m.san)).toEqual(['Nf3', 'e4']);
+	});
+
 	it('reads a line, with the score from White’s side', () => {
 		const info =
 			'info depth 18 seldepth 25 multipv 2 score cp 35 nodes 1000 nps 500 time 2 pv e2e4 e7e5 g1f3';

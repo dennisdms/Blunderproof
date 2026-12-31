@@ -58,8 +58,11 @@
 			height 0.25s ease-out,
 			width 0.25s ease-out;
 	}
+	/* Edged by what it lies in. */
 	.horizontal {
 		flex-direction: row;
+		border: none;
+		border-radius: 0;
 	}
 	.horizontal .white {
 		width: var(--share);

@@ -44,7 +44,8 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await expect(async () => {
 		const [bar, board] = [(await meter.boundingBox())!, (await cg.boundingBox())!];
 		expect(bar.y).toBeGreaterThanOrEqual(board.y + board.height);
-		expect(bar.width).toBeCloseTo(board.width, 0);
+		// Inside its card's border.
+		expect(bar.width).toBeCloseTo(board.width - 2, 0);
 	}).toPass();
 	const withBar = await cg.boundingBox();
 	await page.getByRole('switch', { name: 'Analysis' }).click();
@@ -52,6 +53,21 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	expect(await cg.boundingBox()).toEqual(withBar);
 	await page.getByRole('switch', { name: 'Analysis' }).click();
 	await expect(meter).toHaveAttribute('aria-valuetext', '1–0');
+	// Under the bar is the best line, on every tab; there's none once the game is over.
+	const best = page.getByRole('button', { name: 'Best lines' });
+	await expect(best).toHaveCount(0);
+	await page.getByRole('tab', { name: 'Moves' }).click();
+	await page.getByRole('button', { name: 'First move' }).click();
+	await expect(best).toHaveText(/1\.\s*e4\s*e5\s*2\.\s*♘f3/);
+	await expect(best).toBeInViewport();
+	// A tap shows more lines, each with its score.
+	await best.click();
+	await expect(best).toHaveAttribute('aria-expanded', 'true');
+	await expect(best).toContainText('+0.35');
+	await best.click();
+	await expect(best).not.toContainText('+0.35');
+	await page.getByRole('button', { name: 'Last move' }).click();
+	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await page.setViewportSize(desktop);
 
 	// Every move is classed in the move list.

@@ -2,6 +2,7 @@
 // A stand-in for Chess.com's public API, for tests. Each `e2e-fan…` player has games in three
 // months of 2024; March gains a game after it's first fetched, as if it was played since.
 // An `e2e-fan-inbox…` player also loses a game in February by hanging the queen, to review.
+// An `e2e-fan-many…` player has 60 more in January, for a list that loads as it's scrolled.
 // `slowpoke` is rate limited. POST /until/<player>/<YYYY-MM> hides the months after it from the
 // next look at the player's archives, as if they weren't played yet.
 import { createServer } from 'node:http';
@@ -75,6 +76,14 @@ function fan(name) {
 				'2024/03': [game(name, 'epsilon', 'daily', '1/86400', '2024.03.01', '1. Nf3 Nf6')]
 			}
 		});
+		if (key.includes('many')) {
+			for (let i = 1; i <= 60; i++) {
+				const date = `2024.01.${String(1 + (i % 9)).padStart(2, '0')}`;
+				fans
+					.get(key)
+					.months['2024/01'].push(game(name, `rival${i}`, 'rapid', '900+10', date, '1. e4 c5'));
+			}
+		}
 		if (key.includes('inbox')) {
 			fans
 				.get(key)

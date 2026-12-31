@@ -95,6 +95,8 @@ export interface GameFilter {
 	/** Only games at these time controls. */
 	controls?: string[];
 	page?: number;
+	/** How many pages to list from that one on, in one go. */
+	pages?: number;
 	/** Only those that went this way for the player. */
 	result?: GameResult;
 	/** Only those against someone with this in their name. */
@@ -149,7 +151,7 @@ export function listGames(db: Db, databaseId: string, player: string, filter: Ga
 		.innerJoin(game, eq(game.id, databaseGame.gameId))
 		.where(where)
 		.orderBy(desc(sql`coalesce(${game.playedAt}, ${game.createdAt} * 1000)`))
-		.limit(PAGE_SIZE)
+		.limit((filter.pages ?? 1) * PAGE_SIZE)
 		.offset((page - 1) * PAGE_SIZE)
 		.all();
 	const total =

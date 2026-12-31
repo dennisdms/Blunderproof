@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { INITIAL_FEN } from 'chessops/fen';
+	import { SvelteURL } from 'svelte/reactivity';
 	import { enhance } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll, preloadData } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { STATS_RANGES } from '#lib/accuracy.js';
 	import Back from '#lib/components/Back.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
@@ -44,13 +46,53 @@
 
 	/** Narrows the games everything on the page covers, from its first page of them. */
 	function setFilter(name: 'time' | 'range', value: string) {
-		const url = new URL(page.url.href);
+		const url = new SvelteURL(page.url.href);
 		if (value) url.searchParams.set(name, value);
 		else url.searchParams.delete(name);
-		url.searchParams.delete('page');
+		url.searchParams.delete('pages');
+		url.hash = '';
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page
 		void goto(url, { reset: false, replace: true });
 	}
+
+	/** What's under the last game listed. */
+	let end = $state<HTMLElement>();
+	let loading = $state(false);
+	let failed = $state(false);
+	/**
+	 * Lists another page of games. How many are listed is in the address, so coming back to the page
+	 * lists as many again, and they all follow the server.
+	 */
+	async function loadMore() {
+		const from = page.url.href;
+		const url = new SvelteURL(from);
+		url.searchParams.set('pages', String(data.pages + 1));
+		url.hash = '';
+		loading = true;
+		failed = false;
+		try {
+			// Loaded first: going there straight away would end on an error page if it fails.
+			const loaded = await preloadData(url.href);
+			if (navigating.to || page.url.href !== from) return;
+			failed = loaded.type !== 'loaded';
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page
+			if (!failed) await goto(url, { reset: false, replace: true });
+		} finally {
+			loading = false;
+		}
+	}
+	// Well before the last game comes into view, so there's rarely a wait.
+	$effect(() => {
+		if (!end || !data.more || loading || failed) return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (entry.isIntersecting) void loadMore();
+			},
+			{ rootMargin: '0px 0px 1200px' }
+		);
+		observer.observe(end);
+		return () => observer.disconnect();
+	});
 
 	// The games' accuracy and reviews follow the server while it has work here.
 	$effect(() => {
@@ -60,6 +102,15 @@
 	});
 
 	const SIDES = ['white', 'black'] as const;
+
+	/** Made up, for the rows on their way. */
+	const STAND_IN = {
+		white: 'opponent',
+		black: 'player',
+		whiteElo: 1500,
+		blackElo: 1500,
+		side: 'white'
+	} as const;
 	const date = (at: Date | null) =>
 		at
 			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -236,7 +287,7 @@
 						</thead>
 						<tbody>
 							{#each data.games as g (g.id)}
-								<tr>
+								<tr id="game-{g.id}">
 									<td class="board">
 										<MiniBoard fen={g.fen} lastMove={g.lastMove} orientation={g.side} />
 									</td>
@@ -298,20 +349,38 @@
 									</td>
 								</tr>
 							{/each}
+							{#if data.more && !failed}
+								{#each { length: 3 }, i (i)}
+									<tr class="ghost loading" inert aria-hidden="true">
+										<td class="board"><MiniBoard fen={INITIAL_FEN} /></td>
+										<td class="time">
+											<TimeIcon speed="rapid" />
+											<span class="control">10+0</span>
+										</td>
+										<td class="players"><Players game={STAND_IN} /></td>
+										<td class="result"><Score result="won" side="white" /></td>
+										<td class="n accuracy">
+											<span class="pair"><span>80.0</span><span>80.0</span></span>
+										</td>
+										<td class="n moves">30</td>
+										<td class="n date">Jan 10, 2024</td>
+										<td class="n review"><button disabled>Review</button></td>
+									</tr>
+								{/each}
+							{/if}
 						</tbody>
 					</table>
-					{#if data.pages > 1}
-						<form class="pages" method="GET" aria-label="Pages">
-							{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
-							{#if data.page > 1}
-								<button class="link" name="page" value={data.page - 1}>Newer</button>
-							{/if}
-							<span class="muted">Page {data.page} of {data.pages}</span>
-							{#if data.page < data.pages}
-								<button class="link" name="page" value={data.page + 1}>Older</button>
-							{/if}
-						</form>
-					{/if}
+					<div class="end" bind:this={end}>
+						{#if data.more && failed}
+							<span role="alert">Couldn’t load older games.</span>
+							<button onclick={loadMore}>Try again</button>
+						{:else if !data.more && data.pages > 1}
+							<span class="muted">
+								All {data.total}
+								{data.time ? TIME_CLASS_LABELS[data.time].toLowerCase() : ''} games
+							</span>
+						{/if}
+					</div>
 				{/if}
 			</section>
 		</div>
@@ -425,6 +494,8 @@
 	}
 	tbody tr {
 		position: relative;
+		/* Coming back to a game's row, it's amid the others. */
+		scroll-margin-top: 40vh;
 	}
 	td:first-child {
 		border-radius: var(--radius-m) 0 0 var(--radius-m);
@@ -485,13 +556,17 @@
 		position: relative;
 		z-index: 1;
 	}
-	.pages {
+	/* Under the last game: that it's the last, or that the next ones didn't load. */
+	.end {
 		display: flex;
-		align-items: baseline;
-		gap: var(--space-4);
+		flex-wrap: wrap;
+		align-items: center;
 		justify-content: center;
-		margin-top: var(--space-3);
+		gap: var(--space-2) var(--space-4);
 		font-size: var(--text-s);
+	}
+	.end:has(*) {
+		padding: var(--space-4) 0 var(--space-2);
 	}
 	@media (max-width: 900px) {
 		th,

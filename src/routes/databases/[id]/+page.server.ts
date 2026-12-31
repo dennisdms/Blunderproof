@@ -17,13 +17,16 @@ import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
 import { searchEngines } from '#lib/server/engine-refs.js';
 import { formText } from '#lib/server/form.js';
-import { listGames, PAGE_SIZE, speedsOf } from '#lib/server/games.js';
+import { listGames, speedsOf } from '#lib/server/games.js';
 import { getSetting } from '#lib/server/settings.js';
 import { source } from '#lib/server/sources/index.js';
 import { deleteReview, listReviewed } from '#lib/server/reviews.js';
 import { reviewGame } from '#lib/server/start-review.js';
 import { nextSync, setAutomaticSync, syncStatus } from '#lib/server/syncs.js';
 import type { Actions, PageServerLoad } from './$types';
+
+/** The most pages of games listed at once, whatever the address asks for. */
+const MAX_PAGES = 1000;
 
 export const load: PageServerLoad = async ({ params, url }) => {
 	// Read along with the database: a sync finishing any later still shows as running, so the page
@@ -36,9 +39,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const speeds = speedsOf(db(), database.id);
 	/** The speed the whole page keeps to, if one is picked. */
 	const time = speeds.find((s) => s.speed === url.searchParams.get('time'));
-	const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+	/** How many pages of games are listed: one more each time you near the end of them. */
+	const asked = Math.trunc(Number(url.searchParams.get('pages'))) || 1;
+	const pages = Math.min(MAX_PAGES, Math.max(1, asked));
 	const { games, total } = listGames(db(), database.id, database.username, {
-		page,
+		pages,
 		controls: time?.controls,
 		engine: database.analysisEngine
 	});
@@ -87,8 +92,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		speeds: speeds.map((s) => s.speed),
 		time: time?.speed,
 		total,
-		page,
-		pages: Math.ceil(total / PAGE_SIZE),
+		pages,
+		/** Older games are left to list. */
+		more: games.length < total && pages < MAX_PAGES,
 		sync,
 		searchers,
 		/** How many games each engine has left to analyse. */

@@ -221,12 +221,6 @@
 		</div>
 
 		<div bind:this={listing} style:min-height="{room}px">
-			<Find
-				list={data.reviews ? 'reviews' : 'games'}
-				found={data.found}
-				time={data.time}
-				onsubmit={keepRoom}
-			/>
 			<section class="card games" aria-labelledby="games">
 				<h2 id="games" class="sr-only">{data.reviews ? 'Reviews' : 'Games'}</h2>
 				<div class="lists">
@@ -250,6 +244,12 @@
 						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</nav>
+					<Find
+						list={data.reviews ? 'reviews' : 'games'}
+						found={data.found}
+						time={data.time}
+						onsubmit={keepRoom}
+					/>
 				</div>
 				{#if data.reviews}
 					<Reviews
@@ -431,10 +431,27 @@
 	.views a {
 		min-width: 7rem;
 	}
-	/* What the card lists, as near its edge as a study's tabs. */
+	/* What the card lists and the search beside it, as near its edge as a study's tabs. */
 	.lists {
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
 		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-3);
+	}
+	.lists > :global(form) {
+		flex: 0 1 26rem;
+		min-width: 0;
+	}
+	/* Where the switch fills its row, the search has the next. */
+	@media (pointer: coarse), (max-width: 760px) {
+		.lists {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.lists > :global(form) {
+			flex: none;
+		}
 	}
 	table {
 		border-collapse: collapse;

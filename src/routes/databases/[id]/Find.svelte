@@ -2,7 +2,7 @@
 	import { RESULTS } from '#lib/game-filter.js';
 	import type { PageData } from './$types';
 
-	/** Finds games or reviews in the list under it, by who you played and how it went: one bar. */
+	/** Finds games or reviews in the list it's with, by who you played and how it went: one bar. */
 	interface Props {
 		list: 'games' | 'reviews';
 		/** What the list is narrowed to now. */
@@ -57,10 +57,9 @@
 	form {
 		display: flex;
 		align-items: center;
-		margin-bottom: var(--space-3);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-m);
+		background: var(--bg-deep);
 		transition: border-color var(--ease);
 	}
 	form:focus-within {

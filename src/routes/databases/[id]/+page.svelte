@@ -290,6 +290,20 @@
 									</td>
 									<td class="players">
 										<a href={gameHref(g.id)}><Players game={g} /></a>
+										{#if g.analysis?.status === 'running'}
+											<span
+												class="progress"
+												role="progressbar"
+												aria-label="Analysing"
+												aria-valuemin="0"
+												aria-valuemax={g.moves}
+												aria-valuenow={g.analysis.move}
+												aria-valuetext="Move {g.analysis.move} of {g.moves}"
+											>
+												<span style:width="{(100 * g.analysis.move) / Math.max(1, g.moves)}%"
+												></span>
+											</span>
+										{/if}
 									</td>
 									<td class="result">
 										<Score result={resultFor(g.result, g.side)} side={g.side} />
@@ -303,15 +317,9 @@
 													</span>
 												{/each}
 											</span>
-										{:else if g.analysis}
-											<span
-												class="status"
-												class:error={g.analysis.status === 'failed'}
-												title={g.analysis.status === 'running' ? 'Analysing' : undefined}
-											>
-												{g.analysis.status === 'running'
-													? `move ${g.analysis.move} of ${g.moves}`
-													: g.analysis.status}
+										{:else if g.analysis && g.analysis.status !== 'running'}
+											<span class="status" class:error={g.analysis.status === 'failed'}>
+												{g.analysis.status}
 											</span>
 										{:else}
 											<span class="muted">—</span>
@@ -518,6 +526,24 @@
 		position: absolute;
 		inset: 0;
 	}
+	/* How far the game's analysis is, along the bottom of its row. */
+	.progress {
+		position: absolute;
+		inset: auto var(--space-3) 0;
+		height: 3px;
+		border-radius: 2px;
+		overflow: hidden;
+		background: var(--bg-hover);
+		pointer-events: none;
+	}
+	.progress > span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--accent);
+		/* As long as the wait between looks at the server, so it keeps moving. */
+		transition: width 1s linear;
+	}
 	.pair {
 		display: inline-grid;
 		gap: 2px;
@@ -550,6 +576,9 @@
 		th,
 		td {
 			padding-inline: var(--space-2);
+		}
+		.progress {
+			inset-inline: var(--space-2);
 		}
 		.moves {
 			display: none;

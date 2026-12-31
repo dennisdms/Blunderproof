@@ -7,7 +7,7 @@
 	import { verdict, type PositionEval } from '#lib/review.js';
 	import type { Shape } from '#lib/shapes.js';
 	import type { NoteKind } from '#lib/notes.js';
-	import type { EngineRef, StudyTab, Tab } from '#lib/study.js';
+	import { CARD_LINES, type EngineRef, type StudyTab, type Tab } from '#lib/study.js';
 	import { between, commonPrefix } from '#lib/lines.js';
 	import { nodeAt, positionAt, sansAt, type Path, type Tree } from '#lib/tree.js';
 	import { engineUci, formatScore, likelySans, pvSans, winPercent } from '#lib/uci.js';
@@ -386,7 +386,7 @@
 	/** The best few lines, for the card under a phone's board. */
 	const bestLines = $derived(
 		(analysis?.lines ?? [])
-			.slice(0, 3)
+			.slice(0, CARD_LINES)
 			.filter(Boolean)
 			.map((l) => ({ ...l, sans: pvSans(position.pos, l.pv) }))
 	);

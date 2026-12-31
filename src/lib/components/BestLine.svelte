@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CARD_LINES } from '#lib/study.js';
 	import type { EngineLine as Line } from '#lib/uci.js';
 	import EngineLine from './EngineLine.svelte';
 	import San from './San.svelte';
@@ -42,7 +43,8 @@
 		disabled={lines.length === 0}
 		onclick={() => (open = !open)}
 	>
-		<span class="lines" id="best-lines">
+		<!-- Its height is set by being open, not by the lines in so far, so moves don't shift the page. -->
+		<span class="lines" id="best-lines" style:--rows={open ? CARD_LINES : 1}>
 			{#each open ? lines : lines.slice(0, 1) as line (line.rank)}
 				<!-- Alone, its score is on the eval bar right above. -->
 				<span class="line"><EngineLine {line} {ply} score={open} /></span>
@@ -99,7 +101,7 @@
 	.lines {
 		flex: 1;
 		min-width: 0;
-		display: grid;
+		height: calc(var(--rows) * var(--row));
 	}
 	.line {
 		display: flex;

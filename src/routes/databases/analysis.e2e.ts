@@ -61,9 +61,12 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await expect(best).toHaveText(/1\.\s*e4\s*e5\s*2\.\s*♘f3/);
 	await expect(best).toBeInViewport();
 	// A tap shows more lines, each with its score.
+	const closed = (await best.boundingBox())!.height;
 	await best.click();
 	await expect(best).toHaveAttribute('aria-expanded', 'true');
 	await expect(best).toContainText('+0.35');
+	// Open, it has room for all three, however many are in.
+	expect((await best.boundingBox())!.height).toBe(3 * closed);
 	await best.click();
 	await expect(best).not.toContainText('+0.35');
 	await page.getByRole('button', { name: 'Last move' }).click();

@@ -23,3 +23,6 @@ export interface EngineRef {
 
 /** How many of the engine's best lines are shown. */
 export const LINES = 5;
+
+/** How many of them the card under a phone's board shows when opened. */
+export const CARD_LINES = 3;

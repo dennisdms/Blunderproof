@@ -111,9 +111,14 @@
 		blackElo: 1500,
 		side: 'white'
 	} as const;
+	/** A game's day, with its year unless it's this one. */
 	const date = (at: Date | null) =>
 		at
-			? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+			? at.toLocaleDateString(undefined, {
+					year: at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+					month: 'short',
+					day: 'numeric'
+				})
 			: '—';
 </script>
 
@@ -305,7 +310,7 @@
 										{#if g.analysis?.status === 'done'}
 											<span class="pair">
 												{#each SIDES as side (side)}
-													<span title="{g[side]}’s accuracy">
+													<span class:yours={side === g.side} title="{g[side]}’s accuracy">
 														{g.analysis[side]?.toFixed(1) ?? '—'}
 													</span>
 												{/each}
@@ -360,7 +365,7 @@
 										<td class="players"><Players game={STAND_IN} /></td>
 										<td class="result"><Score result="won" side="white" /></td>
 										<td class="n accuracy">
-											<span class="pair"><span>80.0</span><span>80.0</span></span>
+											<span class="pair"><span class="yours">80.0</span><span>80.0</span></span>
 										</td>
 										<td class="n moves">30</td>
 										<td class="n date">Jan 10, 2024</td>
@@ -584,9 +589,17 @@
 			display: none;
 		}
 	}
-	/* On a phone the time, date and Review go under the players, leaving room for their names. */
+	/*
+	 * On a phone a game is two lines: who you played, then how it went, your accuracy and the day.
+	 * Your own name and rating, their accuracy and the time control are on the game's page.
+	 */
 	@media (max-width: 640px) {
-		thead {
+		thead,
+		.time,
+		.players :global(.player:has(.you)),
+		.result :global(.points),
+		.pair > :not(.yours),
+		.accuracy:has(> .muted) {
 			display: none;
 		}
 		table,
@@ -595,43 +608,91 @@
 		}
 		tbody tr {
 			display: grid;
-			grid-template-columns: 3.75rem minmax(0, 1fr) auto auto;
+			grid-template-columns: 3.25rem auto auto minmax(0, 1fr) auto;
 			align-items: center;
-			gap: var(--space-2) var(--space-3);
+			column-gap: var(--space-3);
 			margin: 0 calc(-1 * var(--space-2));
 			padding: var(--space-3) var(--space-2);
 			border-radius: var(--radius-m);
 		}
 		tbody td {
 			padding: 0;
-			border: none;
 		}
 		td.board,
-		.time,
 		.players {
 			width: auto;
 			min-width: 0;
 			max-width: none;
 		}
-		.time {
+		td.board {
+			grid-row: 1 / 3;
+		}
+		.players {
+			grid-area: 1 / 2 / auto / 5;
+			align-self: end;
+		}
+		:is(.result, .accuracy, .date) {
 			grid-row: 2;
-			display: flex;
-			align-items: center;
-			gap: 0.125rem;
-		}
-		.time :global(svg) {
-			width: 1rem;
-			height: 1rem;
-			margin: 0;
-		}
-		td.date {
-			grid-column: 2;
-			text-align: left;
+			align-self: baseline;
 			font-size: var(--text-s);
 			color: var(--fg-muted);
 		}
+		.result {
+			grid-column: 2;
+		}
+		.accuracy {
+			grid-column: 3;
+		}
+		td.date {
+			grid-column: 4;
+			overflow: hidden;
+			text-align: left;
+			text-overflow: ellipsis;
+		}
+		.accuracy:has(> .muted) ~ .date {
+			grid-column: 3 / 5;
+		}
+		/* Only words, so a list of them stays quiet; still as big under a finger. */
 		.review {
-			grid-column: 3 / -1;
+			grid-area: 1 / 5 / 3 / auto;
+		}
+		.review :is(button, .button) {
+			padding-inline: 0;
+			border-color: transparent;
+			background: none;
+			box-shadow: none;
+			font-size: var(--text-s);
+			color: var(--fg-muted);
+		}
+		.review .primary {
+			color: var(--accent);
+		}
+	}
+	/* On the narrowest, names need the board's room. */
+	@media (max-width: 350px) {
+		td.board {
+			display: none;
+		}
+		tbody tr {
+			grid-template-columns: auto auto minmax(0, 1fr) auto;
+		}
+		.players {
+			grid-column: 1 / 4;
+		}
+		.result {
+			grid-column: 1;
+		}
+		.accuracy {
+			grid-column: 2;
+		}
+		td.date {
+			grid-column: 3;
+		}
+		.accuracy:has(> .muted) ~ .date {
+			grid-column: 2 / 4;
+		}
+		.review {
+			grid-column: 4;
 		}
 	}
 </style>

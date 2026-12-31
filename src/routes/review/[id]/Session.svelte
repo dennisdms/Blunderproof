@@ -391,7 +391,6 @@
 	{spent}
 	noted={(p: Path) => (isGame(p) ? notedAt(notes, p.length) : [])}
 	widget={noteBox}
-	widgetEmpty={!notes[key]?.trim() && !other}
 	footer={problem ? footer : undefined}
 	{toolbar}
 	engines={data.engines}
@@ -485,7 +484,7 @@
 		background: none;
 		resize: none;
 	}
-	/* While the box is one line, there's room for the placeholder only, which says as much. */
+	/* When a short window leaves the box one line, there's room for the placeholder only, which says as much. */
 	@container (max-height: 3.5rem) {
 		.kind {
 			display: none;

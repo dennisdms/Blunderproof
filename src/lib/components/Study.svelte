@@ -65,8 +65,6 @@
 		actions?: Snippet;
 		/** Under the moves, or the open tab, e.g. for notes; its top edge drags to resize it. */
 		widget?: Snippet;
-		/** Whether there's nothing in the widget: it's then one line, until it's written in. */
-		widgetEmpty?: boolean;
 		/** The bar at the bottom of the panel, over the steps, e.g. for a question. */
 		footer?: Snippet;
 		/** The page's own buttons, at the right end of the tabs' row. */
@@ -115,7 +113,6 @@
 		noted,
 		actions,
 		widget,
-		widgetEmpty = false,
 		footer,
 		toolbar,
 		player,
@@ -197,7 +194,6 @@
 
 	// The widget under the open tab: as tall as it's dragged to, leaving room for the tab.
 	const WIDGET_MIN = 64;
-	const WIDGET_LINE = 48;
 	const BODY_MIN = 120;
 	let widgetEl: HTMLElement | undefined = $state();
 	let widgetHeight = $state(184);
@@ -205,13 +201,6 @@
 	let bodyShown = $state(0);
 	let widgetShown = $state(0);
 	const widgetMost = $derived(Math.max(WIDGET_MIN, bodyShown + widgetShown - BODY_MIN));
-	/** Whether it's being written in, or resized. */
-	let writing = $state(false);
-	const collapsed = $derived(widgetEmpty && !writing);
-	function leave() {
-		// Not at once: what was clicked to leave it would move from under the pointer.
-		setTimeout(() => (writing = Boolean(document.activeElement?.closest('.grip, .widget'))), 250);
-	}
 	let grabbed: { y: number; height: number } | undefined;
 	function resizeWidget(height: number) {
 		widgetHeight = Math.round(Math.max(WIDGET_MIN, Math.min(widgetMost, height)));
@@ -624,9 +613,6 @@
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 				<div
 					class="grip"
-					class:idle={collapsed}
-					onfocusin={() => (writing = true)}
-					onfocusout={leave}
 					role="separator"
 					tabindex="0"
 					aria-orientation="horizontal"
@@ -644,11 +630,9 @@
 				<div
 					class="widget"
 					id="widget"
-					onfocusin={() => (writing = true)}
-					onfocusout={leave}
 					bind:this={widgetEl}
 					bind:offsetHeight={widgetShown}
-					style:height="{collapsed ? WIDGET_LINE : widgetHeight}px"
+					style:height="{widgetHeight}px"
 				>
 					{@render widget()}
 				</div>
@@ -846,11 +830,6 @@
 		height: var(--space-4);
 		cursor: ns-resize;
 		touch-action: none;
-	}
-	/* Nothing to resize while the widget is one line. */
-	.grip.idle {
-		height: var(--space-2);
-		visibility: hidden;
 	}
 	.grip::after {
 		content: '';

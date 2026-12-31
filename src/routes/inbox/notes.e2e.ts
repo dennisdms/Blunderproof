@@ -110,13 +110,15 @@ test('the notes’ height is remembered, and analysis stays hidden until asked f
 	await openReview(page, `E2E-Fan-inbox-size-${test.info().repeatEachIndex}`);
 	const grip = page.getByRole('separator', { name: 'Resize' });
 	const widget = page.locator('.widget');
-	// With nothing in it, it's one line; written in, there's room to write.
-	expect((await widget.boundingBox())!.height).toBe(48);
+	// It's as tall with nothing in it as while it's written in, and after.
+	const before = (await widget.boundingBox())!.height;
+	expect(before).toBeGreaterThan(150);
+	await noteBox(page).focus();
+	expect((await widget.boundingBox())!.height).toBe(before);
 	const saved = page.waitForResponse(NOTES);
 	await noteBox(page).fill('Room to write.');
 	await saved;
-	const before = (await widget.boundingBox())!.height;
-	expect(before).toBeGreaterThan(48);
+	expect((await widget.boundingBox())!.height).toBe(before);
 	await grip.focus();
 	await page.keyboard.press('ArrowUp');
 	await expect(grip).toHaveAttribute('aria-valuenow', String(before + 16));

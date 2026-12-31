@@ -6,7 +6,8 @@
 	 * Who was winning over the game: White's winning chances as a light area rising from the
 	 * bottom, Black's the dark rest, the middle line even. Mistakes and blunders are dots on it, and only
 	 * the one on the board has its sign: with one on each, they'd hide the graph. Clicking or
-	 * dragging goes to that move; hovering says what the engine thought there.
+	 * dragging goes to that move, if there's a board to show it; hovering says what the engine
+	 * thought there.
 	 */
 
 	interface Mark {
@@ -26,7 +27,8 @@
 		marks: Mark[];
 		/** The position on the board, as a ply count; undefined while off the game's moves. */
 		current: number | undefined;
-		onselect: (ply: number) => void;
+		/** Without it, the graph is only to look at. */
+		onselect?: (ply: number) => void;
 	}
 
 	let { wins, labels, sans, marks, current, onselect }: Props = $props();
@@ -63,12 +65,13 @@
 		return Math.round(f * last);
 	}
 	function down(e: PointerEvent) {
+		if (!onselect) return;
 		svg?.setPointerCapture(e.pointerId);
 		onselect(plyAt(e));
 	}
 	function move(e: PointerEvent) {
 		hover = plyAt(e);
-		if (e.buttons === 1) onselect(hover);
+		if (e.buttons === 1) onselect?.(hover);
 	}
 
 	const moveName = (ply: number) =>
@@ -83,12 +86,13 @@
 		bind:this={svg}
 		viewBox="0 0 {W} {H}"
 		preserveAspectRatio="none"
-		role="slider"
+		class:selectable={onselect}
+		role={onselect ? 'slider' : 'img'}
 		tabindex="-1"
 		aria-label="Evaluation graph"
-		aria-valuemin={0}
-		aria-valuemax={last}
-		aria-valuenow={current ?? 0}
+		aria-valuemin={onselect && 0}
+		aria-valuemax={onselect && last}
+		aria-valuenow={onselect && (current ?? 0)}
 		aria-valuetext={current === undefined ? undefined : moveName(current)}
 		onpointerdown={down}
 		onpointermove={move}
@@ -140,9 +144,11 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		border-radius: var(--radius);
+	}
+	svg.selectable {
 		cursor: pointer;
 		touch-action: none;
-		border-radius: var(--radius);
 	}
 	.black {
 		fill: var(--eval-black);

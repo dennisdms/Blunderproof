@@ -179,6 +179,10 @@ test('review a synced game: notes on both sides’ moves, then finish', async ({
 	);
 	await expect(finished.nth(3)).toContainText('Should have seen it.');
 	await expect(finished.locator('.mini')).toHaveCount(4);
+	// At the top, who played and how the game went.
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\S+.* vs .*\S+/);
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('omega');
+	await expect(page.getByRole('img', { name: 'Evaluation graph' })).toBeVisible();
 	// Above them, the queen you hung, by the last move of yours.
 	const hung = page.getByRole('table', { name: 'Hung pieces' }).getByRole('row');
 	await expect(hung).toHaveCount(2);

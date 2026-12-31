@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Back from '#lib/components/Back.svelte';
+	import EvalGraph from '#lib/components/EvalGraph.svelte';
 	import Empty from '#lib/components/Empty.svelte';
 	import MiniBoard from '#lib/components/MiniBoard.svelte';
 	import NoteIcon from '#lib/components/NoteIcon.svelte';
-	import Players from '#lib/components/Players.svelte';
 	import San from '#lib/components/San.svelte';
-	import Score from '#lib/components/Score.svelte';
-	import { formatTimeControl, replay } from '#lib/games.js';
+	import { gameReport } from '#lib/game-report.js';
+	import { replay } from '#lib/games.js';
 	import { notedAt, noteKey } from '#lib/notes.js';
 	import { reviewsHref } from '#lib/place.js';
 	import { returnOnClick } from '#lib/trail.svelte.js';
@@ -18,8 +18,8 @@
 
 	const g = $derived(data.game);
 	const notes = $derived(data.review.notes);
-	const opponent = $derived(g.side === 'white' ? g.black : g.white);
 	const positions = $derived(replay(g.moves));
+	const report = $derived(data.evals && gameReport(positions.ucis, data.evals, data.bookPlies));
 
 	/** What has a note, in the game's order. One on the whole game is beside how it ended. */
 	const noted = $derived(
@@ -41,16 +41,6 @@
 	const OUTCOMES = { taken: 'Taken', missed: 'They missed it', over: 'The game ended' };
 	const numberOf = (ply: number) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '…'}`;
 	const capitalized = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-	const about = $derived(
-		[
-			formatTimeControl(g.timeControl),
-			data.review.reviewedAt &&
-				`Reviewed ${data.review.reviewedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
-		]
-			.filter(Boolean)
-			.join(' · ')
-	);
 </script>
 
 <svelte:head><title>Finished review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
@@ -58,7 +48,13 @@
 <div class="page">
 	<div class="top"><Back href={reviewsHref(data.review.databaseId)} label="Database" /></div>
 	<header>
-		<h1>Game against {opponent}</h1>
+		<h1>
+			{g.white}
+			{#if g.whiteElo}<span class="elo">{g.whiteElo}</span>{/if}
+			<span class="vs">vs</span>
+			{g.black}
+			{#if g.blackElo}<span class="elo">{g.blackElo}</span>{/if}
+		</h1>
 		<div class="actions">
 			<a class="button" href={resolve('/review/[id]', { id: data.review.id })}>Edit notes</a>
 			{#if data.review.databaseId}
@@ -76,11 +72,15 @@
 		</div>
 	</header>
 
-	<div class="card game">
-		<Players game={g} />
-		<Score result={data.result} side={g.side} />
-		<span class="about">{about}</span>
-	</div>
+	{#if report}
+		<EvalGraph
+			wins={report.wins}
+			labels={report.labels}
+			sans={g.moves}
+			marks={report.flagged}
+			current={undefined}
+		/>
+	{/if}
 
 	<h2 id="hung">Hung pieces</h2>
 	<div class="card hung">
@@ -182,16 +182,13 @@
 		display: flex;
 		gap: var(--space-2);
 	}
-	.game {
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3) var(--space-6);
-	}
-	.about {
-		margin-left: auto;
-		font-size: var(--text-s);
+	.elo,
+	.vs {
+		font-weight: 400;
 		color: var(--fg-muted);
+	}
+	.elo {
+		font-size: var(--text-m);
 	}
 	h2 {
 		margin-top: var(--space-6);
@@ -294,7 +291,10 @@
 		}
 		h1 {
 			display: flex;
-			align-items: center;
+			flex-wrap: wrap;
+			align-items: baseline;
+			align-content: center;
+			column-gap: 0.3em;
 			min-height: var(--tap);
 			font-size: var(--text-l);
 		}
@@ -303,10 +303,6 @@
 		}
 		.actions .button {
 			flex: 1;
-		}
-		.about {
-			flex-basis: 100%;
-			margin: 0;
 		}
 		.piece .cg-wrap {
 			display: none;

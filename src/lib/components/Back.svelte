@@ -34,8 +34,8 @@
 		place-items: center;
 		flex: none;
 		align-self: center;
-		width: 2.25rem;
-		height: 2.25rem;
+		width: var(--tap);
+		height: var(--tap);
 		border-radius: 999px;
 		color: var(--fg);
 	}
@@ -53,10 +53,6 @@
 		stroke-linejoin: round;
 	}
 	@media (max-width: 760px) {
-		.back {
-			width: var(--tap);
-			height: var(--tap);
-		}
 		svg {
 			width: 1.5rem;
 			height: 1.5rem;

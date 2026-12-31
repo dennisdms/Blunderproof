@@ -400,8 +400,7 @@
 		.top {
 			position: sticky;
 			z-index: 10;
-			/* The views are 8px taller than the arrow, which stays where it is on other pages. */
-			top: calc(var(--space-2) - 4px + env(safe-area-inset-top, 0px));
+			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
 			pointer-events: none;
 		}
 		.top > :global(*) {

@@ -26,6 +26,14 @@ test('older games load as the list is scrolled, and going back keeps the place',
 	await expect(page.locator('a.back')).toBeInViewport({ ratio: 1 });
 	await expect(page.getByRole('link', { name: 'Stats' })).toBeInViewport({ ratio: 1 });
 
+	// And they're equally tall.
+	const heights = await Promise.all(
+		[page.locator('a.back'), page.getByRole('navigation', { name: 'Views' })].map(
+			async (control) => (await control.boundingBox())!.height
+		)
+	);
+	expect(heights).toEqual([44, 44]);
+
 	// Back from a game, by its own button or the browser's, is to its row.
 	const row = rows.nth(55);
 	await row.getByRole('link').click();

@@ -36,6 +36,9 @@ for (const [device, viewport] of [
 			// Narrowed, then with older games loaded, and scrolled to one that's not at an edge.
 			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 			await expect(rows).toHaveCount(50);
+			// All of them, so none are still on their way when they're counted.
+			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+			await expect(rows).toHaveCount(64);
 			await rows.nth(30).scrollIntoViewIfNeeded();
 			await page.mouse.wheel(0, 137);
 			await page.waitForTimeout(300);

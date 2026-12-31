@@ -691,6 +691,13 @@
 	.above .bar {
 		min-height: 48px;
 	}
+	/* Clear of the board: the bar is hardly taller than a control. */
+	@media (min-width: 761px) {
+		.above :global(.back) {
+			width: 2.25rem;
+			height: 2.25rem;
+		}
+	}
 	.board {
 		grid-area: board;
 	}

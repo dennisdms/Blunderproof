@@ -174,7 +174,7 @@
 		margin-bottom: var(--space-4);
 	}
 	h1 {
-		margin: 0 0 0 calc(2.25rem + var(--space-3));
+		margin: 0 0 0 calc(var(--tap) + var(--space-3));
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
@@ -296,7 +296,6 @@
 			display: flex;
 			align-items: center;
 			min-height: var(--tap);
-			margin-left: calc(var(--tap) + var(--space-3));
 			font-size: var(--text-l);
 		}
 		.actions {

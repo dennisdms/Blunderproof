@@ -1,12 +1,19 @@
 <script lang="ts">
-	/** On a phone, where a page of its own hides the app's bar, the way back out: `label` is where to. */
-	let { href, label }: { href: string; label: string } = $props();
+	/**
+	 * On a phone, where a page of its own hides the app's bar, the way back out: an arrow in the row
+	 * the page starts with, never one of its own. `label` is where to, for screen readers. One that
+	 * floats over the page as it scrolls is on glass.
+	 */
+	let {
+		href,
+		label,
+		floating = false
+	}: { href: string; label: string; floating?: boolean } = $props();
 </script>
 
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass a resolved href -->
-<a class="back glass" {href}>
+<a class="back" class:glass={floating} {href} aria-label={label}>
 	<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-	<span>{label}</span>
 </a>
 
 <style>
@@ -15,29 +22,19 @@
 	}
 	@media (max-width: 760px) {
 		.back {
-			display: flex;
-			align-items: center;
-			gap: var(--space-1);
+			display: grid;
+			place-items: center;
 			flex: none;
 			align-self: center;
-			max-width: 11rem;
+			width: var(--tap);
 			height: var(--tap);
-			margin-left: calc(-1 * var(--space-1));
-			padding: 0 var(--space-4) 0 var(--space-2);
 			border-radius: 999px;
 			color: var(--fg);
-			font-size: var(--text-m);
-			font-weight: 600;
 		}
-		.back:hover {
-			text-decoration: none;
+		/* The arrow itself, not the space to tap around it, lines up with the page's edge. */
+		.back:not(.glass) {
+			margin: 0 calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-4));
 		}
-	}
-	span {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	svg {
 		flex: none;

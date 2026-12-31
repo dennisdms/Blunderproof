@@ -61,7 +61,7 @@
 <svelte:head><title>Finished review: {g.white} vs {g.black} · Blunderproof</title></svelte:head>
 
 <div class="page">
-	<div class="top"><Back href={back} label={placeName(back)} /></div>
+	<div class="top"><Back href={back} label={placeName(back)} floating /></div>
 	<header>
 		<h1>Game against {opponent}</h1>
 		<div class="actions">
@@ -159,7 +159,7 @@
 	.page {
 		max-width: 56rem;
 	}
-	/* On a phone only: the way back, floating over the notes as they scroll. */
+	/* On a phone only: the way back, left of the title, and over the notes as they scroll. */
 	.top {
 		display: none;
 	}
@@ -286,13 +286,21 @@
 			z-index: 10;
 			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
 			display: flex;
-			margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+			height: var(--tap);
+			margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--tap));
 			pointer-events: none;
 		}
 		.top > :global(.back) {
 			pointer-events: auto;
 		}
+		header {
+			margin-top: calc(-1 * var(--space-2));
+		}
 		h1 {
+			display: flex;
+			align-items: center;
+			min-height: var(--tap);
+			margin-left: calc(var(--tap) + var(--space-3));
 			font-size: var(--text-l);
 		}
 		.actions {

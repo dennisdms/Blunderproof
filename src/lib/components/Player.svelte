@@ -10,13 +10,16 @@
 		elo: number | null;
 		/** Seconds left; none when the game has no clocks. */
 		clock?: { seconds: number | undefined; running: boolean };
+		/** Before the name, e.g. a phone's way back out of the page. */
+		lead?: Snippet;
 		/** Small controls for the board, left of the clock: icons as `.icon`. */
 		tools?: Snippet;
 	}
-	let { color, name, elo, clock, tools }: Props = $props();
+	let { color, name, elo, clock, lead, tools }: Props = $props();
 </script>
 
 <div class="player">
+	{@render lead?.()}
 	<span class="swatch {color}" title={color === 'white' ? 'White' : 'Black'}></span>
 	<b>{name}</b>
 	{#if elo}<span class="elo">{elo}</span>{/if}

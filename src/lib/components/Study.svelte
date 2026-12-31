@@ -957,8 +957,7 @@
 		}
 		.heading:has(> :global(.back)) {
 			gap: var(--space-3);
-			height: 3.75rem;
-			padding-left: var(--space-3);
+			height: 2.75rem;
 		}
 		.study > .actions {
 			grid-area: actions;

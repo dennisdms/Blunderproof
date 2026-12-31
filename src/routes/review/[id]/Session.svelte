@@ -225,10 +225,12 @@
 		name={g[color]}
 		elo={color === 'white' ? g.whiteElo : g.blackElo}
 		clock={clocks && { seconds: clocks[color], running: inGame && clocks.running === color }}
+		lead={color === side ? undefined : back}
 	/>
 {/snippet}
 
-{#snippet heading()}
+<!-- In the bar over the board, so it takes no room of its own. -->
+{#snippet back()}
 	{#if status === 'reviewed'}
 		<Back href={reviewsHref(review.databaseId)} label="Reviews" />
 	{:else}
@@ -372,7 +374,6 @@
 {/snippet}
 
 <Study
-	{heading}
 	{tree}
 	{path}
 	onselect={(p: Path) => (path = p)}

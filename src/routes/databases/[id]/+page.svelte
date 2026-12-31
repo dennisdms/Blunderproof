@@ -125,7 +125,7 @@
 
 <div>
 	<div class="top">
-		<Back href={resolve('/databases')} label="Databases" />
+		<Back href={resolve('/databases')} label="Databases" floating />
 	</div>
 	{#key d.id}
 		<Head id={d.id} bind:status actions={data.stats ? undefined : actions}>
@@ -388,7 +388,7 @@
 </div>
 
 <style>
-	/* On a phone only: the way back, floating over the games as they scroll. */
+	/* On a phone only: the way back, left of the views, and over the games as they scroll. */
 	.top {
 		display: none;
 	}
@@ -398,11 +398,18 @@
 			z-index: 10;
 			top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
 			display: flex;
-			margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+			height: var(--tap);
+			/* Level with the middle of the views, which are 8px taller. */
+			margin: calc(4px - var(--space-2)) 0 calc(-4px - var(--tap));
 			pointer-events: none;
 		}
 		.top > :global(.back) {
 			pointer-events: auto;
+		}
+	}
+	@media (max-width: 760px) {
+		.views {
+			margin-left: calc(var(--tap) + var(--space-3));
 		}
 	}
 	.notice {

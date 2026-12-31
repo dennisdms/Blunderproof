@@ -4,23 +4,21 @@
 	import type { SyncStatus } from './sync-status';
 
 	/*
-	 * The top of a database's page: what's given to switch views, and under it the filters, with a
-	 * button to sync now on the right where there are actions. How a sync is going is checked every second while
-	 * it runs or waits for another database's, whether or not the button is there.
+	 * Under a database's views: the filters, with a button to sync now on the right where there are
+	 * actions. How a sync is going is checked every second while it runs or waits for another
+	 * database's, whether or not the button is there.
 	 */
 
 	interface Props {
 		id: string;
 		status: SyncStatus;
-		/** What switches views. */
-		children: Snippet;
 		/** What everything below keeps to. */
 		filters: Snippet;
 		/** More buttons beside Sync; without them, Sync isn't there either. */
 		actions?: Snippet;
 	}
 
-	let { id, status = $bindable(), children, filters, actions }: Props = $props();
+	let { id, status = $bindable(), filters, actions }: Props = $props();
 
 	const busy = $derived(Boolean(status.running) || status.queued);
 	let error = $state<string>();
@@ -44,33 +42,24 @@
 	});
 </script>
 
-<div class="head">
-	{@render children()}
-	<div class="controls">
-		{@render filters()}
-		{#if actions}
-			<div class="actions">
-				{#if error}<span class="error" role="alert">{error}</span>{/if}
-				<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
-				{@render actions()}
-			</div>
-		{/if}
-	</div>
+<div class="controls">
+	{@render filters()}
+	{#if actions}
+		<div class="actions">
+			{#if error}<span class="error" role="alert">{error}</span>{/if}
+			<button onclick={() => call('POST')} disabled={busy}>{busy ? 'Syncing…' : 'Sync'}</button>
+			{@render actions()}
+		</div>
+	{/if}
 </div>
 
 <style>
-	.head {
-		display: grid;
-		justify-items: start;
-		gap: var(--space-4);
-		margin-bottom: var(--space-4);
-	}
 	.controls {
-		justify-self: stretch;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+		margin-bottom: var(--space-4);
 		font-size: var(--text-s);
 	}
 	.actions {

@@ -22,6 +22,9 @@ test('older games load as the list is scrolled, and going back keeps the place',
 	await end();
 	await expect(rows).toHaveCount(64);
 	await expect(page.getByText(/All 64\s+games/)).toBeVisible();
+	// The views stay in view beside the way back, however far down.
+	await expect(page.locator('a.back')).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('link', { name: 'Stats' })).toBeInViewport({ ratio: 1 });
 
 	// Back from a game, by its own button or the browser's, is to its row.
 	const row = rows.nth(55);

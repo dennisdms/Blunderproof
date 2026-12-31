@@ -6,6 +6,8 @@
  *
  * Switching views: a page has at most one `.segmented.glass`, at its top, and it swaps everything
  * under it. What swaps only one section is a `.segmented.inset`, inside that section's card.
+ * On a phone the page's switch is always in view, like the back button: they share a row that stays
+ * at the top as the page scrolls. An inset one scrolls away with its card.
  */
 
 :root {

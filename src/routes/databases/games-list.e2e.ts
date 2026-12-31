@@ -43,3 +43,48 @@ test('older games load as the list is scrolled, and going back keeps the place',
 	await page.getByLabel('Time control', { exact: true }).selectOption('Rapid');
 	await expect(page).not.toHaveURL(/pages=/);
 });
+
+test('games are found by opponent and result, kept from one list to the other', async ({
+	page
+}) => {
+	await createDatabase(page, `E2E-Fan-many-find-${test.info().repeatEachIndex}`);
+	const rows = page.locator('tr[id^="game-"]');
+	const search = page.getByRole('searchbox', { name: 'Search opponents' });
+	const result = page.getByRole('combobox', { name: 'Result' });
+	await expect(rows).toHaveCount(25);
+
+	// More than a page of them still loads as the list is scrolled.
+	await search.fill('RIVAL');
+	await search.press('Enter');
+	await expect(page).toHaveURL(/q=RIVAL/);
+	await expect(rows).toHaveCount(25);
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await expect(rows).toHaveCount(50);
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await expect(rows).toHaveCount(60);
+	await expect(page.getByText(/All 60\s+matching\s+games/)).toBeVisible();
+
+	await search.fill('mate');
+	await result.selectOption('won');
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText('mated');
+
+	// Back from a game, and on the other list, it's still narrowed.
+	await rows.getByRole('link').first().click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('mated');
+	await page.locator('a.back').click();
+	await expect(rows).toHaveCount(1);
+	const lists = page.getByRole('navigation', { name: 'Lists' });
+	await lists.getByRole('link', { name: 'Reviews' }).click();
+	await expect(page.getByText('No reviews match.')).toBeVisible();
+	await expect(result).toHaveValue('won');
+	await lists.getByRole('link', { name: 'Games' }).click();
+	await expect(rows).toHaveCount(1);
+
+	await result.selectOption('lost');
+	await expect(page.getByText('No games match.')).toBeVisible();
+	await page.getByRole('link', { name: 'Show all games' }).click();
+	await expect(rows).toHaveCount(25);
+	await expect(search).toHaveValue('');
+	await expect(result).toHaveValue('');
+});

@@ -11,11 +11,11 @@
 	import Players from '#lib/components/Players.svelte';
 	import Score from '#lib/components/Score.svelte';
 	import TimeIcon from '#lib/components/TimeIcon.svelte';
-	import { RESULTS } from '#lib/game-filter.js';
 	import { formatTimeControl } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import { resultFor, TIME_CLASS_LABELS, timeClass } from '#lib/targets.js';
 	import type { PageProps } from './$types';
+	import Find from './Find.svelte';
 	import Head from './Head.svelte';
 	import Overview from './Overview.svelte';
 	import Reviews from './Reviews.svelte';
@@ -30,12 +30,20 @@
 	let status = $derived<SyncStatus>(data.sync);
 	const gameHref = (game: string) => resolve('/databases/[id]/games/[game]', { id: d.id, game });
 
-	/** This page with one of the lists under the Overview, its time control kept. */
-	function listHref(list: 'games' | 'reviews', time: string | undefined = data.time) {
-		const params = [time && `time=${time}`, list === 'reviews' && 'list=reviews'];
+	/** This page with one of the lists under the Overview: all of it, or narrowed as it is now. */
+	function listHref(list: 'games' | 'reviews', all = false) {
+		const { text, result } = data.found;
+		const params = [
+			list === 'reviews' && 'list=reviews',
+			!all && data.time && `time=${data.time}`,
+			!all && text && `q=${encodeURIComponent(text)}`,
+			!all && result && `result=${result}`
+		];
 		const query = params.filter(Boolean).join('&');
 		return resolve('/databases/[id]', { id: d.id }) + (query && `?${query}`);
 	}
+	/** The lists are narrowed by who you played, a note or how it went. */
+	const finding = $derived(Boolean(data.found.text || data.found.result));
 
 	let listing = $state<HTMLElement>();
 	/** Room kept for the list, so a shorter one doesn't pull the page, and the switch, down. */
@@ -212,6 +220,12 @@
 		</div>
 
 		<div bind:this={listing} style:min-height="{room}px">
+			<Find
+				list={data.reviews ? 'reviews' : 'games'}
+				found={data.found}
+				time={data.time}
+				onsubmit={keepRoom}
+			/>
 			<section class="card games" aria-labelledby="games">
 				<h2 id="games" class="sr-only">{data.reviews ? 'Reviews' : 'Games'}</h2>
 				<div class="lists">
@@ -235,45 +249,18 @@
 						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</nav>
-					{#if data.reviews}
-						<form
-							method="GET"
-							role="search"
-							aria-label="Find a review"
-							data-sveltekit-reset="false"
-							data-sveltekit-replacestate
-							onsubmit={keepRoom}
-						>
-							<input type="hidden" name="list" value="reviews" />
-							{#if data.time}<input type="hidden" name="time" value={data.time} />{/if}
-							<input
-								type="search"
-								name="q"
-								aria-label="Search opponents and notes"
-								placeholder="Search opponents and notes"
-								value={data.reviews.text ?? ''}
-							/>
-							<select
-								name="result"
-								aria-label="Result"
-								value={data.reviews.result ?? ''}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							>
-								<option value="">Any result</option>
-								{#each Object.entries(RESULTS) as [r, name] (r)}<option value={r}>
-										{name}
-									</option>{/each}
-							</select>
-						</form>
-					{/if}
 				</div>
 				{#if data.reviews}
 					<Reviews
 						reviews={data.reviews.list}
-						all={data.reviews.text || data.reviews.result || data.time
-							? listHref('reviews', '')
-							: undefined}
+						all={finding || data.time ? listHref('reviews', true) : undefined}
 					/>
+				{:else if data.games.length === 0 && finding}
+					<p class="muted">
+						No games match.
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in listHref -->
+						<a href={listHref('games', true)} data-sveltekit-reset="false">Show all games</a>
+					</p>
 				{:else if data.games.length === 0}
 					<p class="muted">No games yet. Sync to import them.</p>
 				{:else}
@@ -382,6 +369,7 @@
 						{:else if !data.more && data.pages > 1}
 							<span class="muted">
 								All {data.total}
+								{finding ? 'matching' : ''}
 								{data.time ? TIME_CLASS_LABELS[data.time].toLowerCase() : ''} games
 							</span>
 						{/if}
@@ -442,42 +430,10 @@
 	.views a {
 		min-width: 7rem;
 	}
-	/* What the card lists, and what finds something in it, as near its edge as a study's tabs. */
+	/* What the card lists, as near its edge as a study's tabs. */
 	.lists {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
 		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-3);
-	}
-	.lists form {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		font-size: var(--text-s);
-	}
-	.lists input {
-		width: 15rem;
-		max-width: 100%;
-	}
-	/* As tall as the switch beside them, so it stays put from one list to the other. */
-	@media (not (pointer: coarse)) and (min-width: 761px) {
-		.lists form > :is(input[type='search'], select) {
-			min-height: 2rem;
-			padding-block: 0;
-			border-radius: var(--radius-m);
-			font-size: var(--text-s);
-		}
-	}
-	@media (max-width: 640px) {
-		.lists form {
-			width: 100%;
-		}
-		.lists input {
-			flex: 1;
-			min-width: 0;
-		}
 	}
 	table {
 		border-collapse: collapse;

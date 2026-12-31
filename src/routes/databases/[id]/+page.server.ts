@@ -42,25 +42,28 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	/** How many pages of games are listed: one more each time you near the end of them. */
 	const asked = Math.trunc(Number(url.searchParams.get('pages'))) || 1;
 	const pages = Math.min(MAX_PAGES, Math.max(1, asked));
+	/** What the games and reviews listed are narrowed to, besides the time control. */
+	const found = {
+		result: filterFrom(url.searchParams).result,
+		text: url.searchParams.get('q')?.trim() || undefined
+	};
 	const { games, total } = listGames(db(), database.id, database.username, {
 		pages,
 		controls: time?.controls,
+		result: found.result,
+		opponent: found.text,
 		engine: database.analysisEngine
 	});
 	const boards = finalPositions(
 		db(),
 		games.map((g) => g.id)
 	);
-	/** What the finished reviews are narrowed to, besides the time control. */
-	const found = {
-		result: filterFrom(url.searchParams).result,
-		text: url.searchParams.get('q')?.trim() || undefined
-	};
 	const searchers = await searchEngines();
 	const usual = [database.analysisEngine, getSetting(db(), 'analysisEngine')];
 	return {
 		database: { ...database, sourceName: source(database.source).name },
 		games: games.map((g) => ({ ...g, ...boards.get(g.id)! })),
+		found,
 		overview:
 			view === 'overview'
 				? {
@@ -72,7 +75,6 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		reviews:
 			view === 'overview' && url.searchParams.get('list') === 'reviews'
 				? {
-						...found,
 						list: withBoards(
 							db(),
 							listReviewed(db(), { ...found, databaseId: database.id, timeClass: time?.speed })

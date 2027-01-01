@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import { formatMonth } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
 	import type { PageProps } from './$types';
@@ -16,123 +17,148 @@
 	});
 </script>
 
-<div>
-	<h1>Databases</h1>
-	<p class="intro muted">
-		A database is a collection of games to review, like one Chess.com player’s: yours, a student’s,
-		or an opponent’s.
-	</p>
+<svelte:head><title>Databases · Blunderproof</title></svelte:head>
 
-	<ul class="grid">
-		{#each data.databases as d (d.id)}
-			<li>
-				<a class="card" href={resolve('/databases/[id]', { id: d.id })}>
-					<span class="name">{d.name}</span>
-					<span class="source">{d.sourceName} · {d.username}</span>
-					<span class="stats">
-						<span>{d.games} game{d.games === 1 ? '' : 's'}</span>
-						<span>
-							{d.syncedThrough ? `through ${formatMonth(d.syncedThrough)}` : 'not synced'}
-						</span>
-					</span>
-					<span class="synced">
-						{#if d.syncError}<span class="failed">sync failed</span>
-						{:else if d.syncedAt}<span>synced {formatAgo(d.syncedAt)}</span>{/if}
-						{#if d.autoSync}<span class="auto" title="Syncs automatically every hour">
-								auto
-							</span>{/if}
-					</span>
-				</a>
-			</li>
-		{/each}
-		<li>
-			<a class="card new" href={resolve('/databases/new')}>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-				<span>New database</span>
-			</a>
-		</li>
-	</ul>
-</div>
+<section class="card" aria-labelledby="databases">
+	<header>
+		<h1 id="databases">Databases</h1>
+		<a class="button primary" href={resolve('/databases/new')}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New database
+		</a>
+	</header>
+	{#if data.databases.length > 0}
+		<table>
+			<thead>
+				<tr>
+					<th scope="col" class="source"><span class="sr-only">Source</span></th>
+					<th scope="col">Name</th>
+					<th scope="col" class="n">Games</th>
+					<th scope="col" class="n through">Through</th>
+					<th scope="col" class="n">Synced</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each data.databases as d (d.id)}
+					<tr>
+						<td class="source">
+							<SourceIcon source={d.source} size="1.5rem" label={d.sourceName} />
+						</td>
+						<td class="name">
+							<a href={resolve('/databases/[id]', { id: d.id })}>{d.name}</a>
+							<!-- The player, where the database has a name of its own. -->
+							{#if d.name !== d.username}<small>{d.username}</small>{/if}
+						</td>
+						<td class="n">{d.games.toLocaleString('en')}</td>
+						<td class="n through">{d.syncedThrough ? formatMonth(d.syncedThrough) : '—'}</td>
+						<td class="n">
+							{#if d.syncError}<span class="error">Failed</span>
+							{:else if d.syncedAt}{formatAgo(d.syncedAt)}
+							{:else}<span class="muted">—</span>{/if}
+							{#if d.autoSync}<small title="Syncs automatically every hour">auto</small>{/if}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	{:else}
+		<p class="muted">No databases yet</p>
+	{/if}
+</section>
 
 <style>
-	.intro {
-		margin-top: 0;
+	h1 {
+		margin: 0;
+		font-size: var(--text-l);
 	}
-	.grid {
-		list-style: none;
-		margin: var(--space-6) 0 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-		gap: var(--space-4);
+	.card > header .button {
+		gap: 0.375rem;
+		color: var(--on-accent);
 	}
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		height: 100%;
-		min-height: 7.5rem;
-		padding: var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-l);
-		background: var(--bg-panel);
-		color: var(--fg);
-	}
-	.card:hover {
-		text-decoration: none;
-		border-color: var(--border-strong);
-		background: var(--bg-raised);
-	}
-	.name {
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-	.source {
-		font-size: var(--text-s);
-		color: var(--fg-muted);
-	}
-	.stats {
-		margin-top: auto;
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-2);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
-	}
-	.synced {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-2);
-		font-size: var(--text-xs);
-		color: var(--fg-faint);
-	}
-	.failed {
-		color: var(--danger);
-	}
-	.auto {
-		margin-left: auto;
-	}
-	.new {
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		border-style: dashed;
-		border-color: var(--border-strong);
-		background: none;
-		color: var(--fg-muted);
-		font-size: var(--text-s);
-	}
-	.new:hover {
-		color: var(--accent);
-		border-color: var(--accent);
-		background: none;
-	}
-	.new svg {
-		width: 1.75rem;
-		height: 1.75rem;
+	.button svg {
+		flex: none;
+		width: 0.9375rem;
+		height: 0.9375rem;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.6;
+		stroke-width: 2;
 		stroke-linecap: round;
+	}
+	p {
+		margin: 0;
+	}
+	/* As a database's list of games. */
+	table {
+		border-collapse: collapse;
+		width: 100%;
+	}
+	th {
+		text-align: left;
+		font-size: var(--text-s);
+		font-weight: 500;
+		color: var(--fg-muted);
+		padding: var(--space-2) var(--space-3);
+	}
+	td {
+		height: 4rem;
+		padding: var(--space-2) var(--space-3);
+		white-space: nowrap;
+	}
+	.n {
+		text-align: right;
+	}
+	tbody tr {
+		position: relative;
+	}
+	td:first-child {
+		border-radius: var(--radius-m) 0 0 var(--radius-m);
+	}
+	td:last-child {
+		border-radius: 0 var(--radius-m) var(--radius-m) 0;
+	}
+	tbody tr:hover {
+		background: var(--bg-raised);
+	}
+	.source {
+		width: 1%;
+	}
+	.name {
+		width: 50%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.name a {
+		color: var(--fg);
+		font-weight: 600;
+	}
+	.name a:hover {
+		text-decoration: none;
+	}
+	/* The whole row opens the database. */
+	.name a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	small {
+		display: block;
+		font-size: var(--text-xs);
+		color: var(--fg-muted);
+	}
+	@media (max-width: 640px) {
+		/* What's in the rows lines up with the title. */
+		table {
+			width: calc(100% + 2 * var(--space-2));
+			margin-inline: calc(-1 * var(--space-2));
+		}
+		th,
+		td {
+			padding-inline: var(--space-2);
+		}
+		td.n {
+			font-size: var(--text-m);
+		}
+		.through {
+			display: none;
+		}
 	}
 </style>

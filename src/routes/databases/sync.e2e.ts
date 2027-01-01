@@ -50,14 +50,17 @@ test('create a Chess.com database, sync newer games, and delete it', async ({ pa
 	);
 
 	await page.goto('/databases');
-	const card = page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) });
-	await expect(card).toContainText('6 games');
-	await card.click();
+	const link = page.getByRole('main').getByRole('link', { name: fan, exact: true });
+	const listed = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: fan, exact: true }) });
+	await expect(listed.getByRole('cell', { name: '6', exact: true })).toBeVisible();
+	await link.click();
 	await databaseSettings(page);
 	await page.getByRole('button', { name: 'Delete database' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(page).toHaveURL(/\/databases$/);
-	await expect(card).toHaveCount(0);
+	await expect(link).toHaveCount(0);
 });
 
 test('what one database is asked or says doesn’t carry over to the next', async ({ page }) => {
@@ -98,9 +101,7 @@ test('unknown players are reported before anything is created; rate limits when 
 		'Last sync failed just now: Chess.com is limiting requests right now. Try again in a minute.'
 	);
 	await page.goto('/databases');
-	await expect(page.getByRole('main').getByRole('link', { name: /^slowpoke/ })).toContainText(
-		'sync failed'
-	);
+	await expect(page.getByRole('row', { name: /slowpoke/ })).toContainText('Failed');
 	await page
 		.getByRole('main')
 		.getByRole('link', { name: /^slowpoke/ })
@@ -127,8 +128,11 @@ test('turning on automatic sync syncs right away, and new databases can sync aut
 	await expect(page.getByLabel('Sync every hour')).toBeChecked();
 	await page.goto('/databases');
 	await expect(
-		page.getByRole('main').getByRole('link', { name: new RegExp(`^${fan}\\b`) })
-	).toContainText('auto');
+		page
+			.getByRole('row')
+			.filter({ has: page.getByRole('link', { name: fan, exact: true }) })
+			.getByText('auto', { exact: true })
+	).toBeVisible();
 
 	const other = `E2E-Fan-auto2-${test.info().repeatEachIndex}`;
 	await createDatabase(page, other, { auto: true });

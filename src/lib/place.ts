@@ -13,6 +13,7 @@ const NAMES: [RegExp, string][] = [
 	[/^\/databases\/new$/, 'New database'],
 	[/^\/databases\/[^/]+$/, 'Database'],
 	[/^\/databases\/[^/]+\/games\//, 'Game'],
+	[/^\/databases\/[^/]+\/tactics$/, 'Tactics'],
 	[/^\/decks$/, 'Decks'],
 	[/^\/decks\/new$/, 'New deck'],
 	[/^\/decks\/[^/]+$/, 'Deck'],

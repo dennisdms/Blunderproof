@@ -1,22 +1,26 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 	import AccuracyChart from './AccuracyChart.svelte';
 	import Activity from './Activity.svelte';
 	import Numbers from './Numbers.svelte';
 	import Openings from './Openings.svelte';
+	import Tactics from './Tactics.svelte';
 
 	/** The Stats side of a database's page: simple numbers, when its player plays, how accurate they are, and what they open with. */
 	interface Props {
 		databaseId: string;
 		player: string;
+		/** It's the user's own. */
+		mine: boolean;
 		stats: NonNullable<PageData['stats']>;
 		/** The speed the page keeps to, if one is picked. */
 		time: PageData['time'];
 		href: (game: string) => string;
 	}
-	let { databaseId, player, stats, time, href }: Props = $props();
+	let { databaseId, player, mine, stats, time, href }: Props = $props();
 
-	const { range, numbers, activity, accuracy, openings } = $derived(stats);
+	const { range, numbers, activity, accuracy, tactics, openings } = $derived(stats);
 	const average = $derived(accuracy.reduce((sum, g) => sum + g.accuracy, 0) / accuracy.length);
 </script>
 
@@ -42,6 +46,16 @@
 		<p class="muted">Analyse games to see how accurate {player} plays, game by game.</p>
 	{/if}
 </section>
+
+<Tactics
+	{tactics}
+	{range}
+	{player}
+	{mine}
+	href="{resolve('/databases/[id]/tactics', { id: databaseId })}?range={range}{time
+		? `&time=${time}`
+		: ''}"
+/>
 
 {#key databaseId}<Openings {openings} />{/key}
 

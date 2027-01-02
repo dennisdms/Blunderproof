@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SplitBar from '#lib/components/SplitBar.svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
@@ -143,13 +144,7 @@
 				<div class="week">
 					<div>
 						<p class="figure"><strong>{played}</strong> game{played === 1 ? '' : 's'}</p>
-						<div class="bar" aria-hidden="true">
-							{#each OUTCOMES as o (o)}
-								{#if week.results[o]}
-									<span class={o} style:flex-grow={week.results[o]}></span>
-								{/if}
-							{/each}
-						</div>
+						<SplitBar good={week.results.won} even={week.results.drawn} bad={week.results.lost} />
 						<p class="tally">
 							{#each OUTCOMES as o (o)}<span><b>{week.results[o]}</b> {o}</span>{/each}
 						</p>
@@ -319,22 +314,6 @@
 	.worth h3 {
 		margin-bottom: var(--space-2);
 		font-size: var(--text-m);
-	}
-	.bar {
-		display: flex;
-		gap: 2px;
-		height: 6px;
-		border-radius: 3px;
-		overflow: hidden;
-	}
-	.won {
-		background: var(--accent);
-	}
-	.drawn {
-		background: var(--fg-faint);
-	}
-	.lost {
-		background: var(--lost);
 	}
 	.tally {
 		display: flex;

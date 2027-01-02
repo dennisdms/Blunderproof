@@ -12,6 +12,7 @@ import {
 	resultsOf,
 	withBoards
 } from '#lib/server/database-stats.js';
+import { inShort, tacticsOver } from '#lib/server/database-tactics.js';
 import { deleteDatabase, getDatabase, setMine } from '#lib/server/databases.js';
 import { db } from '#lib/server/db/index.js';
 import { databaseAnalysing } from '#lib/server/queue.js';
@@ -88,6 +89,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 						activity: activityOver(db(), database.id, time?.controls),
 						numbers: numbersOf(db(), database.id, database.username, range, time?.controls),
 						accuracy: accuracyOver(db(), database.id, database.username, range, time?.controls),
+						tactics: inShort(
+							tacticsOver(db(), database.id, database.username, range, time?.controls)
+						),
 						openings: openingsOf(db(), database.id, database.username, range, time?.controls)
 					}
 				: undefined,

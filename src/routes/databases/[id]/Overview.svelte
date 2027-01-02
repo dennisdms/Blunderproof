@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SplitBar from '#lib/components/SplitBar.svelte';
 	import SourceIcon from '#lib/components/SourceIcon.svelte';
 	import { formatMonth } from '#lib/games.js';
 	import { formatAgo } from '#lib/srs.js';
@@ -56,10 +57,8 @@
 	</header>
 	{#if games > 0}
 		<p class="figure"><strong>{winRate(results.all)}</strong> won</p>
-		<div class="bar" aria-hidden="true">
-			{#each OUTCOMES as o (o.id)}
-				{#if results.all[o.id]}<span class={o.id} style:flex-grow={results.all[o.id]}></span>{/if}
-			{/each}
+		<div class="bar">
+			<SplitBar good={results.all.won} even={results.all.drawn} bad={results.all.lost} />
 		</div>
 		<p class="tally">
 			{#each OUTCOMES as o (o.id)}<span>
@@ -147,21 +146,7 @@
 		letter-spacing: -0.03em;
 	}
 	.bar {
-		display: flex;
-		gap: 2px;
-		height: 6px;
 		margin: var(--space-2) 0;
-		border-radius: 3px;
-		overflow: hidden;
-	}
-	.bar .won {
-		background: var(--accent);
-	}
-	.bar .drawn {
-		background: var(--fg-faint);
-	}
-	.bar .lost {
-		background: var(--bg-hover);
 	}
 	.tally {
 		display: flex;

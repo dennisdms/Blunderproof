@@ -205,6 +205,7 @@
 			<Stats
 				databaseId={d.id}
 				player={d.username}
+				mine={d.mine}
 				stats={data.stats}
 				time={data.time}
 				href={gameHref}
@@ -422,7 +423,7 @@
 		flex: 1 1 18rem;
 	}
 	/* Activity and accuracy share a row evenly; the rest take one each. */
-	.stats > :global(.card:is(:first-child, :last-child)) {
+	.stats > :global(.card) {
 		flex-basis: 100%;
 	}
 	.stats > :global(.card:is(:nth-child(2), :nth-child(3))) {

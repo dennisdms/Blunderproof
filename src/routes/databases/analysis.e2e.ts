@@ -224,7 +224,10 @@ test('analyse all of a database’s games at once', async ({ page }) => {
 	await range.selectOption('Last 7 days');
 	await expect(page.getByText('No analysed games in this time.')).toBeVisible();
 	await expect(page.getByText('No finished games in this time.')).toBeVisible();
+	const tactics = page.getByRole('region', { name: 'Tactics' });
+	await expect(tactics).toContainText('this time has 0');
 	await range.selectOption('All time');
+	await expect(tactics).toContainText('Analyse at least 10 games');
 	await expect(page.getByRole('region', { name: 'Accuracy' })).toContainText('over 2 games');
 	// Touching the start of the accuracy line opens the game there, not the latest.
 	const chart = page.getByRole('region', { name: 'Accuracy' }).locator('a.plot');

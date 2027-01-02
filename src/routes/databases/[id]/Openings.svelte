@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SplitBar from '#lib/components/SplitBar.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 
@@ -20,11 +21,7 @@
 {#snippet results(t: Omit<Openings[number], 'name' | 'variations'>)}
 	{#each OUTCOMES as o (o.id)}<td class="count" class:none={!t[o.id]}>{t[o.id]}</td>{/each}
 	<td class="wide">
-		<div class="bar" aria-hidden="true">
-			{#each OUTCOMES as o (o.id)}
-				{#if t[o.id]}<span class={o.id} style:flex-grow={t[o.id]}></span>{/if}
-			{/each}
-		</div>
+		<SplitBar good={t.won} even={t.drawn} bad={t.lost} />
 	</td>
 	<td class="rate">{percent(t.won / t.games)}</td>
 	<td class="side">{percent(t.white)}</td>
@@ -163,22 +160,6 @@
 	}
 	.variation:last-child > * {
 		padding-bottom: var(--space-1);
-	}
-	.bar {
-		display: flex;
-		gap: 2px;
-		height: 8px;
-		border-radius: 4px;
-		overflow: hidden;
-	}
-	.won {
-		background: var(--accent);
-	}
-	.drawn {
-		background: var(--fg-faint);
-	}
-	.lost {
-		background: var(--lost);
 	}
 	@media (max-width: 760px) {
 		.side,

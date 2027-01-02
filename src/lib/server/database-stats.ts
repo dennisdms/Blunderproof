@@ -16,7 +16,7 @@ import { openingAt } from './openings';
  */
 
 /** How many of the latest games stats cover, when no time is asked for. */
-const RECENT = 30;
+export const RECENT = 30;
 /** How many weeks activity covers, this one included: a year, from a Monday. */
 export const ACTIVITY_WEEKS = 53;
 const DAY_MS = 86_400_000;

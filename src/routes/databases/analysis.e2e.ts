@@ -70,6 +70,18 @@ test('analyse a game on the server and review it', async ({ page }) => {
 	await best.click();
 	await expect(best).not.toContainText('+0.35');
 	await page.getByRole('button', { name: 'Last move' }).click();
+	// However far the moves are scrolled, as in a longer game, another tab opens at its top.
+	const short = await page.addStyleTag({ content: '.panel .body { max-height: 4rem; }' });
+	const panel = page.getByRole('tabpanel');
+	await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
+	expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+	await page.getByRole('tab', { name: 'Analysis' }).click();
+	await expect(page.getByRole('heading', { name: 'This game' })).toBeAttached();
+	expect(await panel.evaluate((el) => el.scrollTop)).toBe(0);
+	// The moves still open at the selected one.
+	await page.getByRole('tab', { name: 'Moves' }).click();
+	await expect(page.locator('.moves .move.current')).toBeInViewport({ ratio: 0.9 });
+	await short.evaluate((el) => (el as Element).remove());
 	await page.getByRole('tab', { name: 'Analysis' }).click();
 	await page.setViewportSize(desktop);
 

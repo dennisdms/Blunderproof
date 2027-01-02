@@ -275,13 +275,21 @@
 		if (p !== path) go(p);
 	}
 
+	// The tabs share one scrolling box, and each opens at its top. This goes before the effect
+	// below, which then scrolls the moves to the selected one.
+	let body: HTMLElement | undefined = $state();
+	$effect(() => {
+		void tab;
+		if (body) body.scrollTop = 0;
+	});
+
 	// Keep the selected move in view as the list scrolls. Only the list: scrollIntoView would also
 	// scroll the page, which on a phone moves the board away after every move.
 	$effect(() => {
 		void path;
 		void tab;
 		const move = list?.querySelector('.move.current');
-		const box = list?.closest('.body');
+		const box = body;
 		if (!move || !box) return;
 		const m = move.getBoundingClientRect();
 		const b = box.getBoundingClientRect();
@@ -556,6 +564,7 @@
 			<div
 				class="body"
 				class:over={widget && !stacked}
+				bind:this={body}
 				bind:offsetHeight={bodyShown}
 				role={tabs.length > 1 ? 'tabpanel' : undefined}
 				id="panel-{tab}"

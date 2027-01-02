@@ -12,6 +12,11 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --prod --frozen-lockfile
 
+# The moves played in openings, from chess-openings-db.
+FROM base AS openings
+COPY scripts/fetch-openings.ts ./
+RUN node fetch-openings.ts openings
+
 # Lc0 runs the Maia engine. It has no Linux download, so it's built here, on the CPU (Eigen).
 FROM node:24-slim AS lc0
 ARG LC0_VERSION=v0.32.0
@@ -29,9 +34,11 @@ COPY --from=lc0 /lc0/build/lc0 /usr/local/bin/lc0
 WORKDIR /app
 ENV NODE_ENV=production \
 	DATABASE_URL=/data/blunderproof.db \
-	ENGINES_DIR=/data/engines
+	ENGINES_DIR=/data/engines \
+	OPENINGS_DB=/app/openings/openings.sqlite
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/build build
+COPY --from=openings /app/openings openings
 COPY package.json ./
 COPY drizzle drizzle
 VOLUME /data

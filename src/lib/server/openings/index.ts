@@ -3,6 +3,7 @@ import { makeSan, parseSan } from 'chessops/san';
 import { squareRank } from 'chessops/util';
 import type { BookMove, BookPosition, Opening } from '../../book';
 import { positionKey } from '../../tree';
+import type { Played } from './played';
 import a from './a.tsv?raw';
 import b from './b.tsv?raw';
 import c from './c.tsv?raw';
@@ -74,10 +75,11 @@ export const openingAt = (pos: Chess): Opening | undefined =>
 	positions().get(positionKey(pos))?.opening;
 
 /**
- * What's known of the position these moves lead to, or undefined if one of them is illegal. A move
- * counts as known if it leads into a named line, even one that usually gets there another way.
+ * What's known of the position these moves lead to, or undefined if one of them is illegal: the
+ * moves played there, then those only known because they lead into a named line, even one that
+ * usually gets there another way.
  */
-export function bookAt(sans: string[]): BookPosition | undefined {
+export function bookAt(sans: string[], played?: Played): BookPosition | undefined {
 	const known = positions();
 	const pos = Chess.default();
 	let opening: Opening | undefined;
@@ -87,6 +89,7 @@ export function bookAt(sans: string[]): BookPosition | undefined {
 		pos.play(move);
 		opening = openingAt(pos) ?? opening;
 	}
+	const shares = new Map(played?.(pos).map((m) => [m.san, m.share]));
 	const moves: (BookMove & { lines: number })[] = [];
 	for (const [from, dests] of pos.allDests()) {
 		for (const to of dests) {
@@ -94,10 +97,13 @@ export function bookAt(sans: string[]): BookPosition | undefined {
 			const move = { from, to, promotion: promotes ? ('queen' as const) : undefined };
 			const after = pos.clone();
 			after.play(move);
+			const san = makeSan(pos, move);
 			const next = known.get(positionKey(after));
-			if (next) moves.push({ san: makeSan(pos, move), ...next });
+			const share = shares.get(san);
+			if (next || share !== undefined)
+				moves.push({ san, share, opening: next?.opening, lines: next?.lines ?? 0 });
 		}
 	}
-	moves.sort((a, b) => b.lines - a.lines);
-	return { opening, moves: moves.map(({ san, opening }) => ({ san, opening })) };
+	moves.sort((a, b) => (b.share ?? 0) - (a.share ?? 0) || b.lines - a.lines);
+	return { opening, moves: moves.map(({ san, opening, share }) => ({ san, opening, share })) };
 }

@@ -21,7 +21,14 @@ createInterface({ input: process.stdin }).on('line', (command) => {
 		say('uciok');
 	} else if (command === 'isready') say('readyok');
 	else if (command.startsWith('position fen ')) fen = command.slice('position fen '.length);
-	else if (command.startsWith('go')) {
+	else if (command.includes(' searchmoves ')) {
+		// Every move asked about, each a little worse than the one before.
+		const moves = command.split(' searchmoves ')[1].split(' ');
+		moves.forEach((move, i) =>
+			say(`info depth 14 multipv ${i + 1} score cp ${30 - 10 * i} nodes 1 pv ${move}`)
+		);
+		say(`bestmove ${moves[0]}`);
+	} else if (command.startsWith('go')) {
 		const start = fen.startsWith(START);
 		const [score, pv] =
 			SCRIPT[fen.split(' ').slice(0, 2).join(' ')] ??

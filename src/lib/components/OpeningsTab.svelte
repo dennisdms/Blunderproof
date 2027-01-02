@@ -4,7 +4,8 @@
 	import { parseSan } from 'chessops/san';
 	import type { Color } from 'chessops/types';
 	import { makeUci } from 'chessops/util';
-	import type { BookMove, Opening } from '#lib/book.js';
+	import type { BookMove, MoveScores, Opening } from '#lib/book.js';
+	import { formatScore, winPercent } from '#lib/uci.js';
 	import MiniBoard from './MiniBoard.svelte';
 	import San from './San.svelte';
 
@@ -14,14 +15,20 @@
 		color: Color;
 		/** The opening on the board, or the last one passed through on the way here. */
 		opening?: Opening;
-		/** The known moves from here, those with the most named lines first. */
+		/** The known moves from here, the most played first. */
 		moves: BookMove[];
+		/** What the engine makes of the moves. */
+		scores?: MoveScores;
+		/** The engine is still working on `scores`; their place is kept. */
+		scoring?: boolean;
 		onplay: (san: string) => void;
 		/** Called with the move under the pointer, to sketch on the board; without one when it leaves. */
 		onpreview: (san?: string) => void;
 	}
 
-	let { pos, color, opening, moves, onplay, onpreview }: Props = $props();
+	let { pos, color, opening, moves, scores, scoring = false, onplay, onpreview }: Props = $props();
+
+	const percent = (share: number) => (share < 1 ? '<1%' : `${Math.round(share)}%`);
 
 	/** An opening's name without what it shares with the one on the board, or else without its family. */
 	function short(name: string) {
@@ -57,6 +64,7 @@
 	{#if moves.length}
 		<ul aria-label="Opening moves" bind:this={list} onpointerleave={() => onpreview()}>
 			{#each moves as m (m.san)}
+				{@const score = scores?.[m.san]}
 				<li>
 					<button
 						title={m.opening?.name}
@@ -66,14 +74,43 @@
 						onblur={() => onpreview()}
 					>
 						<MiniBoard {...picture(m.san)} orientation={color} />
-						<span class="move"><San san={m.san} /></span>
-						{#if m.opening}<span class="name">{short(m.opening.name)}</span>{/if}
+						<span class="about">
+							<span class="move"><San san={m.san} /></span>
+							{#if m.opening}<span class="name">{short(m.opening.name)}</span>{/if}
+							{#if m.share !== undefined || score || scoring}
+								<span class="bars">
+									{#if m.share !== undefined}
+										<span class="bar played" title="Played in {percent(m.share)} of games">
+											<span style:width="{m.share}%"></span>
+										</span>
+										<span class="value">{percent(m.share)}</span>
+									{/if}
+									{#if score}
+										<span class="bar score" title="Evaluation {formatScore(score)}">
+											<span style:width="{winPercent(score)}%"></span>
+										</span>
+										<span class="value">{formatScore(score)}</span>
+									{:else if scoring}
+										<span class="bar"></span>
+										<span class="value">…</span>
+									{/if}
+								</span>
+							{/if}
+						</span>
 					</button>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="muted">Out of book: no named opening goes on from here.</p>
+		<p class="muted">End of the opening book.</p>
+	{/if}
+	{#if moves.some((m) => m.share !== undefined)}
+		<p class="credit">
+			Moves from <a href="https://github.com/dennisdms/chess-openings-db">chess-openings-db</a>,
+			based on
+			<a href="https://database.lichess.org/#broadcasts">Lichess broadcasts</a>
+			(<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>)
+		</p>
 	{/if}
 </div>
 
@@ -110,11 +147,9 @@
 	button {
 		display: grid;
 		grid-template-columns: 7.5rem minmax(0, 1fr);
-		grid-template-rows: 1fr auto auto 1fr;
 		justify-content: stretch;
-		align-items: start;
+		align-items: center;
 		column-gap: var(--space-4);
-		row-gap: var(--space-1);
 		width: 100%;
 		height: 100%;
 		padding: var(--space-2);
@@ -129,21 +164,65 @@
 		border-color: var(--accent);
 		background: var(--bg-hover);
 	}
-	/* The picture, with the move and its name beside it. */
-	button > :global(.mini) {
-		grid-row: 1 / -1;
+	.about {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
 	}
 	.move {
-		grid-area: 2 / 2;
 		font-size: 1.5rem;
 		font-weight: 700;
 		line-height: 1.2;
 	}
 	.name {
-		grid-area: 3 / 2;
 		font-size: var(--text-m);
 		line-height: 1.35;
 		color: var(--fg-muted);
+	}
+	/* How often it's played, and who it's better for: a bar each, with its number beside it. */
+	.bars {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+		margin-top: var(--space-1);
+	}
+	.bar {
+		display: block;
+		height: 0.5rem;
+		border-radius: 999px;
+		overflow: hidden;
+		background: var(--bg-hover);
+	}
+	.bar > span {
+		display: block;
+		height: 100%;
+		min-width: 2px;
+	}
+	.played > span {
+		background: var(--accent);
+	}
+	.score {
+		background: var(--eval-black);
+		box-shadow: inset 0 0 0 1px var(--border-strong);
+	}
+	.score > span {
+		background: var(--eval-white);
+	}
+	.value {
+		font-size: var(--text-s);
+		font-variant-numeric: tabular-nums;
+		min-width: 2.75rem;
+		text-align: right;
+		color: var(--fg-muted);
+	}
+	.credit {
+		margin: 0;
+		font-size: var(--text-s);
+		color: var(--fg-muted);
+	}
+	.credit a {
+		color: inherit;
 	}
 	/* A phone: one row to swipe through, so the board stays in view. */
 	@media (max-width: 760px) {

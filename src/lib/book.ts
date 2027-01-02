@@ -1,3 +1,5 @@
+import type { Score } from './uci';
+
 /** A named opening, by its code and name, e.g. C41, "Philidor Defense". */
 export interface Opening {
 	eco: string;
@@ -8,13 +10,15 @@ export interface Opening {
 export interface BookMove {
 	san: string;
 	opening?: Opening;
+	/** How often it's played here, in percent of games; undefined if only known by name. */
+	share?: number;
 }
 
 /** What the openings list knows about a position. */
 export interface BookPosition {
 	/** Its opening, or the last one passed through on the way there. */
 	opening?: Opening;
-	/** The moves that stay in a named line, those with the most lines first. */
+	/** The moves played here, most played first, then others that stay in a named line. */
 	moves: BookMove[];
 }
 
@@ -30,4 +34,31 @@ export async function lookUpBook(sans: string[]): Promise<BookPosition> {
 	const book = (await res.json()) as BookPosition;
 	seen.set(moves, book);
 	return book;
+}
+
+/** What an engine makes of moves, by SAN. */
+export type MoveScores = Partial<Record<string, Score>>;
+
+const scored = new Map<string, MoveScores>();
+
+/** Has an engine on the server evaluate these moves in a position, once. */
+export async function scoreMoves(
+	engine: string,
+	fen: string,
+	moves: string[],
+	signal: AbortSignal
+): Promise<MoveScores> {
+	const key = `${engine} ${fen}`;
+	const known = scored.get(key);
+	if (known) return known;
+	const res = await fetch('/openings/scores', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ engine, fen, moves }),
+		signal
+	});
+	if (!res.ok) throw new Error('The engine couldn’t evaluate the moves.');
+	const scores = (await res.json()) as MoveScores;
+	scored.set(key, scores);
+	return scores;
 }

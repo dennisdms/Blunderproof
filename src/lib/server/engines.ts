@@ -57,6 +57,8 @@ export interface EngineOptions {
 	hash: number;
 	depth: number;
 	lines: number;
+	/** Only look at these moves, as UCI. */
+	moves?: string[];
 }
 
 const ID = /^[a-z0-9][a-z0-9.-]*$/;
@@ -404,7 +406,9 @@ export class Session {
 		this.#current = fen;
 		this.#searching = true;
 		this.#proc.send(`position fen ${fen}`);
-		this.#proc.send(this.engine.kind === 'human' ? 'go nodes 1' : `go depth ${this.options.depth}`);
+		const { depth, moves } = this.options;
+		const only = moves ? ` searchmoves ${moves.join(' ')}` : '';
+		this.#proc.send(this.engine.kind === 'human' ? 'go nodes 1' : `go depth ${depth}${only}`);
 	}
 
 	#read(line: string) {

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Chess } from 'chessops/chess';
+	import { makeFen } from 'chessops/fen';
 	import { parseSan } from 'chessops/san';
 	import type { Color, Move } from 'chessops/types';
-	import { lookUpBook, type BookPosition } from '#lib/book.js';
+	import { lookUpBook, scoreMoves, type BookPosition, type MoveScores } from '#lib/book.js';
 	import Back from '#lib/components/Back.svelte';
 	import OpeningsTab from '#lib/components/OpeningsTab.svelte';
 	import Study from '#lib/components/Study.svelte';
@@ -50,6 +51,41 @@
 			}
 		})();
 		return () => (left = true);
+	});
+
+	let engineId = $state<string>();
+	/** The engine picked in the Analysis tab, or the first one if that one doesn't evaluate. */
+	const scorer = $derived.by(() => {
+		const engines = data.engines.filter((e) => e.kind === 'search');
+		return (engines.find((e) => e.id === engineId) ?? engines[0])?.id;
+	});
+	/** What the engine makes of the moves of `book`; undefined if it couldn't say. */
+	let scored = $state.raw<{ book: BookPosition; scores?: MoveScores }>();
+	$effect(() => {
+		if (tab !== 'openings' || !scorer || !known?.book.moves.length) return;
+		const { book, pos } = known;
+		const engine = scorer;
+		const controller = new AbortController();
+		// Stepping through moves quickly doesn't start an engine for each.
+		const timer = setTimeout(() => {
+			scoreMoves(
+				engine,
+				makeFen(pos.toSetup()),
+				book.moves.map((m) => m.san),
+				controller.signal
+			).then(
+				(scores) => {
+					if (!controller.signal.aborted) scored = { book, scores };
+				},
+				() => {
+					if (!controller.signal.aborted) scored = { book };
+				}
+			);
+		}, 150);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
 	});
 
 	function play(move: Move) {
@@ -103,6 +139,8 @@
 			{color}
 			opening={book.opening}
 			moves={book.moves}
+			scores={scored?.book === book ? scored.scores : undefined}
+			scoring={Boolean(scorer) && scored?.book !== book}
 			onplay={playSan}
 			onpreview={(san?: string) =>
 				(hovered = { path: from, move: san ? parseSan(pos, san) : undefined })}
@@ -113,6 +151,7 @@
 <Study
 	top={head}
 	engines={data.engines}
+	bind:engineId
 	{tree}
 	{path}
 	onselect={(p: Path) => (path = p)}

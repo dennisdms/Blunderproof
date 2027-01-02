@@ -23,6 +23,11 @@ export const variables = defineEnvVars({
 		description: 'Hash table size for each engine, in MB. Defaults to 256.',
 		schema: (value) => count('ENGINE_HASH', value, 256)
 	},
+	OPENINGS_DB: {
+		description:
+			'The chess-openings-db file with the moves played in openings. Defaults to data/openings/openings.sqlite.',
+		schema: (value) => value || 'data/openings/openings.sqlite'
+	},
 	CHESSCOM_API: {
 		description: 'Where Chess.com’s public API is. Tests point it at a stand-in.',
 		schema: (value) => value || 'https://api.chess.com/pub'

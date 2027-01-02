@@ -27,3 +27,10 @@ connect one: keep it on a network you trust. `ORIGIN` must be the address you op
 ## License
 
 [GPL-3.0](LICENSE)
+
+The moves in the analysis board's Openings tab come from
+[chess-openings-db](https://github.com/dennisdms/chess-openings-db), a separate file under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It's made from
+[Lichess broadcasts](https://database.lichess.org/#broadcasts) by Lichess: the games were filtered,
+and their opening moves and results counted. Opening names are from
+[lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).

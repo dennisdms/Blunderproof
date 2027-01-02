@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { makeOpenings } from '../../../../tests/fixtures/openings';
 import { bookAt, openingOf } from '.';
+import { openPlayed, playedFrom } from './played';
 
 describe('openingOf', () => {
 	it('names the opening and counts the book moves', () => {
@@ -29,6 +31,27 @@ describe('bookAt', () => {
 	it('knows castling, and moves that get into a line another way', () => {
 		expect(sans('e4 e5 Nf3 Nc6 Bb5 Nf6')).toContain('O-O');
 		expect(sans('Nf3 d5')).toContain('d4');
+	});
+
+	it('puts the moves played first, with how often they are, and keeps the other named ones', () => {
+		const played = openPlayed(makeOpenings());
+		const start = bookAt([], played)!.moves;
+		expect(start).toHaveLength(20);
+		expect(start.slice(0, 4).map((m) => [m.san, m.share])).toEqual([
+			['e4', 60],
+			['d4', 39.5],
+			['Nf3', 0.5],
+			['c4', undefined]
+		]);
+		const caroKann = 'e4 c6 d4 d5 e5 Bf5 Nf3 e6'.split(' ');
+		expect(bookAt(caroKann)!.moves).toEqual([]);
+		expect(bookAt(caroKann, played)!.moves).toEqual([
+			{ san: 'Be2', share: 90 },
+			{ san: 'c3', share: 10 }
+		]);
+		const ruyLopez = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6'.split(' ');
+		expect(bookAt(ruyLopez, played)!.moves[0]).toMatchObject({ san: 'O-O', share: 80 });
+		expect(playedFrom('/no/such/file')).toBeUndefined();
 	});
 
 	it('keeps the last name once out of book', () => {

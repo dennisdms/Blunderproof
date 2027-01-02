@@ -93,8 +93,9 @@
 	$effect(() => {
 		if (!end || !data.more || loading || failed) return;
 		const observer = new IntersectionObserver(
-			([entry]) => {
-				if (entry.isIntersecting) void loadMore();
+			(entries) => {
+				// A busy browser reports several at once, oldest first: the last is how it is now.
+				if (entries.at(-1)?.isIntersecting) void loadMore();
 			},
 			{ rootMargin: '0px 0px 1200px' }
 		);

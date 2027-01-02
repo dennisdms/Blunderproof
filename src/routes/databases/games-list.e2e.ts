@@ -52,6 +52,33 @@ test('older games load as the list is scrolled, and going back keeps the place',
 	await expect(page).not.toHaveURL(/pages=/);
 });
 
+test('older games load when a busy browser reports the scrolling late', async ({ page }) => {
+	// That the end is out of view is only said along with it coming into view, as when the browser
+	// has no time in between.
+	await page.addInitScript(() => {
+		const Observer = window.IntersectionObserver;
+		window.IntersectionObserver = class extends Observer {
+			constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+				let held: IntersectionObserverEntry[] = [];
+				super((entries, observer) => {
+					held.push(...entries);
+					if (!held.at(-1)?.isIntersecting) return;
+					callback(held, observer);
+					held = [];
+				}, options);
+			}
+		};
+	});
+	await createDatabase(page, `E2E-Fan-many-late-${test.info().repeatEachIndex}`);
+	const rows = page.locator('tr[id^="game-"]');
+	await expect(rows).toHaveCount(25);
+	await page.waitForTimeout(300); // for it to be seen out of view first
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await expect(rows).toHaveCount(50);
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await expect(rows).toHaveCount(64);
+});
+
 test('games are found by opponent and result, kept from one list to the other', async ({
 	page
 }) => {

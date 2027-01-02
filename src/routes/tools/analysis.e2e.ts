@@ -38,6 +38,12 @@ test('the analysis board names openings and plays their moves', async ({ page })
 	await expect(page.locator('.notation .move')).toHaveCount(3);
 	await page.getByRole('button', { name: 'Flip board' }).click();
 	await expect(page.locator('.board .orientation-black')).toBeVisible();
+
+	// A knight's arrow bends like its move on the flipped board too.
+	await page.keyboard.press('ArrowLeft');
+	await page.getByRole('tab', { name: 'Openings' }).click();
+	await moves.filter({ hasText: '♘f3' }).getByRole('button').hover();
+	await expect(arrows.locator('path')).toHaveAttribute('d', /^M[^L]+L[^L]+L[^L]+$/);
 });
 
 test('on a phone, opening moves are a row to swipe through and tap', async ({ page }) => {

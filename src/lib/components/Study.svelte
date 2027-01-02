@@ -298,7 +298,12 @@
 		else if (e.key === 'Home' || e.key === 'ArrowUp') first();
 		else if (e.key === 'End' || e.key === 'ArrowDown') last();
 		// With a menu open, Escape closes that.
-		else if (e.key === 'Escape' && left && !document.querySelector(':popover-open')) comeBack();
+		else if (
+			e.key === 'Escape' &&
+			left &&
+			!document.querySelector(':popover-open:not([popover=manual])')
+		)
+			comeBack();
 		else return;
 		e.preventDefault();
 	}
@@ -363,11 +368,9 @@
 	});
 	// The analysis line under the pointer, sketched on the board. It belongs to the position it was
 	// shown in, so moving on or closing the tab clears it even without the pointer leaving the line.
-	let hovered = $state<{ pos: typeof position.pos; moves: Move[] }>();
+	let hovered = $state<{ pos: typeof position.pos; move?: Move }>();
 	const preview = $derived(
-		hovered?.pos === position.pos && tab === 'analysis' && analysisOn
-			? hovered.moves
-			: sketch && [sketch]
+		hovered?.pos === position.pos && tab === 'analysis' && analysisOn ? hovered.move : sketch
 	);
 	const best = $derived(analysis?.lines[0]?.score);
 	const live = $derived(Boolean(analysis && engine?.kind === 'search'));
@@ -583,6 +586,7 @@
 						{analysis}
 						on={analysisOn}
 						pos={position.pos}
+						{color}
 						ply={path.length}
 						{outcome}
 						ontoggle={() => {
@@ -598,7 +602,7 @@
 							chosenRating = r;
 							remember('rating', String(r));
 						}}
-						onpreview={(moves: Move[]) => (hovered = { pos: position.pos, moves })}
+						onpreview={(move?: Move) => (hovered = { pos: position.pos, move })}
 					/>
 					{#if content && engines.length}<div class="under">{@render content()}</div>{/if}
 				{:else}

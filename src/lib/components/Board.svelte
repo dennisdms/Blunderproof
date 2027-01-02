@@ -27,8 +27,8 @@
 		lastMove?: Move;
 		/** A move to point out with an arrow, e.g. the book move after a miss. */
 		hint?: Move;
-		/** Moves to sketch as arrows, e.g. an engine line under the pointer; the last stands out. */
-		preview?: Move[];
+		/** A move to sketch as an arrow, e.g. the first of the engine line under the pointer. */
+		preview?: Move;
 		/** Arrows and highlighted squares to show. */
 		shapes?: Shape[];
 		/** Makes `shapes` editable: right-click to draw, with Shift/Alt for other colors. */
@@ -43,7 +43,7 @@
 		orientation = 'white',
 		lastMove,
 		hint,
-		preview = [],
+		preview,
 		shapes = [],
 		onshapes,
 		onmove,
@@ -52,16 +52,14 @@
 
 	let cg: Api | undefined;
 
-	// Clear of the colors for how good a move was; `book` is the hint arrow.
+	// Clear of the colors for how good a move was; `book` is for hints and previews.
 	const brush = (key: string, color: string) => ({ key, color, opacity: 0.85, lineWidth: 10 });
 	const brushes = {
 		green: brush('green', '#1f9e8f'),
 		red: brush('red', '#d6336c'),
 		blue: brush('blue', '#3b6fe0'),
 		yellow: brush('yellow', '#e8d44d'),
-		book: { ...brush('book', '#0b93c4'), opacity: 0.9 },
-		preview: { ...brush('preview', '#0b93c4'), opacity: 0.9 },
-		previewFaint: { ...brush('previewFaint', '#0b93c4'), opacity: 0.4 }
+		book: { ...brush('book', '#0b93c4'), opacity: 0.9 }
 	} as Partial<DrawBrushes> as DrawBrushes;
 
 	const colors: string[] = ['green', 'red', 'yellow', 'blue'] satisfies ShapeColor[];
@@ -107,18 +105,9 @@
 					: undefined,
 				autoShapes: [
 					...(onshapes ? [] : shapes.map(toDraw)),
-					...(hint && 'from' in hint
-						? [{ orig: makeSquare(hint.from), dest: makeSquare(hint.to), brush: 'book' }]
-						: []),
-					...preview.flatMap((move, i) =>
-						'from' in move
-							? [
-									{
-										orig: makeSquare(move.from),
-										dest: makeSquare(move.to),
-										brush: i === preview.length - 1 ? 'preview' : 'previewFaint'
-									}
-								]
+					...[hint, preview].flatMap((move) =>
+						move && 'from' in move
+							? [{ orig: makeSquare(move.from), dest: makeSquare(move.to), brush: 'book' }]
 							: []
 					)
 				]
@@ -204,9 +193,17 @@
 
 	// Created once; prop changes go through the effect below instead of re-running this attachment.
 	function board(el: HTMLElement) {
+		let unbend: (() => void) | undefined;
 		cg = untrack(() =>
 			Chessground(el, {
 				...config(),
+				events: {
+					// Flipping the board builds it anew, drawings included.
+					insert: () => {
+						unbend?.();
+						unbend = bendKnightArrows(el);
+					}
+				},
 				movable: {
 					...config().movable,
 					events: {
@@ -222,7 +219,6 @@
 				}
 			})
 		);
-		const unbend = bendKnightArrows(el);
 		glide = new Glide(cg);
 		el.addEventListener('pointerdown', finishGlide, { capture: true });
 		return () => {

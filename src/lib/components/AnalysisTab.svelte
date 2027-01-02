@@ -4,9 +4,11 @@
 	import { LINES, type EngineRef } from '#lib/study.js';
 	import { likelySans, pvSans } from '#lib/uci.js';
 	import type { Position } from 'chessops/chess';
-	import type { Move, Outcome } from 'chessops/types';
+	import { makeBoardFen } from 'chessops/fen';
+	import type { Color, Move, Outcome } from 'chessops/types';
 	import { parseUci } from 'chessops/util';
 	import EngineLine from './EngineLine.svelte';
+	import Glance from './Glance.svelte';
 	import San from './San.svelte';
 
 	interface Props {
@@ -16,6 +18,8 @@
 		analysis?: Analysis;
 		on: boolean;
 		pos: Position;
+		/** The side at the bottom of the board. */
+		color: Color;
 		/** Moves played to reach `pos`, to number the lines. */
 		ply: number;
 		outcome?: Outcome;
@@ -24,8 +28,11 @@
 		/** For Maia: the rating it plays like. */
 		rating?: number;
 		onrating: (rating: number) => void;
-		/** Called with the moves under the pointer, to sketch on the board; empty when it leaves. */
-		onpreview?: (moves: Move[]) => void;
+		/**
+		 * Called with the move under the pointer, or a line's first, to sketch on the board; without one
+		 * when it leaves.
+		 */
+		onpreview?: (move?: Move) => void;
 	}
 
 	let {
@@ -34,6 +41,7 @@
 		analysis,
 		on,
 		pos,
+		color,
 		ply,
 		outcome,
 		ontoggle,
@@ -43,15 +51,18 @@
 		onpreview
 	}: Props = $props();
 
-	/** Previews a line's first `count` moves. */
-	const preview = (pv: string[], count = 1) =>
-		onpreview?.(
-			pv
-				.slice(0, count)
-				.map(parseUci)
-				.filter((m) => m !== undefined)
-		);
-	const unpreview = () => onpreview?.([]);
+	const preview = (uci: string) => onpreview?.(parseUci(uci));
+	const unpreview = () => onpreview?.();
+
+	/** The move of a line under the pointer, and the position that the line starts from. */
+	let pointed = $state.raw<{ pos: Position; pv: string[]; by: HTMLElement }>();
+	/** The position after it. Moving on clears it, even without the pointer leaving the move. */
+	const glance = $derived.by(() => {
+		if (!on || pointed?.pos !== pos) return;
+		const after = pos.clone();
+		for (const uci of pointed.pv) after.play(parseUci(uci)!);
+		return { fen: makeBoardFen(after.board), lastMove: pointed.pv.at(-1), by: pointed.by };
+	});
 
 	// Always as many rows as lines asked for, empty until each comes in, so the list keeps its size
 	// from the engine starting up to moving through a game.
@@ -139,7 +150,7 @@
 		{:else if human}
 			<ol class="likely" aria-label={on ? 'Likely moves' : undefined} aria-hidden={!on}>
 				{#each likely as m (m.uci)}
-					<li onpointerenter={() => preview([m.uci])} onpointerleave={unpreview}>
+					<li onpointerenter={() => preview(m.uci)} onpointerleave={unpreview}>
 						<span class="move"><San san={m.san} /></span>
 						<span class="bar"><span style:width="{m.percent}%"></span></span>
 						<span class="percent">{Math.round(m.percent)}%</span>
@@ -168,12 +179,19 @@
 							{/if}
 						</li>
 					{:else}
-						<li onpointerenter={() => preview(l.pv)} onpointerleave={unpreview}>
-							<EngineLine line={l} {ply} onhover={(count = l.pv.length) => preview(l.pv, count)} />
+						<li onpointerenter={() => preview(l.pv[0])} onpointerleave={unpreview}>
+							<EngineLine
+								line={l}
+								{ply}
+								onhover={(count: number, by: HTMLElement) =>
+									(pointed = { pos, pv: l.pv.slice(0, count), by })}
+								onleave={() => (pointed = undefined)}
+							/>
 						</li>
 					{/if}
 				{/each}
 			</ol>
+			{#if glance}<Glance {...glance} orientation={color} />{/if}
 		{/if}
 	</div>
 </div>

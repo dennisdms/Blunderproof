@@ -10,11 +10,13 @@
 		ply: number;
 		/** Without it where the eval bar says it already. */
 		score?: boolean;
-		/** Called with how many of its moves are under the pointer; undefined for the whole line. */
-		onhover?: (count?: number) => void;
+		/** Called with the move under the pointer: how many moves into the line, and its element. */
+		onhover?: (count: number, el: HTMLElement) => void;
+		/** Called when the pointer leaves a move. */
+		onleave?: () => void;
 	}
 
-	let { line, ply, score = true, onhover }: Props = $props();
+	let { line, ply, score = true, onhover, onleave }: Props = $props();
 
 	const black = $derived('mate' in line.score ? line.score.mate < 0 : line.score.cp < 0);
 </script>
@@ -31,8 +33,8 @@
 				class="ply"
 				class:lit={onhover}
 				role="presentation"
-				onpointerenter={() => onhover?.(i + 1)}
-				onpointerleave={() => onhover?.()}
+				onpointerenter={(e) => onhover?.(i + 1, e.currentTarget)}
+				onpointerleave={onleave}
 			>
 				<San {san} />
 			</span>

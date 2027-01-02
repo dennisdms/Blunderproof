@@ -55,10 +55,39 @@ test('install Stockfish and analyse a deck with it', async ({ page }) => {
 		'+0.35'
 	);
 
+	// Over a line, its first move is sketched on the board; over a move, a small board by it has the
+	// position after it.
+	const arrows = page.locator('svg.cg-shapes > g > g');
+	await lines.locator('.score').first().hover();
+	await expect(arrows).toHaveCount(1);
+	const glance = page.locator('.glance');
+	await expect(glance).toHaveCount(0);
+	const third = lines.locator('.ply').nth(2);
+	await third.hover();
+	await expect(glance).toBeInViewport({ ratio: 1 });
+	const right = async (l: typeof glance) => {
+		const box = (await l.boundingBox())!;
+		return box.x + box.width;
+	};
+	expect(await right(glance)).toBeLessThanOrEqual(await right(lines));
+	await expect(arrows).toHaveCount(1);
+	// 1. e4 e5 2. Nf3: the knight is on one of the two squares highlighted.
+	await expect(glance.locator('i')).toHaveCount(2);
+	await expect(glance.locator('.knight.white[style*="left: 62.5%; top: 62.5%"]')).toHaveCount(1);
+	await lines.locator('.score').first().hover();
+	await expect(glance).toHaveCount(0);
+	await expect(arrows).toHaveCount(1);
+
 	// It follows the board, and stays on after a reload.
 	await click(page, 'd2');
 	await click(page, 'd4');
 	await expect(lines).toContainText('+1.20'); // −1.20 for Black, to move, is +1.20 from White's side
+	// Moving on with the keyboard closes the small board, with the pointer still on the move.
+	await page.keyboard.press('ArrowLeft');
+	await lines.locator('.ply').first().hover();
+	await expect(glance).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(glance).toHaveCount(0);
 	// The lines take the same room before the engine has started as after.
 	let start = () => {};
 	const held = new Promise<void>((resolve) => (start = resolve));

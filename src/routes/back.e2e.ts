@@ -105,11 +105,13 @@ test('a deck is as you left it, and a form or a deleted deck isn’t gone back t
 	await createDeck(page, name);
 	// Not to the form it was made with.
 	await expect(back(page)).toHaveAccessibleName('Back to Decks');
+	const selected = page.locator('.annotate .selected');
 	await click(page, 'e2');
 	await click(page, 'e4');
+	// The board takes Black's move once White's is in.
+	await expect(selected).toContainText('e4');
 	await click(page, 'e7');
 	await click(page, 'e5');
-	const selected = page.locator('.annotate .selected');
 	await expect(selected).toContainText('e5');
 	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 	await page.locator('.move[data-san="e4"]').click();
